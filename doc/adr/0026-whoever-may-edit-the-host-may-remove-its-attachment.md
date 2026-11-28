@@ -3,6 +3,7 @@
 - Date: 2026-11-24
 - Decided by: Guy Couronne, 2026-11-24 ("for the attachment, won't it be better to check the object associated to and check if the user has right to edit this object linked, then has the right to remove attachment ?"; "Yes, record it")
 - Status: accepted
+- Amended: 2026-11-28, the tools that write objects do not write an attachment (Amendment 1).
 
 Relates to [0011](0011-portal-mode-reads-and-adds-attachments.md), which stays as it is: **portal mode never deletes an attachment**. This
 record is about the console's tools only.
@@ -56,3 +57,43 @@ Enforced by (integration, `AttachmentAndDeletionPlanTest`): `testTheHostRightRep
 tickets and holds no delete right on `Attachment`, and removes the file; a `Change Approver` holds it and may not edit the host, and is
 refused), `testAnAttachmentIsRemovedOnlyWhereItsHostAllowsIt` (modifiable host, read-only host, unreadable host, closed ticket, no host;
 dry run and real; the history line), `testTheBulkToolAsksTheSameOfTheHost` and `testTheExemptionIsNarrow` (the plans a red pass asks about).
+
+## Amendment 1 (2026-11-28): the tools that write objects do not write an attachment
+
+- Decided by: Guy Couronne, 2026-11-28 ("D1 refuse")
+
+**Context.** The check above is asked by the tools that remove an attachment, and `core_object_attach` asks its own of the object it adds
+to. The generic write tools wrote an `Attachment` as any other object and asked nothing of the object it belongs to. iTop types that object
+as `item_class` (a string), `item_id` (an object key) and `item_org_id` (an integer), none an external key, so no rule about keys saw them,
+and the account's rights on the class said create and modify. The review of 2026-11-27 (R27-RT-2) did this live, as a Support Agent
+limited to one organisation: put a file on another organisation's ticket, which the same account reads as "not found"; moved a closed
+ticket's file onto an open ticket and then deleted it; overwrote a closed ticket's file where it was. Neither ticket's history recorded
+any of it, and the write cap counted none of it ([0019](0019-an-operator-can-cap-committed-writes-per-credential.md), Amendment 1). The
+write into another organisation has been possible since 1.0.0; the way around a frozen object since 2.2.0, which introduced it. The 1.x
+lines are not changed (2026-11-28, "D3 no").
+
+**The console never edits an attachment as an object.** A file reaches an object through that object's edit form and leaves it the same way.
+
+**The decision.** `core_object_create`, `core_object_update`, `core_object_bulk_create` and `core_object_bulk_update` refuse `Attachment`
+and every subclass, for a dry run and for the real call, in both modes. The refusal names the two ways that ask the object:
+`core_object_attach` to add a file and `core_object_delete` to remove one, each only where the connection serves it. Each tool asks
+`AttachmentReservation::IsReserved()` in its own source ([0014](0014-a-tool-keeps-its-security-checks-in-its-own-source.md)), before it
+reads or writes the object. Reading, searching and fetching attachments are as they were.
+
+**The attach tool's `att_code`.** Found while this was being fixed, and not in the review: `core_object_attach` with `class: Attachment`
+and `att_code: contents` replaced the file of an existing attachment, asking the right to modify the `Attachment` and nothing of its
+object, and so overwrote a closed ticket's file as well. It now refuses an `Attachment` as its object, with or without `att_code`. The
+decision quoted above names the four generic tools; this fifth refusal follows from the same rule and is for the maintainer to confirm.
+
+**Consequences, honestly.** No tool of this module changes a stored attachment's file, name or object: to replace a file, remove it and
+add one, which leaves both lines in the object's history. A client that moved or rewrote attachments through the generic tools is now
+refused; iTop's REST/JSON `core/update` is not this module's and is unchanged. `core_class_list` and `core_class_schema` still report the
+account's rights on `Attachment`, which `core_object_attach` and the delete tools use. `core_object_apply_stimulus` asks nothing more: an
+`Attachment` has no lifecycle, so there is no transition to apply to one, which a test holds. A pack's tool that writes a class its caller
+names asks the same ([doc/extending.md](../extending.md)). The rule on removal above is unchanged.
+
+**Rejected.** Letting the generic tools write an attachment under the object check, on `item_class`, `item_id` and `item_org_id` at create
+and on every field at update: a second implementation of one rule, for an operation the console does not offer.
+
+Enforced by: `WriteRoutesContractTest` (unit: every tool that writes either refuses an attachment or asks its object) and
+`AttachmentRoutesTest` (integration).

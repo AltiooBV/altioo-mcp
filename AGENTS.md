@@ -92,7 +92,9 @@ Settings agent skills read here.
   never a token scope, a client name or a portal user ([0013](doc/adr/0013-an-exempt-profile-is-served-what-is-excluded.md)).
   Also: in console mode whoever may edit an attachment's host may remove the attachment, and that host check replaces the delete right on
   `Attachment` in `core_object_delete` (per row in the bulk tool, whose own bulk right stays); a frozen host, an unreadable one and a draft with no
-  host refuse, and portal mode still never deletes ([0026](doc/adr/0026-whoever-may-edit-the-host-may-remove-its-attachment.md)).
+  host refuse, and portal mode still never deletes ([0026](doc/adr/0026-whoever-may-edit-the-host-may-remove-its-attachment.md)). No tool that
+  writes an object writes an `Attachment`: each asks `AttachmentReservation::IsReserved()` in its own source, `core_object_attach` refuses one as
+  its object, and a new write tool goes on `WriteRoutesContractTest`'s list (0026, Amendment 1).
   Also: `core_my_activity` is the one thing portal mode serves that the portal has no screen for — an account's own trail, not
   a precedent; add no other ([0010](doc/adr/0010-portal-mode-serves-the-users-own-activity.md)).
   Also: portal attachments are read and add only, gated by the host object and the portal's form, never by UserRights on
