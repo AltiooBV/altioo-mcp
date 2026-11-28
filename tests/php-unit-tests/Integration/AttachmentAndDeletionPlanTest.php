@@ -14,6 +14,7 @@ use Altioo\iTop\Extension\MCP\Core\Tools\ObjectBulkDelete;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectCreate;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectDelete;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectUpdate;
+use Altioo\iTop\Extension\MCP\Service\Write\DeletionCascade;
 use Altioo\iTop\Extension\MCP\Test\Support\ItopDataTestCaseAlias;
 use Combodo\iTop\Service\Events\EventService;
 use DBObjectSearch;
@@ -499,6 +500,71 @@ class AttachmentAndDeletionPlanTest extends ItopDataTestCaseAlias
 
 		$this->assertSame([], \Altioo\iTop\Extension\MCP\Service\Write\DeletionCascade::SerializeDeletionPlan($oSilent)['updated']);
 		$this->assertCount(1, \Altioo\iTop\Extension\MCP\Service\Write\DeletionCascade::SerializeDeletionPlan($oDeleted)['deleted']);
+	}
+
+	/**
+	 * Retest of 2026-11-28: a link in a plan was a class and a number. Each entry now carries its friendlyname, the same
+	 * on a dry run and on the real deletion, which can no longer read what it removed, singly and in bulk, and the answer
+	 * marks the names as other people's text.
+	 */
+	public function testAPlanNamesItsLinksOnADryRunAndOnTheRealDeletion(): void
+	{
+		foreach ([false, true] as $bBulk) {
+			$iTicket = $this->aTicket();
+			$oLink = MetaModel::NewObject('lnkContactToTicket');
+			$oLink->Set('ticket_id', $iTicket);
+			$oLink->Set('contact_id', (int)MetaModel::GetObject('UserRequest', $iTicket)->Get('caller_id'));
+			$iLink = (int)$oLink->DBInsert();
+			$sName = (string)MetaModel::GetObject('lnkContactToTicket', $iLink)->GetName();
+			$this->assertNotSame('', $sName, 'the premise: the link has a name');
+
+			foreach ([true, false] as $bSimulate) {
+				$sRun = ($bBulk ? 'bulk, ' : '').($bSimulate ? 'dry run' : 'real');
+				$aDone = ToolOutput::Decode($bBulk
+					? ObjectBulkDelete::execute('UserRequest', [$iTicket], $bSimulate)
+					: ObjectDelete::execute('UserRequest', $iTicket, $bSimulate));
+				$aPlan = (array)($bBulk ? ((array)$aDone['objects'][0])['deletionPlan'] : $aDone['deletionPlan']);
+				$aNamed = [];
+				foreach (['deleted', 'updated'] as $sList) {
+					foreach ($aPlan[$sList] as $aEntry) {
+						if ($aEntry['class'] === 'lnkContactToTicket' && (int)$aEntry['id'] === $iLink) {
+							$aNamed[$sList] = $aEntry['friendlyname'] ?? null;
+						}
+					}
+				}
+				$this->assertSame(['deleted' => $sName], $aNamed, $sRun.': '.json_encode($aPlan));
+				$sAt = ($bBulk ? 'objects[].' : '').'deletionPlan.deleted[].friendlyname';
+				$this->assertContains($sAt, $aDone['untrusted_text']['fields'] ?? [], $sRun.': '.json_encode($aDone));
+			}
+		}
+	}
+
+	/** iTop computes a plan with the rights off: a name is read under the caller's, and another organisation's object has none. */
+	public function testAPlanNamesNoObjectOfAnOrganisationTheAccountDoesNotSee(): void
+	{
+		$iOwn = $this->aTicket();
+		$iOther = $this->aTicket();
+		$iOrg = (int)MetaModel::GetObject('UserRequest', $iOwn)->Get('org_id');
+		$oProfile = (new DBObjectSet(DBObjectSearch::FromOQL_AllData('SELECT URP_Profiles WHERE name = :n'), [], ['n' => 'Support Agent']))->Fetch();
+		if ($oProfile === null) {
+			$this->markTestSkipped('No profile Support Agent.');
+		}
+		// A person of the one organisation, and a user limited to it.
+		$sLogin = 'att-silo-'.bin2hex(random_bytes(3));
+		$iUser = (int)$this->CreateUser($sLogin, (int)$oProfile->GetKey(), 'Att-Silo-'.bin2hex(random_bytes(3)).'-1!', $this->CreatePerson(3, $iOrg)->GetKey())->GetKey();
+		$oAllowed = MetaModel::NewObject('URP_UserOrg');
+		$oAllowed->Set('userid', $iUser);
+		$oAllowed->Set('allowed_org_id', $iOrg);
+		$oAllowed->DBInsert();
+		$oPlan = new \DeletionPlan();
+		foreach ([$iOwn, $iOther] as $iTicket) {
+			$oPlan->AddToDelete(MetaModel::GetObject('UserRequest', $iTicket), DEL_AUTO);
+		}
+		$this->assertCount(2, DeletionCascade::PlanNames($oPlan)['UserRequest'], 'the control: the administrator is given both');
+
+		UserRights::Login($sLogin);
+
+		$this->assertSame([$iOwn], array_keys(DeletionCascade::PlanNames($oPlan)['UserRequest'] ?? []));
 	}
 
 	/**
