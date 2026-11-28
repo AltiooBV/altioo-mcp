@@ -266,6 +266,8 @@ class ObjectDelete extends AbstractMCPTool
 		// filtered, and refused on a dry run as well as on the real call - see
 		// DeletionCascade::CheckDeletionRights().
 		DeletionCascade::CheckDeletionRights($oDeletionPlan, "{$class}::{$id}", $class, $id, $oAttachmentHost !== null);
+		// Before the write: what the deletion removes cannot be read after it.
+		$aPlanNames = DeletionCascade::PlanNames($oDeletionPlan);
 
 		if (!$simulate) {
 			// The operator's cap on committed writes per credential (ADR 0019): asked here, in this
@@ -313,27 +315,31 @@ class ObjectDelete extends AbstractMCPTool
 					throw ToolRefusal::Because(ErrorReport::OpaqueFailure("Failed to delete {$class}::{$id}", $e));
 				}
 
+				$aPlan = DeletionCascade::SerializeDeletionPlan($oDeletionPlan, $class, $id, $aPlanNames);
+
 				return ToolOutput::StructuredWrite(['class' => $class]
 					+ WriteOutcome::Identity($class, $id)
 					+ [
 						'simulated'    => false,
 						'valid'        => true,
-						'deletionPlan' => DeletionCascade::SerializeDeletionPlan($oDeletionPlan, $class, $id),
+						'deletionPlan' => $aPlan,
 						'warning'      => ErrorReport::OpaqueFailure(
 							"The {$class}::{$id} was deleted, but the call failed after the deletion",
 							$e
 						),
-					]);
+					] + DeletionCascade::UntrustedPlan([$aPlan]));
 			}
 		}
+
+		$aPlan = DeletionCascade::SerializeDeletionPlan($oDeletionPlan, $class, $id, $aPlanNames);
 
 		return ToolOutput::StructuredWrite(['class' => $class]
 			+ WriteOutcome::Identity($class, $id)
 			+ [
 				'simulated'    => $simulate,
 				'valid'        => true,
-				'deletionPlan' => DeletionCascade::SerializeDeletionPlan($oDeletionPlan, $class, $id),
-			]);
+				'deletionPlan' => $aPlan,
+			] + DeletionCascade::UntrustedPlan([$aPlan]));
 	}
 
 	/**

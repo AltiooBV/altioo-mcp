@@ -10,6 +10,9 @@ namespace Altioo\iTop\Extension\MCP\Service\Write;
 
 use Altioo\iTop\Extension\MCP\Helper\ErrorReport;
 use Altioo\iTop\Extension\MCP\Helper\ObjectId;
+use Altioo\iTop\Extension\MCP\Service\Audit\ReadSummary;
+use Altioo\iTop\Extension\MCP\Service\Read\ObjectQuery;
+use Altioo\iTop\Extension\MCP\Service\Read\UntrustedMarker;
 use Altioo\iTop\Extension\MCP\Service\Rights\ChangeLogReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 
@@ -42,8 +45,9 @@ final class DeletionCascade
 			'type'                 => 'object',
 			'additionalProperties' => true,
 			'properties'           => [
-				'class' => ['type' => 'string'],
-				'id'    => ['type' => 'integer'],
+				'class'        => ['type' => 'string'],
+				'id'           => ['type' => 'integer'],
+				'friendlyname' => ['type' => 'string'],
 			],
 		];
 
@@ -454,13 +458,15 @@ final class DeletionCascade
 
 	/**
 	 * What a deletion would take with it, as the two lists both delete tools
-	 * report.
+	 * report. An entry carries the object's friendlyname where {@see PlanNames()}
+	 * gives one, so that a link reads as what it links and not as a number
+	 * (retest of 2026-11-28).
 	 *
 	 * One implementation, read straight after {@see CheckDeletionRights()}: a
 	 * rights rule applied to one copy of this and not the other is the bug a
 	 * per-tool copy invites.
 	 *
-	 * No right is applied here by filtering. It does not have to be: by the time
+	 * No right is applied here by filtering which entries there are. It does not have to be: by the time
 	 * a plan is serialised, CheckDeletionRights() has refused every plan holding
 	 * an object this caller may not read and was not exempt, so the class and id
 	 * of everything left are things they could have looked up themselves. That is
@@ -485,16 +491,25 @@ final class DeletionCascade
 	 *
 	 * @param string|null $sClass The class of the object the call deletes, to leave it out of the plan.
 	 * @param int|null    $iId    Its id.
+	 * @param array<string, array<int, string>>|null $aNames What {@see PlanNames()} answered before the deletion; null reads them
+	 *                    now, which is right for a dry run and finds nothing of what a real deletion has removed.
 	 *
 	 * @return array<string, mixed>
 	 * @since 1.0.0
-	 * @since 2.2.0 Entries carry their class; the object itself is left out when named, and so are the change log's silent updates.
+	 * @since 2.2.0 Entries carry their class and, where the account may read the object, its friendlyname; the object itself is left out when named, and so are the change log's silent updates.
 	 */
-	public static function SerializeDeletionPlan(?DeletionPlan $oPlan, ?string $sClass = null, ?int $iId = null): array
+	public static function SerializeDeletionPlan(?DeletionPlan $oPlan, ?string $sClass = null, ?int $iId = null, ?array $aNames = null): array
 	{
 		if ($oPlan === null) {
 			return ['deleted' => [], 'updated' => []];
 		}
+
+		$aNames ??= self::PlanNames($oPlan);
+		$fEntry = static function (string $sReached, int|string $mReachedId) use ($aNames): array {
+			$sName = $aNames[$sReached][(int)$mReachedId] ?? null;
+
+			return ['class' => $sReached] + WriteOutcome::Identity($sReached, $mReachedId) + ($sName === null ? [] : ['friendlyname' => $sName]);
+		};
 
 		$aDeleted = [];
 		$aUpdated = [];
@@ -506,7 +521,7 @@ final class DeletionCascade
 				if ($sRoot !== null && $iId !== null && ObjectId::Normalise($mReachedId) === $iId && MetaModel::GetRootClass((string)$sReached) === $sRoot) {
 					continue;
 				}
-				$aDeleted[] = ['class' => (string)$sReached] + WriteOutcome::Identity((string)$sReached, $mReachedId);
+				$aDeleted[] = $fEntry((string)$sReached, $mReachedId);
 			}
 		}
 
@@ -515,11 +530,94 @@ final class DeletionCascade
 				if (self::IsSilentHistory((string)$sReached, (array)$aData)) {
 					continue;
 				}
-				$aUpdated[] = ['class' => (string)$sReached] + WriteOutcome::Identity((string)$sReached, $mReachedId);
+				$aUpdated[] = $fEntry((string)$sReached, $mReachedId);
 			}
 		}
 
 		return ['deleted' => $aDeleted, 'updated' => $aUpdated];
+	}
+
+	/**
+	 * The friendly names of a plan's objects that this caller may be told, to ask **before** a deletion: what it removes
+	 * cannot be read after it.
+	 *
+	 * Read by a query under the caller's rights and not off the plan's own objects, which iTop loads with the rights off:
+	 * {@see CheckDeletionRights()} asks the rights of a class, which the shipped addon answers whatever the objects, and
+	 * an id was all a plan said of one. An object the query does not give this caller has no name here. Nor has one of a
+	 * class whose name is not served (doc/adr/0012), or of the change log. Each name given is noted as a read.
+	 *
+	 * @return array<string, array<int, string>> Class => id => friendlyname.
+	 *
+	 * @since 2.2.0
+	 */
+	public static function PlanNames(?DeletionPlan $oPlan): array
+	{
+		if ($oPlan === null) {
+			return [];
+		}
+
+		$aIds = [];
+		foreach ([$oPlan->ListDeletes(), $oPlan->ListUpdates()] as $aClasses) {
+			foreach ($aClasses as $sClass => $aEntries) {
+				foreach (array_keys($aEntries) as $mId) {
+					$iId = ObjectId::Normalise($mId);
+					if ($iId !== null) {
+						$aIds[(string)$sClass][$iId] = $iId;
+					}
+				}
+			}
+		}
+
+		$aNames = [];
+		foreach ($aIds as $sClass => $aOfClass) {
+			try {
+				if (ChangeLogReservation::IsReserved($sClass) || !ExclusionPolicy::Serves($sClass)
+					|| ExclusionPolicy::ExcludesAttribute($sClass, 'friendlyname') || !UserRights::IsActionAllowed($sClass, UR_ACTION_READ)) {
+					continue;
+				}
+				$oSet = new DBObjectSet(ObjectQuery::ByIds($sClass, $aOfClass));
+				while ($oObject = $oSet->Fetch()) {
+					$iId = (int)$oObject->GetKey();
+					// Asked of the object's own class too, should the plan file it under a parent: the name is that class's.
+					$sOwn = get_class($oObject);
+					if ($sOwn !== $sClass && (!ExclusionPolicy::Serves($sOwn) || ExclusionPolicy::ExcludesAttribute($sOwn, 'friendlyname')
+						|| !UserRights::IsActionAllowed($sOwn, UR_ACTION_READ))) {
+						continue;
+					}
+					$aNames[$sClass][$iId] = (string)$oObject->GetName();
+					ReadSummary::Note($sOwn, $iId);
+				}
+			} catch (Throwable $e) {
+				// A name is a help to the reader of the plan, never a reason to fail the call: the entry keeps its class and id.
+				ErrorReport::Log('Could not name the '.$sClass.' objects of a deletion plan: '.get_class($e));
+			}
+		}
+
+		return $aNames;
+	}
+
+	/**
+	 * The marker for the names a plan carries, which are text other people wrote: nothing when no plan carries any.
+	 *
+	 * @param array<int, array<string, mixed>> $aPlans As {@see SerializeDeletionPlan()} answers.
+	 * @param string                           $sAt    Where a plan is in the answer, e.g. "deletionPlan".
+	 *
+	 * @return array{untrusted_text?: array{fields: array<int, string>, note: string}}
+	 *
+	 * @since 2.2.0
+	 */
+	public static function UntrustedPlan(array $aPlans, string $sAt = 'deletionPlan'): array
+	{
+		$aFields = [];
+		foreach ($aPlans as $aPlan) {
+			foreach (['deleted', 'updated'] as $sList) {
+				if (array_column((array)($aPlan[$sList] ?? []), 'friendlyname') !== []) {
+					$aFields[$sList] = "{$sAt}.{$sList}[].friendlyname";
+				}
+			}
+		}
+
+		return $aFields === [] ? [] : ['untrusted_text' => ['fields' => array_values($aFields), 'note' => UntrustedMarker::UNTRUSTED_NOTICE]];
 	}
 
 	/**
