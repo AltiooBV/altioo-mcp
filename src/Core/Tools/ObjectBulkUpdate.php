@@ -15,6 +15,7 @@ use Altioo\iTop\Extension\MCP\Api\ToolOutput;
 use Altioo\iTop\Extension\MCP\Helper\ErrorReport;
 use Altioo\iTop\Extension\MCP\Helper\JsonPayload;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessGrants;
+use Altioo\iTop\Extension\MCP\Service\Rights\AttachmentReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\WriteCap;
 use Altioo\iTop\Extension\MCP\Service\Write\EditPolicy;
 use Altioo\iTop\Extension\MCP\Service\Write\DryRun;
@@ -132,6 +133,10 @@ class ObjectBulkUpdate extends AbstractBulkTool
 
 		$aIds = self::checkIds($ids);
 		self::checkBulkAllowed($class, UR_ACTION_BULK_MODIFY, UR_ACTION_MODIFY, 'modify');
+		// An attachment is never edited as an object, in the console or here (ADR 0026, Amendment 1).
+		if (AttachmentReservation::IsReserved($class)) {
+			throw ToolRefusal::Because(AttachmentReservation::Refusal($class));
+		}
 
 		// The class-level gate, before a single object is read: an attribute
 		// this caller may not write on the class is refused for the whole call

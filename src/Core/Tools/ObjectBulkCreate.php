@@ -16,6 +16,7 @@ use Altioo\iTop\Extension\MCP\Helper\ErrorReport;
 use Altioo\iTop\Extension\MCP\Helper\JsonPayload;
 use Altioo\iTop\Extension\MCP\Service\Read\ObjectSerializer;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessGrants;
+use Altioo\iTop\Extension\MCP\Service\Rights\AttachmentReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\WriteCap;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Write\EditPolicy;
@@ -160,6 +161,10 @@ class ObjectBulkCreate extends AbstractBulkTool
 		// concerned: there is no UR_ACTION_BULK_CREATE, so the bulk gate is
 		// the modify one and the single gate is create.
 		self::checkBulkAllowed($class, UR_ACTION_BULK_MODIFY, UR_ACTION_CREATE, 'create');
+		// An attachment is added to its object, never written as an object of its own (ADR 0026, Amendment 1).
+		if (AttachmentReservation::IsReserved($class)) {
+			throw ToolRefusal::Because(AttachmentReservation::Refusal($class));
+		}
 		$sCreateRefusal = ExclusionPolicy::RefusalToCreate($class);
 		if ($sCreateRefusal !== null) {
 			throw ToolRefusal::Because($sCreateRefusal);

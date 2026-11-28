@@ -19,6 +19,7 @@ use Altioo\iTop\Extension\MCP\Service\Access\ObjectAccess;
 use Altioo\iTop\Extension\MCP\Service\Portal\PortalAware;
 use Altioo\iTop\Extension\MCP\Service\Read\ObjectQuery;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessGrants;
+use Altioo\iTop\Extension\MCP\Service\Rights\AttachmentReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\WriteCap;
 use Altioo\iTop\Extension\MCP\Service\Rights\ChangeLogReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
@@ -170,6 +171,10 @@ class ObjectUpdate extends AbstractMCPTool implements PortalAware
 		}
 		if (!UserRights::IsActionAllowed($class, UR_ACTION_READ)) {
 			throw ToolRefusal::Because(ClassRefusal::Unreadable($class)); // exists, but not for this account to read
+		}
+		// An attachment is never edited as an object, in the console or here (ADR 0026, Amendment 1).
+		if (AttachmentReservation::IsReserved($class)) {
+			throw ToolRefusal::Because(AttachmentReservation::Refusal($class));
 		}
 
 		if (MetaModel::DBIsReadOnly()) {

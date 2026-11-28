@@ -20,6 +20,7 @@ use Altioo\iTop\Extension\MCP\Service\Portal\PortalAware;
 use Altioo\iTop\Extension\MCP\Service\Read\DocumentAccess;
 use Altioo\iTop\Extension\MCP\Service\Read\ObjectQuery;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessGrants;
+use Altioo\iTop\Extension\MCP\Service\Rights\AttachmentReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\WriteCap;
 use Altioo\iTop\Extension\MCP\Service\Rights\ChangeLogReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
@@ -256,6 +257,11 @@ class ObjectAttach extends AbstractMCPTool implements PortalAware
 
 		if (ChangeLogReservation::IsReserved($sClass)) {
 			throw ToolRefusal::Because(ChangeLogReservation::Refusal($sClass));
+		}
+		// An attachment is not a host, and its file is not replaced through att_code: that wrote the file of an attachment
+		// with no check of the object it belongs to, which a closed ticket's file relies on (ADR 0026, Amendment 1).
+		if (AttachmentReservation::IsReserved($sClass)) {
+			throw ToolRefusal::Because(AttachmentReservation::Refusal($sClass));
 		}
 		$sAccessRefusal = AccessGrants::RefusalFor($sClass, $iId);
 		if ($sAccessRefusal !== null) {

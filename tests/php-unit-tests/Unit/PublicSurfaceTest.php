@@ -85,6 +85,7 @@ class PublicSurfaceTest extends TestCase
 		'src/Service/Read/UntrustedMarker.php',
 		'src/Service/Rights/AccessGrants.php',
 		'src/Service/Rights/AccessPolicy.php',
+		'src/Service/Rights/AttachmentReservation.php',
 		'src/Service/Rights/ChangeLogReservation.php',
 		'src/Service/Rights/ExclusionPolicy.php',
 		'src/Service/Rights/ExclusionSearches.php',
