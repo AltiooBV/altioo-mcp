@@ -111,11 +111,12 @@ held a value in it; in portal mode it did the same for fields the portal's trans
   once the stimulus is known and allowed and before any value is looked at, so the answer is the same whatever the object
   holds and whatever the caller sends.
 - **In portal mode a transition asks only for what the portal's transition form lets the user set**
-  (`ObjectAccess::MandatoryForStimulus()`). A field that form hides, shows read only or leaves out is not asked for, so no
-  refusal names it. The portal itself applies such a transition: iTop checks only the values the user changed. Seen on
-  iTop 3.2.3-3 through the portal's own controller: the stock reopen form hides `team_id` and `agent_id`, and a reopen
-  with both empty went through, as did one with `team_id` shown read only by an altered form. So a portal connection may
-  now apply a transition it was refused before, and leaves that field empty.
+  (`ObjectAccess::MandatoryForStimulus()`; the portal adds to the form an empty mandatory field its definition leaves
+  out). A field the form hides or shows read only, or the account may not read, is not asked for, so no refusal names it.
+  The portal itself applies a transition with a hidden or read-only one empty: iTop checks only the values the user
+  changed. Seen on iTop 3.2.3-3 through the portal's own controller: the stock reopen form hides `team_id` and
+  `agent_id`, and a reopen with both empty went through, as did one with `team_id` shown read only by an altered form. So
+  a portal connection may now apply a transition it was refused before, and leaves that field empty.
 - On the console the transition's rule is otherwise unchanged. It is asked before the transition's actions run, so an
   attribute an action would fill counts like any other.
 

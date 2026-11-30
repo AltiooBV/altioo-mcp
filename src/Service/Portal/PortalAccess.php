@@ -827,9 +827,9 @@ final class PortalAccess extends ObjectAccess
 	}
 
 	/**
-	 * Those the portal's transition form lets the user set. A field it hides, shows read only or leaves out is not one:
-	 * the stock portal applies the transition with such a field empty (iTop checks only the values the user sent), and no
-	 * refusal names it (doc/adr/0004, Amendment 2).
+	 * Those the portal's transition form lets the user set (it adds an empty mandatory field its definition leaves out).
+	 * One it hides or shows read only is not one: the portal applies the transition with such a field empty (iTop checks
+	 * only the values the user sent), and no refusal names it (doc/adr/0004, Amendment 2).
 	 */
 	#[\Override]
 	public function MandatoryForStimulus(DBObject $oObject, string $sStimulus, array $aAmong): array
