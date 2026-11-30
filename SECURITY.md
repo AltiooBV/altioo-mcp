@@ -143,6 +143,12 @@ so a browser cookie cannot be replayed against it. Four gates apply, and all of 
 A token scope can only ever make a credential **narrower** than the user's own profiles. It
 never widens anything.
 
+**An attachment is judged by the object it is on.** In console mode removing one asks the right to
+change that object and does not ask the delete right on `Attachment`, and the tools that write
+objects refuse the class, so nothing writes a file past those checks. What each tool asks is in the
+README, [Granting access](README.md#granting-access); the decision is
+[ADR 0026](doc/adr/0026-whoever-may-edit-the-host-may-remove-its-attachment.md).
+
 **Scopes are enforced, not labelled.** The policy is decided per request — instance capabilities,
 narrowed by `mcp_read_only`, narrowed by the calling token's scopes — and a tool the result does
 not allow is **never registered on that connection**. It is not hidden from `tools/list` while

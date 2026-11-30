@@ -225,6 +225,8 @@ Attachments are ordinary `Attachment` objects, so `core_object_search_by_class` 
 `item_class` and `item_id` is how you find what is attached to a ticket; each result reports
 its `contents` with the `uri` that reads it. Going the other way, `core_object_attach` stores
 a file you already hold, base64-encoded — as an attachment, or into a named blob attribute.
+That and the two delete tools are the only ways a file is added or removed: the other tools that
+write refuse the `Attachment` class, and [Granting access](#granting-access) says what each asks.
 It deliberately does not fetch: "download this URL and attach it" would have iTop make an
 HTTP call to an address chosen by whatever the model was reading, from inside iTop's own
 network.
@@ -720,7 +722,8 @@ portal is served as customised:
   portal needs none; no profile is widened. An added file leaves what iTop's own console and the portal leave, in either mode: the history line and
   the attachment module's event. Dry run by default, the file's type checked against its bytes,
   `mcp_max_document_bytes` applied, and the file's content and name are marked as text to report, never to follow.
-  **Deleting an attachment stays in the portal**; a document attribute cannot be set from portal mode.
+  **Deleting an attachment stays in the portal** (console mode has its own rule, at the end of this section);
+  a document attribute cannot be set from portal mode.
 - `core_object_create`, `core_object_update` and `core_object_apply_stimulus`, the console's
   own writes, write as the portal would, and are dry runs by default. A field must be one the
   portal's form leaves settable *and* one the console's form would ([doc/adr/0004](doc/adr/0004-writes-follow-the-console-form.md)),
@@ -798,6 +801,22 @@ attributes (those whose type implements `iAttributeNoGroupBy`) are masked in out
 
 On top of those four, `mcp_disabled_tools` lets you turn individual tools, prompts and
 resources off outright, by name or by class, whichever extension registered them.
+
+**Attachments in console mode ask about the object they are on.** As in the console, where a file
+is added and removed in that object's edit form ([ADR 0026](doc/adr/0026-whoever-may-edit-the-host-may-remove-its-attachment.md)):
+
+- **Removing** one with `core_object_delete` asks the right to change the object it belongs to,
+  **not the delete right on `Attachment`**, which is not asked: whoever may edit the object may
+  remove its files, unless the object is read-only in its state (a closed ticket), an
+  administrator included. Withholding that delete right therefore does not stop it; take away the
+  edit right on the object, or withdraw the tool. `core_object_bulk_delete` asks the same of each
+  file's object, and also still asks the delete and bulk delete rights on `Attachment`.
+- **Adding** one with `core_object_attach` asks to change the object *and* to create an `Attachment`.
+- **A stored one is never edited.** `core_object_create`, `core_object_update`, both bulk tools that
+  create or update, and `core_object_attach` given an attachment as its object refuse the class.
+  To replace a file, remove it and add one.
+
+Portal mode has its own rule, above: read and add, never delete.
 
 **An agent that writes on its own gets its own account.** When a person uses an assistant, the
 change carries their name, as for anything else they write. An agent that writes with no person
@@ -1022,7 +1041,7 @@ value is reported the same way and serves nothing until it is corrected.
 | `mcp_source_url` | *(empty)* | Where the `core/version` resource tells a caller to obtain the corresponding source. Empty means upstream, which is correct unless you modified this module — see [License](#license) |
 | `log_mcp_service` | `true` | Write an `AltiooEventMCPService` audit entry per call |
 | `mcp_audit_retention_days` | `0` | Days an audit row is kept before an hourly background process deletes it, oldest first. `0` keeps everything, as before. **iTop has no retention of its own for its event log**, so without this the table only grows. A value that is not a non-negative integer reads as `0` and is logged to `log/error.log`. The process also brings the rows of an anonymised person in step with iTop's history (see [Data flow and privacy](#data-flow-and-privacy)) whether this is on or not; it needs iTop's cron to be running |
-| `mcp_max_writes_per_hour` | `0` | The most objects one credential may create, change, delete, move through a stimulus or attach to in a rolling hour; `0` is no cap, so nothing changes on upgrade. A credential is a personal token (an `altioo-oauth-server` grant is one), an application token, or, for a console session or Basic, the user's own calls. A bulk call counts its objects and is refused whole before it starts; a dry run never counts. It counts from the audit rows (`written_objects`), so it needs `log_mcp_service` on, `tools/call` in `log_mcp_method` and `log_mcp_level` below `error`: **when it cannot count, or the value is not a non-negative integer, every write is refused** (reads are served) and `log/error.log` says why. The refusal names the cap and when room frees up, never another credential's count. Calls at the very same moment can overshoot it, so it complements rate limiting at the web server ([SECURITY.md](SECURITY.md#hardening-the-deployment)); it does not replace it. [ADR 0019](doc/adr/0019-an-operator-can-cap-committed-writes-per-credential.md) |
+| `mcp_max_writes_per_hour` | `0` | The most objects one credential may create, change, delete, move through a stimulus or attach to in a rolling hour; `0` is no cap, so nothing changes on upgrade. A credential is a personal token (an `altioo-oauth-server` grant is one), an application token, or, for a console session or Basic, the user's own calls. A bulk call counts its objects and is refused whole before it starts; a dry run never counts. It counts from the audit rows (`written_objects`: the objects iTop recorded the call changing, and those the tool wrote of which iTop keeps no history), so it needs `log_mcp_service` on, `tools/call` in `log_mcp_method` and `log_mcp_level` below `error`: **when it cannot count, or the value is not a non-negative integer, every write is refused** (reads are served) and `log/error.log` says why. The refusal names the cap and when room frees up, never another credential's count. Calls at the very same moment can overshoot it, so it complements rate limiting at the web server ([SECURITY.md](SECURITY.md#hardening-the-deployment)); it does not replace it. [ADR 0019](doc/adr/0019-an-operator-can-cap-committed-writes-per-credential.md) |
 | `log_mcp_method` | see above | Which MCP methods are audited. `initialize` is the record that a client connected, and is written whatever `log_mcp_level` says, because a successful connection is the one success worth a row. A client on `2026-07-28` sends no `initialize`, so it has no connection row at all — its first audited row is whatever it called first. A refused JSON-RPC batch is the exception to the list: it is always written, as a row of method `batch`, whatever this setting names |
 | `log_mcp_level` | `info` | `info` records every audited call, which is what makes "every call is audited" true of an instance nobody configured; `error` narrows the trail to failures and connections, for an instance where the volume is not worth it; `debug` additionally records the raw request parameters and, for a call a tool refused, the tool's own text (*Refusal text*), and is a troubleshooting setting, not a standing one |
 
@@ -1573,6 +1592,9 @@ Known and deliberate, so that none of them is a discovery made after installing:
   the portal's lists, objects and writes, and reads and adds attachments as the portal does — see
   [Granting access](#granting-access). Deleting one stays in the portal. It needs iTop 3.2.2
   or later, and a user allowed into several portals gets the first served one by rank.
+- **A stored attachment cannot be edited.** A file is added or removed, never moved, renamed or
+  replaced in place; the generic write tools refuse the class
+  ([Granting access](#granting-access)).
 - **Generic tools, not task-shaped ones.** No "open an incident" tool here — see
   [Extending](#extending) and [Custom work](#custom-work).
 - **A tool with no annotations is graded `delete`**, so a pack that skips `getAnnotations()`
