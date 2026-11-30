@@ -3,7 +3,8 @@
 - Date: 2026-10-29
 - Decided by: Guy Couronne
 - Status: accepted
-- Amended: 2026-11-28, a write also gives and keeps what the form makes mandatory (Amendment 1).
+- Amended: 2026-11-28, a write also gives and keeps what the form makes mandatory (Amendment 1); 2026-11-30, what a
+  transition asks for and may say (Amendment 2, for the maintainer to confirm).
 
 The write tools used to accept any attribute iTop calls writable (`IsWritable()`), as REST
 `core/update` does. Writable means only that the ORM will store a value. It does not mean that
@@ -89,4 +90,49 @@ Not covered: a transition, whose own rule is unchanged; a pack's tool, which ask
 `ObjectAccess::MandatoryOn()` and `EditPolicy` in its own source ([0014](0014-a-tool-keeps-its-security-checks-in-its-own-source.md)).
 
 Enforced by: `MandatoryFieldsContractTest` (unit suite), `MandatoryFieldsWriteTest` and `PortalWriteTest` (integration suite).
+
+## Amendment 2 (2026-11-30, for the maintainer to confirm): what a transition asks for, and what it may say
+
+- Proposed by the fix of review 2026-11-27, R27-HA-1. **Not yet confirmed by the maintainer.**
+- Kept here rather than in [0012](0012-this-channel-can-exclude-classes-and-attributes.md) because it is the rule for what a
+  write makes mandatory, which Amendment 1 left open for transitions, and its portal half is not about exclusions.
+
+**Context.** The refusal of a transition listed every mandatory attribute of the target state that was empty. With an
+attribute excluded, a dry run, which is free and never counted by the write cap, named it and told whether this object
+held a value in it; in portal mode it did the same for fields the portal's transition form hides.
+
+**The decision.**
+
+- **A transition whose target state makes an excluded attribute mandatory is refused**, dry run and real, for every
+  object, in both modes. One sentence names the stimulus and `mcp_excluded_attributes` and sends the user to the iTop
+  console, as the refusal of a create does. "Excluded" is `ExclusionPolicy::ExcludesAttribute()`, so a key or a link set
+  that can hold an excluded class counts (0012, Amendment 3), and the sentence names that setting there too, as the
+  create's does. It is decided by the datamodel and the setting alone (`ExclusionPolicy::RefusalToTransition()`), asked
+  once the stimulus is known and allowed and before any value is looked at, so the answer is the same whatever the object
+  holds and whatever the caller sends.
+- **In portal mode a transition asks only for what the portal's transition form lets the user set**
+  (`ObjectAccess::MandatoryForStimulus()`). A field that form hides, shows read only or leaves out is not asked for, so no
+  refusal names it. The portal itself applies such a transition: iTop checks only the values the user changed. Seen on
+  iTop 3.2.3-3 through the portal's own controller: the stock reopen form hides `team_id` and `agent_id`, and a reopen
+  with both empty went through, as did one with `team_id` shown read only by an altered form. So a portal connection may
+  now apply a transition it was refused before, and leaves that field empty.
+- On the console the transition's rule is otherwise unchanged. It is asked before the transition's actions run, so an
+  attribute an action would fill counts like any other.
+
+**The cost.** With `Team` excluded, every transition into a state that makes `team_id` mandatory is refused, **even when
+the team is set**: on a stock request, every change into `assigned` or `pending` (`ev_assign`, `ev_reassign`,
+`ev_pending`, `ev_reopen` of a resolved one). An operator who wants those changes made through this channel does not
+exclude what they make mandatory.
+
+**The alternative, which the maintainer may prefer.** Name nothing, and refuse only when the excluded attribute is empty.
+Transitions on a filled object keep working, but the answer then depends on the value: a dry run tells whether the
+excluded field holds one. Not taken, because "excluded is absent" ([0012](0012-this-channel-can-exclude-classes-and-attributes.md))
+does not allow an answer that varies with a value this channel never serves.
+
+**Not covered.** Flags a transition sets on itself, beside its target state's, are not asked for, as before. An attribute
+the account may not write is still named on the console, with the reason, whether or not the account may read it. A pack's
+tool that applies a stimulus asks both in its own source ([0014](0014-a-tool-keeps-its-security-checks-in-its-own-source.md)).
+
+Enforced by: `TransitionMandatoryContractTest` (unit suite), `TransitionExclusionTest` and `PortalWriteTest` (integration
+suite, on the list of tests that may not skip, `tools/ci/never-skip.txt`).
 
