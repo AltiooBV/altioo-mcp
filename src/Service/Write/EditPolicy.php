@@ -11,6 +11,7 @@ namespace Altioo\iTop\Extension\MCP\Service\Write;
 use Altioo\iTop\Extension\MCP\Helper\ErrorReport;
 use Altioo\iTop\Extension\MCP\Helper\PortalMode;
 use Altioo\iTop\Extension\MCP\Service\Access\ObjectAccess;
+use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionSearches;
 use AttributeCaseLog;
 use AttributeExternalKey;
 use AttributeLinkedSet;
@@ -214,22 +215,18 @@ final class EditPolicy
 			}
 
 			$sFilter = (string)$oAttDef->GetValuesDef()->GetFilterExpression();
-			if (PortalMode::Current() !== null) {
-				// The datamodel's query is staff vocabulary, and an end user cannot act on it: the log keeps it (review
-				// 2026-11-18, RT-13; the same split ADR 0007 makes for a portal that is refused).
-				ErrorReport::Log(sprintf("Refused %s %d as '%s' of a %s for a portal user: the datamodel limits it to: %s", $oAttDef->GetTargetClass(), $iValue, $sAttCode, $sClass, $sFilter));
-				$aRefusals[$sAttCode] = sprintf("%s %d is not a value '%s' accepts on this %s.", $oAttDef->GetTargetClass(), $iValue, $sAttCode, $sClass);
+			$sRefusal = sprintf("%s %d is not a value '%s' accepts on this %s.", $oAttDef->GetTargetClass(), $iValue, $sAttCode, $sClass);
+
+			// The datamodel's query is not quoted to a portal user, for whom it is staff vocabulary they cannot act on
+			// (review 2026-11-18, RT-13; the same split ADR 0007 makes for a portal that is refused), nor to anyone when
+			// it names what the operator excluded (doc/adr/0012). The log keeps it.
+			if (PortalMode::Current() !== null || ExclusionSearches::QueryNamesExcluded($sFilter, $sClass)) {
+				ErrorReport::Log($sRefusal.' Not quoted in the answer, the datamodel limits it to: '.$sFilter);
+				$aRefusals[$sAttCode] = $sRefusal;
 				continue;
 			}
 
-			$aRefusals[$sAttCode] = sprintf(
-				"%s %d is not a value '%s' accepts on this %s. The datamodel limits it to: %s",
-				$oAttDef->GetTargetClass(),
-				$iValue,
-				$sAttCode,
-				$sClass,
-				$sFilter
-			);
+			$aRefusals[$sAttCode] = $sRefusal.' The datamodel limits it to: '.$sFilter;
 		}
 
 		return $aRefusals;

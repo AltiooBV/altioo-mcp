@@ -14,7 +14,8 @@ use Throwable;
 /**
  * What the exclusions do to a search (doc/adr/0012): the subclasses and the files filed under an
  * excluded class that a search leaves out, the full-text condition without excluded attributes,
- * the relation queries that lead to an excluded class, and the OQL that cannot be checked.
+ * the relation queries that lead to an excluded class, the OQL that cannot be checked, and the
+ * datamodel's queries that no answer may quote.
  *
  * Every method asks {@see ExclusionPolicy} what is excluded and decides nothing about it. It was
  * the search half of `ExclusionPolicy` in 1.x.
@@ -281,6 +282,63 @@ final class ExclusionSearches
 		} catch (Throwable $e) {
 			throw new \LogicException('A query this channel cannot read the classes of.', 0, $e);
 		}
+	}
+
+	/**
+	 * Whether a query the datamodel declares names something the operator excluded, so that no answer quotes it
+	 * (doc/adr/0012): a class, an attribute of a class it is about, or one of the object `:this` stands for.
+	 *
+	 * Every word of the text is asked about, quoted values included (`finalclass IN ('Server')` names a class), against
+	 * each class the query selects, joins or sub-queries and against $sThisClass. That can withhold a query that was safe
+	 * to say, where one of its classes excludes a word it uses of another; it errs towards not saying. True as well when
+	 * it cannot be told: a query that does not parse, or a parameter other than `:this->attribute`, which reads an object
+	 * whose class the query does not give. Decided by the query, the datamodel and the setting, never by an object's
+	 * values.
+	 *
+	 * @internal
+	 * @since 2.2.0
+	 */
+	public static function QueryNamesExcluded(string $sOql, string $sThisClass): bool
+	{
+		if (!ExclusionPolicy::IsActive()) {
+			return false;
+		}
+
+		try {
+			if (self::readsAnUnsaidClass($sOql)) {
+				return true;
+			}
+			$aClasses = array_unique(array_merge([$sThisClass], self::ClassesNamed($sOql)));
+
+			preg_match_all('/\w+/', $sOql, $aWords);
+			foreach (array_unique($aWords[0]) as $sWord) {
+				if (ExclusionPolicy::ExcludesClass($sWord)) {
+					return true;
+				}
+				foreach ($aClasses as $sClass) {
+					if (ExclusionPolicy::ExcludesAttribute($sClass, $sWord)) {
+						return true;
+					}
+				}
+			}
+		} catch (Throwable $e) {
+			return true;
+		}
+
+		return false;
+	}
+
+	/** Whether the query has a parameter that is not one attribute of `:this`: `:current_contact_id`, `:this->a->b`. */
+	private static function readsAnUnsaidClass(string $sOql): bool
+	{
+		preg_match_all('/:([\w>-]+)/', $sOql, $aParameters);
+		foreach ($aParameters[1] as $sParameter) {
+			if (preg_match('/^this->\w+$/', $sParameter) !== 1) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	private const UNPROVEN_QUERY ='This query cannot be checked against what this channel serves, so it is refused. Select from one class and filter on its attributes.';
