@@ -85,7 +85,7 @@ Settings agent skills read here.
   update does not empty one; each writing tool asks `ObjectAccess::MandatoryOn()` and `EditPolicy` in its own source, and no refusal
   names an excluded or portal-hidden attribute ([0004](doc/adr/0004-writes-follow-the-console-form.md), Amendment 1). A transition into a
   state that makes an excluded attribute mandatory is refused for every object, and portal mode asks only for what its transition form
-  lets the user set: `ExclusionPolicy::RefusalToTransition()` and `ObjectAccess::MandatoryForStimulus()` (0004, Amendment 2, for the maintainer to confirm).
+  lets the user set: `ExclusionPolicy::RefusalToTransition()` and `ObjectAccess::MandatoryForStimulus()` (0004, Amendment 2; its portal-mode half is for the maintainer to confirm).
   Also: write nothing but iTop's own line into `CMDBChange.userinfo` — no `(MCP: …)` suffix, or the
   anonymizer misses the entry ([0009](doc/adr/0009-the-change-line-is-the-users-plain-name.md)).
   Also: classes and attributes an operator excludes are **absent** on every route, in both modes, for every grade, never refused

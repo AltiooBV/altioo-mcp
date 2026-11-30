@@ -4,7 +4,7 @@
 - Decided by: Guy Couronne
 - Status: accepted
 - Amended: 2026-11-28, a write also gives and keeps what the form makes mandatory (Amendment 1); 2026-11-30, what a
-  transition asks for and may say (Amendment 2, for the maintainer to confirm).
+  transition asks for and may say (Amendment 2; its portal-mode rule is for the maintainer to confirm).
 
 The write tools used to accept any attribute iTop calls writable (`IsWritable()`), as REST
 `core/update` does. Writable means only that the ORM will store a value. It does not mean that
@@ -91,9 +91,11 @@ Not covered: a transition, whose own rule is unchanged; a pack's tool, which ask
 
 Enforced by: `MandatoryFieldsContractTest` (unit suite), `MandatoryFieldsWriteTest` and `PortalWriteTest` (integration suite).
 
-## Amendment 2 (2026-11-30, for the maintainer to confirm): what a transition asks for, and what it may say
+## Amendment 2 (2026-11-30): what a transition asks for, and what it may say
 
-- Proposed by the fix of review 2026-11-27, R27-HA-1. **Not yet confirmed by the maintainer.**
+- Proposed by the fix of review 2026-11-27, R27-HA-1.
+- Decided by: Guy Couronne, 2026-11-30, for the excluded attribute ("ok to block it"): a transition that needs one is
+  refused, at the cost below. **The portal-mode rule is not yet confirmed by the maintainer.**
 - Kept here rather than in [0012](0012-this-channel-can-exclude-classes-and-attributes.md) because it is the rule for what a
   write makes mandatory, which Amendment 1 left open for transitions, and its portal half is not about exclusions.
 
@@ -125,10 +127,10 @@ the team is set**: on a stock request, every change into `assigned` or `pending`
 `ev_pending`, `ev_reopen` of a resolved one). An operator who wants those changes made through this channel does not
 exclude what they make mandatory.
 
-**The alternative, which the maintainer may prefer.** Name nothing, and refuse only when the excluded attribute is empty.
-Transitions on a filled object keep working, but the answer then depends on the value: a dry run tells whether the
-excluded field holds one. Not taken, because "excluded is absent" ([0012](0012-this-channel-can-exclude-classes-and-attributes.md))
-does not allow an answer that varies with a value this channel never serves.
+Rejected: naming nothing and refusing only when the excluded attribute is empty. Transitions on a filled object would
+keep working, but the answer would depend on the value, so that a dry run tells whether the excluded field holds one,
+and "excluded is absent" ([0012](0012-this-channel-can-exclude-classes-and-attributes.md)) does not allow an answer that
+varies with a value this channel never serves.
 
 **Not covered.** Flags a transition sets on itself, beside its target state's, are not asked for, as before. An attribute
 the account may not write is still named on the console, with the reason, whether or not the account may read it. A pack's
