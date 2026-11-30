@@ -145,6 +145,23 @@ clients read and does not close the gap: switching `core_set_obsolete_data` and 
 it would also mean ignoring that preference for those classes and dropping the stale-id guard, so that a write to an obsolete object
 goes through without a warning.
 
+## Amendment 5 — a parent loses an attribute excluded on one of its subclasses, declared there or not
+
+**Decided by Guy Couronne, 2026-11-30 ("Yes, keep it")**, after the tests of the portal's counts per class first ran on an
+install with incidents (review 2026-11-27, R27-MA-1).
+
+"Decisions" above says an attribute is also excluded "on the parents that declare it". What is served is wider, and stays:
+an attribute listed on a class is excluded on every parent of that class, **whether or not the parent declares it**.
+
+- **Where it shows.** The stock portal's ticket lists are on `Ticket`, which declares no `priority`: that column is
+  `UserRequest`'s and `Incident`'s. With `Incident.priority` excluded the ticket lists lose `priority` for every row, user
+  requests included: it is not shown or searched there, and a count by it is refused as an unknown attribute. A user
+  request read on its own still has it.
+- **The cost is the operator's to know**, as in Amendment 3.
+
+Rejected: keeping the column for the kinds that do not exclude it, and counting those. Nothing leaks as it is, and the
+other way narrows an exclusion rule, so that a list on a parent would have to decide row by row what it may show.
+
 ## Consequences
 
 An operator who excludes `Person.phone` loses it from every read, filter, sort and write on this channel, including the
@@ -156,8 +173,9 @@ value as `***` as sensitive attributes are (it confirms the attribute exists and
 unknown entry (a security setting that does nothing is worse than one that stops the service).
 
 Amendment 1 (the "Not covered" section) and Amendment 2 are the maintainer's, 2026-11-09; Amendment 3 is the maintainer's, 2026-11-19;
-Amendment 4 is the maintainer's, 2026-11-25.
+Amendment 4 is the maintainer's, 2026-11-25; Amendment 5 is the maintainer's, 2026-11-30.
 
 Enforced by: `ExclusionPolicyTest`, `ExclusionRoutesTest` (every tool × route, hidden equals absent), `ExclusionParentTypedTest` (Amendment 3,
 with `Person` and with `Server`), `ExclusionPortalTest`, `ObsolescenceExclusionTest`
-(the condition of Amendment 4; nothing holds that the flag stays served) and the HTTP smoke.
+(the condition of Amendment 4; nothing holds that the flag stays served), `PortalCountPerClassTest` (Amendment 5, on the
+CI's ITIL leg) and the HTTP smoke.

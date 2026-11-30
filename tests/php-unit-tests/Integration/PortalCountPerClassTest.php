@@ -332,10 +332,9 @@ class PortalCountPerClassTest extends ItopDataTestCaseAlias
 	}
 
 	/**
-	 * An attribute excluded on one kind of ticket counts as excluded on Ticket too (ExclusionPolicy), so the ticket
-	 * lists lose the column and a count by it is refused as by a column that is not there. Stricter than counting the
-	 * other kind, which is what this test promised while it never ran (review 2026-11-27, R27-MA-1): which of the two is
-	 * wanted is the maintainer's to say, and this holds what is served.
+	 * An attribute excluded on one kind of ticket is excluded on Ticket too (doc/adr/0012, Amendment 5), so the ticket
+	 * lists lose the column and a count by it is refused as by a column that is not there. This test promised that the
+	 * other kind would still be counted, while it never ran (review 2026-11-27, R27-MA-1).
 	 */
 	public function testAColumnExcludedOnOneKindIsGoneFromTheListAndNamesNoClass(): void
 	{
