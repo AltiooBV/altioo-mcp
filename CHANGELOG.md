@@ -184,6 +184,19 @@ entry itself, not left to be inferred from it.
   counted twice, and a dry run counts nothing. **A credential under a cap spends it faster on such writes.** Rows written
   before the upgrade keep what they hold. Present since 2.0.0. For a tool pack: `Service\Audit\WriteSummary` is new; a
   tool that writes such a class says so, and is not counted for it otherwise.
+- **The refusal of a state change named fields this channel excludes, and fields the portal's form hides** (review
+  2026-11-27, R27-HA-1; [ADR 0004](doc/adr/0004-writes-follow-the-console-form.md), Amendment 2).
+  `core_object_apply_stimulus` listed every mandatory field of the target state that was empty, excluded ones included,
+  so a dry run told that an excluded field exists and whether this object holds a value in it, and in portal mode did the
+  same for fields the portal's transition form hides (`team_id` and `agent_id` on a reopen of the stock portal). Now
+  **a state change into a state that makes an excluded field mandatory is refused for every object**, dry run and real,
+  in one sentence naming the stimulus and `mcp_excluded_attributes`, whether the field is empty or filled. With `Team`
+  excluded that is every change into a state that makes `team_id` mandatory (`assigned` and `pending` on a stock
+  request): make those in the console. **In portal mode only what the portal's transition form lets the user set is asked
+  for**, as the portal itself does: a change refused before for an empty field the form hides or shows read only now goes
+  through, and that field stays empty. Excluded fields have been named since 1.3.0. For a tool pack:
+  `ExclusionPolicy::RefusalToTransition()` and `ObjectAccess::MandatoryForStimulus()` are new, and a tool that applies a
+  stimulus asks both in its own source.
 - **The operator and approver documents state the attachment rule** (review 2026-11-27, R27-IO-1): README's *Granting
   access*, `SECURITY.md` and `doc/security-summary.md` say that in console mode removing an attachment asks the right to
   change the object it is on and not the delete right on `Attachment` (ADR 0026), and that the tools that write objects
