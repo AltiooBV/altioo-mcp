@@ -827,6 +827,22 @@ final class PortalAccess extends ObjectAccess
 	}
 
 	/**
+	 * Those the portal's transition form lets the user set. A field it hides, shows read only or leaves out is not one:
+	 * the stock portal applies the transition with such a field empty (iTop checks only the values the user sent), and no
+	 * refusal names it (doc/adr/0004, Amendment 2).
+	 */
+	#[\Override]
+	public function MandatoryForStimulus(DBObject $oObject, string $sStimulus, array $aAmong): array
+	{
+		if ($aAmong === []) {
+			return [];
+		}
+		$sClass = get_class($oObject);
+
+		return array_values(array_intersect($aAmong, self::Settable($sClass, $this->oPolicy->TransitionFields($sClass, $sStimulus, $oObject))));
+	}
+
+	/**
 	 * A field the portal's edit form does not leave settable - or, for a
 	 * transition, one its transition form does not leave editable either. Named,
 	 * each with why, before any value is converted: a field the form hides or

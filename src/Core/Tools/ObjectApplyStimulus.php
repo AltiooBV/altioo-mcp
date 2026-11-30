@@ -292,10 +292,31 @@ class ObjectApplyStimulus extends AbstractMCPTool implements PortalAware
 			throw ToolRefusal::Because("Access denied: cannot apply stimulus '{$stimulus}' to this object of class '{$class}'.");
 		}
 
+		// A target state that makes an excluded attribute mandatory refuses the transition for every object, whatever the
+		// object holds, so that no answer says the attribute exists or whether it is empty (doc/adr/0004, Amendment 2).
+		// Before the values, so that the answer does not depend on them either.
+		$sTargetState = $aTransitions[$stimulus]['target_state'];
+		$sExcludedRefusal = ExclusionPolicy::RefusalToTransition($class, $stimulus, $sTargetState);
+		if ($sExcludedRefusal !== null) {
+			throw ToolRefusal::Because($sExcludedRefusal);
+		}
+
 		// A set holding this object and nothing else, built fresh: $oSet has
 		// been Fetch()ed above and its cursor is spent, and the rights addon is
 		// free to iterate whatever it is handed.
 		$oInstanceSet = DBObjectSet::FromObject($oObject);
+
+		// What the target state makes mandatory, narrowed to what this mode asks the caller for: a portal's transition
+		// form leaves a field hidden or read only, and no refusal names it. Asked before any value is set, as the portal
+		// builds its form.
+		$aTargetStateDef = MetaModel::EnumStates($class)[$sTargetState];
+		$aMandatory = [];
+		foreach ($aTargetStateDef['attribute_list'] ?? [] as $sAttCode => $iExpectCode) {
+			if ($iExpectCode & OPT_ATT_MANDATORY) {
+				$aMandatory[] = (string)$sAttCode;
+			}
+		}
+		$aAsked = self::portalRefusal(static fn () => $oAccess->MandatoryForStimulus($oObject, $stimulus, $aMandatory));
 
 		// Set fields before applying the stimulus (e.g. agent_id for ev_assign).
 		// Every rule a value has to pass is in one place, shared with the
@@ -325,12 +346,8 @@ class ObjectApplyStimulus extends AbstractMCPTool implements PortalAware
 			throw ToolRefusal::Because("Failed to apply stimulus due to fields : ".implode(', ', $aIssues));
 		}
 
-		// Check for missing mandatory attributes before applying the stimulus, to provide a more helpful error message in this common case
-		$aTransition = $aTransitions[$stimulus];
-		$sTargetState = $aTransition['target_state'];
-		$aStates = MetaModel::EnumStates($class);
-		$aTargetStateDef = $aStates[$sTargetState];
-		$aExpectedAttributes = $aTargetStateDef['attribute_list'] ?? [];
+		// Check for missing mandatory attributes before applying the stimulus, to provide a more helpful error message
+		// in this common case. Before the transition's actions run, so one an action would fill is asked for too.
 
 		// Two buckets, not one list: an empty mandatory attribute the caller may
 		// set is a call it can correct, and one it may not set is a call that
@@ -339,7 +356,7 @@ class ObjectApplyStimulus extends AbstractMCPTool implements PortalAware
 		$aMissingFillable = [];
 		$aMissingBlocked  = [];
 
-		foreach ($aExpectedAttributes as $sAttCode => $iExpectCode) {
+		foreach ($aAsked as $sAttCode) {
 			// Asked of the attribute itself, as EditPolicy::isPromptedBy() does. Get()
 			// returns a string, an int, an ormLinkSet, an ormCaseLog... depending on the
 			// attribute, and no one comparison fits them all: an empty external key is 0,
@@ -347,7 +364,7 @@ class ObjectApplyStimulus extends AbstractMCPTool implements PortalAware
 			// empty key as filled and let ev_assign through with no team and no agent
 			// (review 2026-11-23, B1). AttributeDefinition::HasAValue() is false for an
 			// empty key, string, link set, case log and document alike.
-			if (!($iExpectCode & OPT_ATT_MANDATORY) || $oObject->HasAValue($sAttCode)) {
+			if ($oObject->HasAValue($sAttCode)) {
 				continue;
 			}
 

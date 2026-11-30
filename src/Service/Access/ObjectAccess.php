@@ -339,6 +339,22 @@ class ObjectAccess
 		return $aMandatory;
 	}
 
+	/**
+	 * Of the attributes the state a transition leads to makes mandatory, those this mode asks the caller to have filled
+	 * before it applies the stimulus (doc/adr/0004, Amendment 2). On the console, every one given. Asked of the object
+	 * before the caller's values are set, as a form is built from the object as it stands.
+	 *
+	 * @param array<int, string> $aAmong
+	 *
+	 * @return array<int, string>
+	 *
+	 * @since 2.2.0
+	 */
+	public function MandatoryForStimulus(DBObject $oObject, string $sStimulus, array $aAmong): array
+	{
+		return $aAmong;
+	}
+
 	/** Why this mode refuses a change to the object UserRights allows, or null. */
 	public function RefusalToChange(DBObject $oObject): ?string
 	{

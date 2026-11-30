@@ -192,6 +192,35 @@ final class ExclusionPolicy
 	}
 
 	/**
+	 * Why a transition is not possible through this channel: the state it leads to makes an excluded attribute
+	 * mandatory, and an answer that asked whether the attribute holds a value would tell that it exists and whether it
+	 * does (doc/adr/0004, Amendment 2). Said without naming it, and null when nothing stands in the way. Decided by the
+	 * datamodel and the setting alone, never by what an object holds.
+	 *
+	 * @since 2.2.0
+	 */
+	public static function RefusalToTransition(string $sClass, string $sStimulus, string $sTargetState): ?string
+	{
+		if (!self::IsActive()) {
+			return null;
+		}
+
+		// Nothing is caught: a lifecycle that cannot be read must not pass as one that asks for nothing excluded.
+		$aStates = MetaModel::EnumStates($sClass);
+		foreach ($aStates[$sTargetState]['attribute_list'] ?? [] as $sAttCode => $iFlags) {
+			if (((int)$iFlags & OPT_ATT_MANDATORY) !== 0 && self::ExcludesAttribute($sClass, (string)$sAttCode)) {
+				return sprintf(
+					"Stimulus '%s' cannot be applied through this channel, because the state it leads to requires a field excluded by '%s': apply it in the iTop console.",
+					$sStimulus,
+					ExclusionSettings::SETTING_ATTRIBUTES
+				);
+			}
+		}
+
+		return null;
+	}
+
+	/**
 	 * Validation messages minus those that name an excluded attribute, by its
 	 * code or its label on the class.
 	 *
