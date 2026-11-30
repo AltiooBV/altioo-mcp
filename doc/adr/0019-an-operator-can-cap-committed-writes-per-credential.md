@@ -5,6 +5,7 @@
 - Status: accepted
 - Reverses in part: the 2026-11-05 implementation brief §9 ("gateway outside, no in-process hook for now"). The gateway
   stays the answer for call volume; this adds a limit it cannot give.
+- Amended: 2026-11-28, a write iTop keeps no history of is counted as the tool says it (Amendment 1).
 
 **Context.** The reviews since 2026-11-05 (H-1, R-6) found that a steered or hostile agent holding a write-grade
 token commits writes as fast as it can call, up to 100 objects per bulk call. A web-server limiter counts requests and
@@ -76,3 +77,54 @@ turning the cap on starts empty.
 **Enforced by:** `WriteCapTest` (the decision: counting, a dry run not asking, bulk refused whole, the malformed setting,
 the unreadable trail, the contract above) and, in the integration suite, `WriteCapIntegrationTest` (cap 2: the third
 committed update refused, a dry run answered, a second token unaffected).
+
+## Amendment 1 (2026-11-28): a write iTop keeps no history of is counted as the tool says it
+
+- Decided by: part of the fix list of the review of 2026-11-27 (R27-HA-2), which Guy Couronne set going on 2026-11-28; the
+  list offered counting or refusing such classes, and the fix counts them. For the maintainer to confirm.
+
+**Context.** `written_objects` and `changed_objects` were read from the `CMDBChangeOp` rows of the call's change. iTop writes
+none for a class below `CMDBObject`, nor for an attribute it is told not to track. So the row of such a write said nothing had
+changed, `core_my_activity` said the same, and the cap counted nothing: with a cap of 4 one token created and overwrote
+attachments without limit, and with a cap of 3 an administrator created five `KeyValueStore` rows, updated one and deleted it,
+each counted 0.
+
+**What iTop keeps no history of**, on the stock datamodel of iTop 3.2.3-3 (simple ticket management, with its sample data):
+
+- Classes the object tools let an account with the rights write: `Attachment` (since
+  [0026](0026-whoever-may-edit-the-host-may-remove-its-attachment.md), Amendment 1, only by adding and removing a file),
+  `BackgroundTask`, `BulkExportResult`, `DBProperty`, `InlineImage`, `KeyValueStore`, `ModuleInstallation`, `ShortcutOQL`,
+  `TemporaryObjectDescriptor`, `UserDashboard`, `WelcomePopupAcknowledge`, `appUserPreferences` and `iTopOwnershipToken`. Of the
+  profiles tried (Administrator, Support Agent, Configuration Manager, Portal user), only an administrator could write one other
+  than `Attachment`.
+- Classes already refused: the `Event` family (this module's audit class among them), the `AsyncTask` family, `SynchroLog`,
+  `SynchroReplica` and `lnkActionNotificationToContact` (access-granting), and the change log itself.
+- Attributes of tracked classes: `last_update` of `UserRequest`, `Change` and `Problem`; `export_count`, `export_last_date` and
+  `export_last_user_id` of `QueryOQL`; the token attributes of `PersonalToken` and of the OAuth clients (access-granting).
+
+**The decision.**
+
+- Each core write tool says what it committed, once it has, through `Service\Audit\WriteSummary`: a create the object; an update
+  the object, when attributes were pending; a delete every object the deletion removed, the cascade's included, and for an
+  attachment the object it belonged to; `core_object_attach` the object the file is on or whose attribute holds it. A write that
+  fails after iTop committed it is said too.
+- The controller counts both: every object of the call's change, as before, and each object said that no operation of that change
+  names (the same root class and key). Nothing is counted twice, and a dry run says nothing. `changed_objects` names them too, so
+  `core_my_activity` lists them.
+- What iTop records is counted whether or not a tool says anything, so a pack tool that never asks is still counted for all of
+  that. A pack tool that writes what iTop keeps no history of and does not say so is not counted:
+  [doc/extending.md](../extending.md) asks it to. `WriteSummary` is `@api` and on `PublicSurfaceTest::EXTRA_SURFACE`.
+
+**Known limits.** A history-less object a cascade only changes (a key it clears) is not counted. A history-less link class written
+through a link set would be counted before the write (`LinkRowsOf()`) and afterwards only through its owner; no stock link set has
+one. What iTop writes around a call on its own (notifications, queued mail, inline images) is not the call's write and is not
+counted. `core_object_apply_stimulus` says nothing of its own: it moves an object through its lifecycle, and no stock class with a
+lifecycle is history-less, which a test holds. `core_set_obsolete_data` stays exempt: it writes the caller's own preferences.
+
+**Rejected.** Refusing the history-less classes in the generic tools: it takes an administrator's use away and leaves the untracked
+attributes uncounted. Counting every row iTop writes during a request, from its write events: notifications, queued mail and a
+token's use counter would be counted as the caller's writes.
+
+Enforced by: `WriteRoutesContractTest` (unit: every tool that writes says what it wrote, or is named as an exception),
+`ChangeSummaryTest` (the two sources as one count) and `AttachmentRoutesTest` (integration: such a write is counted, listed and
+held to the cap).
