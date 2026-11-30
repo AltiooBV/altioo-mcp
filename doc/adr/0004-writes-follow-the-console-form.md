@@ -4,7 +4,7 @@
 - Decided by: Guy Couronne
 - Status: accepted
 - Amended: 2026-11-28, a write also gives and keeps what the form makes mandatory (Amendment 1); 2026-11-30, what a
-  transition asks for and may say (Amendment 2; its portal-mode rule is for the maintainer to confirm).
+  transition asks for and may say (Amendment 2).
 
 The write tools used to accept any attribute iTop calls writable (`IsWritable()`), as REST
 `core/update` does. Writable means only that the ORM will store a value. It does not mean that
@@ -94,8 +94,9 @@ Enforced by: `MandatoryFieldsContractTest` (unit suite), `MandatoryFieldsWriteTe
 ## Amendment 2 (2026-11-30): what a transition asks for, and what it may say
 
 - Proposed by the fix of review 2026-11-27, R27-HA-1.
-- Decided by: Guy Couronne, 2026-11-30, for the excluded attribute ("ok to block it"): a transition that needs one is
-  refused, at the cost below. **The portal-mode rule is not yet confirmed by the maintainer.**
+- Decided by: Guy Couronne, 2026-11-30: a transition that needs an excluded attribute is refused, at the cost below
+  ("ok to block it"), and portal mode applies a transition as the portal does, a hidden or read-only mandatory field left
+  empty ("Yes, keep it").
 - Kept here rather than in [0012](0012-this-channel-can-exclude-classes-and-attributes.md) because it is the rule for what a
   write makes mandatory, which Amendment 1 left open for transitions, and its portal half is not about exclusions.
 
