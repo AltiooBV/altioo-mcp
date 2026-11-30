@@ -162,6 +162,33 @@ entry itself, not left to be inferred from it.
 - **A connection served no tool that changes an object kept talking about writing, and never said why** (review 2026-11-23, C5; decided 2026-11-24). The reviewer's portal session was read-only because of the scope its OAuth authorization carried, yet the instructions explained how to create requests, `core_class_list` said `edit: true` and listed create actions, `core_object_get` listed `settable_fields`, `may_attach` and state changes, and descriptions named tools that were not served. Now, when the server serves the credential no tool graded write or delete, the instructions say so in their first lines (a new `Access` block right after the security paragraph, so inside the first 2,000 characters), say why, and say what would change it: **the scope the connection was authorized with (an OAuth approval, or the token) grants no write** and needs a write scope (`MCP-write`), **or the server's own settings serve no write to anyone** (only an administrator changes that), or, when neither explains it, nothing more than that. The scope is named only when the instance's settings alone would have served a write. It promises no right: it adds "and then only what the portal's own forms let them do" (console: "what their iTop rights allow"). The rest of the portal instructions stops naming create actions, state changes, settable fields and the writing tools; the portal's `core_class_list` and `core_class_schema` answer `create_actions`, `create`, `create_chosen_by_portal` and `stimuli` as empty lists and `edit` and `attach` as `false` (keys kept, so nothing that reads them breaks) and add a `note` saying what that means (it says what this connection can do, not what the portal gives the user); `core_object_get` leaves out `stimuli`, `settable_fields` and `may_attach`; and the descriptions of `core_object_get`, `core_class_list` and `core_class_schema` no longer name the write tools. `rights` on an object and the per-row `rights` and `stimuli` of the searches are unchanged: they report what iTop lets the account do. Unchanged for every connection that is served a write tool, so no pinned hash moves except those of a read-scoped connection (`core_class_schema`, `core_object_get`, `core_instructions` for the `read` surface). New `ServedAccess::ServesWrites()` and `WritesWithheldBy()` (`@since 2.2.0`), `PortalDescription::Reading()` and `ServedElements::InstancePolicy()`. The CI fixture gains a portal token scoped `MCP-read`, and the HTTP smoke checks all of the above over the wire.
 - **The server instructions named `core_object_history` where the portal shows no history** (review 2026-11-23, C6, C7). Once that tool is withheld there, the portal's instructions still had a "History" section naming it, and the console's has it only when the tool is served. Both sections are now written only when the connection is served the tool. Pinned hash moves for `core_instructions` (portal). Not a security defect, so 2.x only.
 
+### Security
+
+- **The tools that write objects wrote an attachment past the checks of the object it is on** (review 2026-11-27, R27-RT-2;
+  [ADR 0026](doc/adr/0026-whoever-may-edit-the-host-may-remove-its-attachment.md), Amendment 1). `core_object_create`,
+  `core_object_update` and both bulk tools wrote an `Attachment`'s `item_class`, `item_id`, `item_org_id` and file as
+  ordinary fields, so an account holding create and modify on `Attachment` could put a file on an object it cannot read,
+  in another organisation included, and move or overwrite a file of a closed ticket, with nothing in either object's
+  history. `core_object_attach` given an attachment as its object and `att_code` replaced its file the same way. All five
+  now refuse the class and its subclasses, on a dry run and a real call, naming `core_object_attach` (to add a file) and
+  `core_object_delete` (to remove one). **A stored attachment can no longer be changed through this endpoint**: to
+  replace a file, remove it and add one. Reading, searching and fetching attachments are unchanged, as are the REST API
+  and the console. Present since 1.0.0. For a tool pack: `Service\Rights\AttachmentReservation` is new, and a write tool
+  that takes a class from its caller asks it.
+- **A write of what iTop keeps no history of was counted as nothing written** (review 2026-11-27, R27-HA-2;
+  [ADR 0019](doc/adr/0019-an-operator-can-cap-committed-writes-per-credential.md), Amendment 1). iTop records no change
+  for a class below `CMDBObject` (`Attachment`, `KeyValueStore`, `InlineImage`, `appUserPreferences`, `UserDashboard` and
+  others) nor for an attribute it is told not to track, so such a call's audit row held `written_objects` 0 and an empty
+  `changed_objects`: `mcp_max_writes_per_hour` never counted it and `core_my_activity` showed it as changing nothing.
+  Each write tool now says what it committed, and the row adds the objects iTop's change log does not name; nothing is
+  counted twice, and a dry run counts nothing. **A credential under a cap spends it faster on such writes.** Rows written
+  before the upgrade keep what they hold. Present since 2.0.0. For a tool pack: `Service\Audit\WriteSummary` is new; a
+  tool that writes such a class says so, and is not counted for it otherwise.
+- **The operator and approver documents state the attachment rule** (review 2026-11-27, R27-IO-1): README's *Granting
+  access*, `SECURITY.md` and `doc/security-summary.md` say that in console mode removing an attachment asks the right to
+  change the object it is on and not the delete right on `Attachment` (ADR 0026), and that the tools that write objects
+  refuse the class.
+
 ## [2.1.0] - 2026-11-20
 
 **The fixes of the 2026-11-18 review, the port to `mcp/sdk` 0.10, and a pack contract that no longer names the SDK's exceptions.** Eighteen entries under *Fixed* are marked Security (two of them concern tool packs); none
