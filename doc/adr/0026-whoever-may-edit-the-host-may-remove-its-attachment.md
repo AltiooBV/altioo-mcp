@@ -60,7 +60,7 @@ dry run and real; the history line), `testTheBulkToolAsksTheSameOfTheHost` and `
 
 ## Amendment 1 (2026-11-28): the tools that write objects do not write an attachment
 
-- Decided by: Guy Couronne, 2026-11-28 ("D1 refuse")
+- Decided by: Guy Couronne, 2026-11-28 ("D1 refuse"); the attach tool's refusal, 2026-11-30 ("Yes, keep it")
 
 **Context.** The check above is asked by the tools that remove an attachment, and `core_object_attach` asks its own of the object it adds
 to. The generic write tools wrote an `Attachment` as any other object and asked nothing of the object it belongs to. iTop types that object
@@ -83,7 +83,7 @@ reads or writes the object. Reading, searching and fetching attachments are as t
 **The attach tool's `att_code`.** Found while this was being fixed, and not in the review: `core_object_attach` with `class: Attachment`
 and `att_code: contents` replaced the file of an existing attachment, asking the right to modify the `Attachment` and nothing of its
 object, and so overwrote a closed ticket's file as well. It now refuses an `Attachment` as its object, with or without `att_code`. The
-decision quoted above names the four generic tools; this fifth refusal follows from the same rule and is for the maintainer to confirm.
+decision of 2026-11-28 named the four generic tools; this fifth refusal follows from the same rule and was confirmed on 2026-11-30.
 
 **Consequences, honestly.** No tool of this module changes a stored attachment's file, name or object: to replace a file, remove it and
 add one, which leaves both lines in the object's history. A client that moved or rewrote attachments through the generic tools is now
@@ -93,7 +93,8 @@ account's rights on `Attachment`, which `core_object_attach` and the delete tool
 names asks the same ([doc/extending.md](../extending.md)). The rule on removal above is unchanged.
 
 **Rejected.** Letting the generic tools write an attachment under the object check, on `item_class`, `item_id` and `item_org_id` at create
-and on every field at update: a second implementation of one rule, for an operation the console does not offer.
+and on every field at update: a second implementation of one rule, for an operation the console does not offer. For the same reason,
+letting `att_code` replace a stored file after asking the object it belongs to (2026-11-30).
 
 Enforced by: `WriteRoutesContractTest` (unit: every tool that writes either refuses an attachment or asks its object) and
 `AttachmentRoutesTest` (integration).
