@@ -19,6 +19,7 @@ default * ExclusionRoutesTest
 default * ExclusionPortalTest
 default * ExclusionParentTypedTest
 default * MandatoryFieldsWriteTest::testAnExcludedMandatoryFieldStopsTheCreateAndIsNotNamed
+default * ExternalKeyRefusalExclusionTest
 
 # What a transition may set and may say (ADR 0005, and 0004 Amendment 2).
 default * PortalWriteTest::testATransitionDoesNotSetWhatThePortalsTransitionFormShowsReadOnlyOrNotAtAll
