@@ -15,9 +15,13 @@ use Altioo\iTop\Extension\MCP\Core\Tools\ObjectCreate;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectGet;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectUpdate;
 use Altioo\iTop\Extension\MCP\Core\Tools\PortalList;
+use Altioo\iTop\Extension\MCP\Api\MCPModule;
 use Altioo\iTop\Extension\MCP\Api\ToolOutput;
 use Altioo\iTop\Extension\MCP\Helper\PortalMode;
 use Altioo\iTop\Extension\MCP\Test\Support\CallsToolsOnTheWire;
+use Altioo\iTop\Extension\MCP\Service\Portal\PortalPolicy;
+use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
+use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionSettings;
 use Altioo\iTop\Extension\MCP\Service\Server\RequestScope;
 use Altioo\iTop\Extension\MCP\Test\Support\ItopDataTestCaseAlias;
 use DBObjectSearch;
@@ -58,8 +62,12 @@ class PortalWriteTest extends ItopDataTestCaseAlias
 	/** The user's own request, new. */
 	private int $iNew;
 
-	/** The user's own request, resolved. */
+	/** The user's own request, resolved, with the team and the agent a resolved request has. */
 	private int $iResolved;
+
+	private int $iTeam;
+
+	private int $iAgent;
 
 	/** Someone else's request in the same organisation. */
 	private int $iOther;
@@ -98,13 +106,12 @@ class PortalWriteTest extends ItopDataTestCaseAlias
 		[, $this->iForeignSubcategory] = $this->catalogue('Theirs '.$sSuffix, $iProvider, $iForeign);
 		$this->iForeignContact = (int)$this->CreatePerson(3, $iForeign)->GetKey();
 
+		$this->iAgent = (int)$this->CreatePerson(4, $iProvider)->GetKey();
+		$this->iTeam = (int)$this->createObject('Team', ['name' => 'Team '.$sSuffix, 'org_id' => $iProvider])->GetKey();
+		$this->createObject('lnkPersonToTeam', ['team_id' => $this->iTeam, 'person_id' => $this->iAgent]);
+
 		$this->iNew = (int)$this->CreateUserRequest(1, ['org_id' => $this->iOrg, 'caller_id' => $this->iContact])->GetKey();
-		$this->iResolved = (int)$this->CreateUserRequest(2, ['org_id' => $this->iOrg, 'caller_id' => $this->iContact])->GetKey();
-		$oResolved = MetaModel::GetObject('UserRequest', $this->iResolved);
-		$oResolved->Set('status', 'resolved');
-		$oResolved->Set('resolution_code', 'other');
-		$oResolved->Set('solution', 'Fixed by PortalWriteTest.');
-		$oResolved->DBUpdate();
+		$this->iResolved = $this->resolvedRequest(2, $this->iTeam, $this->iAgent);
 		$this->iOther = (int)$this->CreateUserRequest(3, [
 			'org_id' => $this->iOrg, 'caller_id' => (int)$this->CreatePerson(2, $this->iOrg)->GetKey(),
 		])->GetKey();
@@ -118,6 +125,7 @@ class PortalWriteTest extends ItopDataTestCaseAlias
 
 	protected function tearDown(): void
 	{
+		$this->exclude([]);
 		RequestScope::Close();
 
 		parent::tearDown();
@@ -189,18 +197,14 @@ class PortalWriteTest extends ItopDataTestCaseAlias
 	 */
 	public function testATransitionDoesNotSetWhatThePortalsTransitionFormShowsReadOnlyOrNotAtAll(): void
 	{
+		// A failure and not a skip where the stock portal does not offer it, or asks for more: this test holds a
+		// security property, and one that cannot reach its scenario has stopped holding it (review 2026-11-27, R27-MA-1).
 		$aStimuli = array_column(ToolOutput::Decode(ObjectGet::execute('UserRequest', $this->iResolved))['object']['stimuli']['available'] ?? [], 'stimulus');
-		if (!in_array('ev_reopen', $aStimuli, true)) {
-			$this->markTestSkipped('This portal does not offer ev_reopen on a resolved request.');
-		}
+		$this->assertContains('ev_reopen', $aStimuli, 'the premise: the stock portal offers ev_reopen on a resolved request');
 
 		$aOwn = ['request_type' => 'incident', 'public_log' => 'Reopening, the problem is back.'];
-		try {
-			$aDry = ToolOutput::Decode(ObjectApplyStimulus::execute('UserRequest', $this->iResolved, 'ev_reopen', $aOwn));
-			$this->assertTrue($aDry['simulated'], 'the control: what the portal form lets the user set is accepted');
-		} catch (ToolCallException $oException) {
-			$this->markTestSkipped('This datamodel asks for more on reopening than this test supplies: '.$oException->getMessage());
-		}
+		$aDry = ToolOutput::Decode(ObjectApplyStimulus::execute('UserRequest', $this->iResolved, 'ev_reopen', $aOwn));
+		$this->assertTrue($aDry['simulated'], 'the control: what the portal form lets the user set is accepted');
 
 		foreach (['agent_id' => $this->iContact, 'team_id' => 1] as $sCode => $mValue) {
 			try {
@@ -212,7 +216,85 @@ class PortalWriteTest extends ItopDataTestCaseAlias
 		}
 		$oAfter = MetaModel::GetObject('UserRequest', $this->iResolved, true, true);
 		$this->assertSame('resolved', $oAfter->Get('status'), 'a refused transition moved the request');
-		$this->assertSame(0, (int)$oAfter->Get('agent_id'));
+		$this->assertSame($this->iAgent, (int)$oAfter->Get('agent_id'));
+		$this->assertSame($this->iTeam, (int)$oAfter->Get('team_id'));
+	}
+
+	/**
+	 * Review 2026-11-27, R27-HA-1 (doc/adr/0004, Amendment 2): a reopen named `team_id` and `agent_id`, which the stock
+	 * portal's reopen form hides, and so said whether they held a value. The portal applies the transition with them
+	 * empty, so they are not asked for, and what is missing is said in the same words either way.
+	 */
+	public function testAReopenAsksForNothingThePortalsFormHidesAndNamesNoneOfIt(): void
+	{
+		$iBare = $this->resolvedRequest(5, 0, 0);
+		$this->assertContains('team_id', (new ObjectAccess())->MandatoryForStimulus(MetaModel::GetObject('UserRequest', $iBare), 'ev_reopen', ['team_id', 'agent_id']), 'the control: the console asks for them');
+		$this->assertSame([], ObjectAccess::Current()->MandatoryForStimulus(MetaModel::GetObject('UserRequest', $iBare), 'ev_reopen', ['team_id', 'agent_id']));
+
+		$aRefusals = [$this->refusalOfReopen($iBare, []), $this->refusalOfReopen($this->iResolved, [])];
+		$this->assertSame("Missing mandatory attribute(s) for applying stimulus 'ev_reopen': request_type.", $aRefusals[0]);
+		$this->assertSame($aRefusals[0], $aRefusals[1], 'the answer depends on what the hidden fields hold');
+
+		$aOwn = ['request_type' => 'incident', 'public_log' => 'Reopening, the problem is back.'];
+		$this->assertTrue(ToolOutput::Decode(ObjectApplyStimulus::execute('UserRequest', $iBare, 'ev_reopen', $aOwn))['valid']);
+		ObjectApplyStimulus::execute('UserRequest', $iBare, 'ev_reopen', $aOwn, false);
+		$oAfter = MetaModel::GetObject('UserRequest', $iBare, true, true);
+		$this->assertSame('assigned', $oAfter->Get('status'), 'the portal applies it with the hidden fields empty');
+		$this->assertSame(0, (int)$oAfter->Get('team_id'));
+	}
+
+	/** ADR 0012 in portal mode: a reopen needing an excluded field is refused alike, empty or filled, and names nothing. */
+	public function testAReopenNeedingAnExcludedFieldIsRefusedWithoutNamingIt(): void
+	{
+		$iBare = $this->resolvedRequest(6, 0, 0);
+		$this->exclude(['Team']);
+		try {
+			$aRefusals = [$this->refusalOfReopen($iBare, []), $this->refusalOfReopen($this->iResolved, [])];
+		} finally {
+			$this->exclude([]);
+		}
+
+		$this->assertSame($aRefusals[0], $aRefusals[1]);
+		$this->assertStringContainsString(ExclusionSettings::SETTING_ATTRIBUTES, $aRefusals[0]);
+		foreach (['team', 'agent', 'request_type'] as $sName) {
+			$this->assertStringNotContainsStringIgnoringCase($sName, $aRefusals[0]);
+		}
+	}
+
+	/** @param array<string, mixed> $aFields */
+	private function refusalOfReopen(int $iId, array $aFields): string
+	{
+		try {
+			ObjectApplyStimulus::execute('UserRequest', $iId, 'ev_reopen', $aFields);
+		} catch (ToolCallException $oException) {
+			return $oException->getMessage();
+		}
+		$this->fail('the reopen was accepted');
+	}
+
+	/** @param array<int, string> $aClasses */
+	private function exclude(array $aClasses): void
+	{
+		$oConfig = MetaModel::GetConfig();
+		$oConfig->SetModuleSetting(MCPModule::MODULE_NAME, ExclusionSettings::SETTING_CLASSES, $aClasses);
+		$oConfig->SetModuleSetting(MCPModule::MODULE_NAME, ExclusionSettings::SETTING_ATTRIBUTES, []);
+		ExclusionPolicy::Forget();
+		PortalPolicy::Forget();
+	}
+
+	/** A resolved request of the portal user's, with this team and agent, 0 for none. */
+	private function resolvedRequest(int $iNum, int $iTeam, int $iAgent): int
+	{
+		$iId = (int)$this->CreateUserRequest($iNum, ['org_id' => $this->iOrg, 'caller_id' => $this->iContact])->GetKey();
+		$oResolved = MetaModel::GetObject('UserRequest', $iId);
+		$oResolved->Set('status', 'resolved');
+		$oResolved->Set('resolution_code', 'other');
+		$oResolved->Set('solution', 'Fixed by PortalWriteTest.');
+		$oResolved->Set('team_id', $iTeam);
+		$oResolved->Set('agent_id', $iAgent);
+		$oResolved->DBUpdate();
+
+		return $iId;
 	}
 
 	/**
