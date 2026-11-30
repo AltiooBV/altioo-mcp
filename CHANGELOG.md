@@ -197,6 +197,17 @@ entry itself, not left to be inferred from it.
   through, and that field stays empty. Excluded fields have been named since 1.3.0. For a tool pack:
   `ExclusionPolicy::RefusalToTransition()` and `ObjectAccess::MandatoryForStimulus()` are new, and a tool that applies a
   stimulus asks both in its own source.
+- **The refusal of an external key's value quoted a datamodel query that named what this channel excludes**
+  ([ADR 0012](doc/adr/0012-this-channel-can-exclude-classes-and-attributes.md); found while fixing R27-HA-1). A value a
+  key does not accept was answered with the datamodel's own filter: with `Team` excluded, a wrong `agent_id` on a work
+  order named the class `Team` and the attribute `team_id`. `core_object_create`, `core_object_update`, both bulk tools
+  and `core_object_apply_stimulus` now say only that the value is not one the attribute accepts when the query names an
+  excluded class or attribute, quoted values and `:this->…` parameters included, and also, while anything is excluded,
+  when the query reads a parameter other than `:this->attribute` or cannot be parsed; the query goes to iTop's log, as
+  it does in portal mode. A query that names nothing excluded is quoted as before, and an exempt account
+  ([ADR 0013](doc/adr/0013-an-exempt-profile-is-served-what-is-excluded.md)) is told it as before. Which values are
+  accepted is unchanged: it is the datamodel's rule, so on an object that already holds an excluded value, accepting or
+  refusing a key can still follow from it. Present since 1.3.0.
 - **The operator and approver documents state the attachment rule** (review 2026-11-27, R27-IO-1): README's *Granting
   access*, `SECURITY.md` and `doc/security-summary.md` say that in console mode removing an attachment asks the right to
   change the object it is on and not the delete right on `Attachment` (ADR 0026), and that the tools that write objects
