@@ -80,8 +80,8 @@ committed update refused, a dry run answered, a second token unaffected).
 
 ## Amendment 1 (2026-11-28): a write iTop keeps no history of is counted as the tool says it
 
-- Decided by: part of the fix list of the review of 2026-11-27 (R27-HA-2), which Guy Couronne set going on 2026-11-28; the
-  list offered counting or refusing such classes, and the fix counts them. For the maintainer to confirm.
+- Decided by: Guy Couronne, 2026-11-30 ("Yes, keep counting"), over refusing such classes; the fix list of the review of
+  2026-11-27 (R27-HA-2) offered both.
 
 **Context.** `written_objects` and `changed_objects` were read from the `CMDBChangeOp` rows of the call's change. iTop writes
 none for a class below `CMDBObject`, nor for an attribute it is told not to track. So the row of such a write said nothing had
