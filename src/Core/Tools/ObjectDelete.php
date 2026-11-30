@@ -17,6 +17,7 @@ use Altioo\iTop\Extension\MCP\Service\Read\ObjectQuery;
 use Altioo\iTop\Extension\MCP\Service\Read\ObjectGrades;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessGrants;
 use Altioo\iTop\Extension\MCP\Service\Rights\WriteCap;
+use Altioo\iTop\Extension\MCP\Service\Audit\WriteSummary;
 use Altioo\iTop\Extension\MCP\Service\Rights\ChangeLogReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Write\DryRun;
@@ -292,8 +293,12 @@ class ObjectDelete extends AbstractMCPTool
 			try {
 				$oDeletionPlan = new DeletionPlan();
 				$oObject->DBDelete($oDeletionPlan);
+				// What was removed, for the audit row: an attachment counts as the object it belonged to (ADR 0019).
 				if ($oAttachmentHost !== null) {
+					WriteSummary::Note(get_class($oAttachmentHost), $oAttachmentHost->GetKey(), WriteSummary::DETACHED);
 					DeletionCascade::AttachmentRemoved($oAttachmentHost, $sRemovedFile);
+				} else {
+					WriteSummary::NoteDeletion($oDeletionPlan);
 				}
 			} catch (\Throwable $e) {
 				// A throw here does not mean the row is still there. DBDelete()
@@ -311,6 +316,11 @@ class ObjectDelete extends AbstractMCPTool
 				// opposite mistake says a thing is gone when it is not.
 				if (!WriteOutcome::IsGone($class, $id)) {
 					throw ToolRefusal::Because(ErrorReport::OpaqueFailure("Failed to delete {$class}::{$id}", $e));
+				}
+				if ($oAttachmentHost !== null) {
+					WriteSummary::Note(get_class($oAttachmentHost), $oAttachmentHost->GetKey(), WriteSummary::DETACHED);
+				} else {
+					WriteSummary::Note($class, $id, WriteSummary::DELETED);
 				}
 
 				return ToolOutput::StructuredWrite(['class' => $class]

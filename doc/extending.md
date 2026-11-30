@@ -117,7 +117,7 @@ with what a core tool builds with. `PublicSurfaceTest::EXTRA_SURFACE` lists the 
 | Read | `Service\Read\ObjectQuery`, `Service\Read\ObjectSerializer`, `Service\Read\OutputFields`, `Service\Read\UntrustedMarker`, `Service\Read\ObjectHistory`, `Service\Read\ObjectGrades`, `Service\Read\DocumentAccess`, `Service\Read\DatamodelReader`, `Service\Read\ClassCatalog`, `Service\Read\AttributeDescription`, `Service\Read\CurrentUserReader`, `Service\Read\NameSuggestion` |
 | Write | `Service\Write\DryRun`, `Service\Write\WritePlan`, `Service\Write\WriteValues`, `Service\Write\WriteOutcome`, `Service\Write\EditPolicy`, `Service\Write\MentionPolicy`, `Service\Write\DeletionCascade` |
 | Portal | `Service\Portal\PortalPolicy`, `Service\Portal\PortalBricks`, `Service\Portal\PortalRows`, `Service\Portal\PortalDescription`, `Service\Portal\PortalAware` |
-| Audit | `Service\Audit\ReadSummary` |
+| Audit | `Service\Audit\ReadSummary`, `Service\Audit\WriteSummary` |
 | Helper | `Helper\Settings`, `Helper\SettingNames`, `Helper\ErrorReport`, `Helper\FilterDate`, `Helper\ClassRefusal`, `Helper\JsonPayload`, `Helper\ObjectId`, `Helper\PortalMode` |
 | Exception | `Exception\MCPDocumentException`, `Exception\MCPPortalException` |
 
@@ -148,6 +148,14 @@ calls them. Read the tags rather than this table: the tags are what a test enfor
   throws the string it gets back as a `ToolRefusal`. A bulk tool asks once for the whole batch.
   What a call wrote is counted from the change iTop recorded, so a tool that does not ask is still
   counted, and the credential's next call is refused; asking is what keeps it from going over.
+- **What iTop keeps no history of.** iTop records no change for a class below `CMDBObject` (`Attachment`, `KeyValueStore`,
+  `InlineImage`, among others), nor for an attribute it is told not to track, so only your tool knows it wrote one. Once the
+  write is committed (never for a dry run), say so: `WriteSummary::Note($sClass, $iId, WriteSummary::CREATED)`,
+  `WriteSummary::NoteUpdate($sClass, $iId, array_keys($oObject->ListChanges()))` with the list taken before `DBUpdate()`, or
+  `WriteSummary::NoteDeletion($oDeletionPlan)` with the plan `DBDelete()` filled. A file added to or removed from an object is
+  said of that object (`ATTACHED`, `DETACHED`). The audit row adds what the change log does not already name, so saying it for
+  a tracked class counts nothing twice ([ADR 0019](adr/0019-an-operator-can-cap-committed-writes-per-credential.md), Amendment 1).
+  An unsaid write of such a class is not counted and not listed.
 - **The dry run, and the advisory scope.** A write tool calls `DryRun::Simulated($simulate)` first, before anything
   reads `$simulate`, and uses its answer from then on. For a caller that asked to rehearse it answers true; for a token
   scoped `MCP-advisory` it answers true **whatever the caller sent**. An advisory credential is **not served a pack's write-graded

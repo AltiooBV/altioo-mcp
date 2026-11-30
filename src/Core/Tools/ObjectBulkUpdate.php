@@ -17,6 +17,7 @@ use Altioo\iTop\Extension\MCP\Helper\JsonPayload;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessGrants;
 use Altioo\iTop\Extension\MCP\Service\Rights\AttachmentReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\WriteCap;
+use Altioo\iTop\Extension\MCP\Service\Audit\WriteSummary;
 use Altioo\iTop\Extension\MCP\Service\Write\EditPolicy;
 use Altioo\iTop\Extension\MCP\Service\Write\DryRun;
 use Altioo\iTop\Extension\MCP\Service\Write\WritePlan;
@@ -235,7 +236,16 @@ class ObjectBulkUpdate extends AbstractBulkTool
 				$aOutcome['overridden'] = WriteOutcome::Map($aOverridden);
 
 				if (!$simulate) {
-					$mObject->DBUpdate();
+					// What is about to be written, for the audit row, whether or not iTop keeps a history of it (ADR 0019).
+					$aPending = array_keys($mObject->ListChanges());
+					try {
+						$mObject->DBUpdate();
+					} finally {
+						// iTop clears the pending values once the row is written, so a failure after that is still said.
+						if ($mObject->ListChanges() === []) {
+							WriteSummary::NoteUpdate($class, $iId, $aPending);
+						}
+					}
 				}
 
 				$aOutcomes[] = $aOutcome;

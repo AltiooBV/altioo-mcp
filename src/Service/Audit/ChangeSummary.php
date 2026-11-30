@@ -14,6 +14,7 @@ use CMDBChangeOpDelete;
 use CMDBChangeOpSetAttribute;
 use DBObjectSearch;
 use DBObjectSet;
+use MetaModel;
 use Throwable;
 
 /**
@@ -46,6 +47,10 @@ use Throwable;
  * `objclass`, `objkey` and `attcode` are plain columns on the operation rows,
  * so what is written here costs one query for the whole change and no work per
  * object beyond string building.
+ *
+ * **What iTop keeps no history of** reaches this as what the write tool said it
+ * committed ({@see WriteSummary}), and is added after the operations, only for
+ * the objects none of them names (ADR 0019, Amendment 1).
  *
  * **Not in `Helper\`**, which `PublicSurfaceTest` treats wholly as the surface
  * a tool pack may depend on. Nothing outside this module composes change
@@ -293,63 +298,108 @@ class ChangeSummary
 	}
 
 	/**
-	 * The summary for a change, or the empty string when there is none to give.
+	 * The summary of a call: the operations of its change, then what a tool said it
+	 * wrote that none of them names, or the empty string when there is nothing to give.
 	 *
 	 * Never throws. This runs after the response has been emitted, on the way
 	 * to writing an audit row, and a failure here must not be the thing that
 	 * loses the row: a summary that could not be built is a missing sentence,
 	 * while a lost row is a call with no record at all.
 	 *
+	 * @param array<int, array{class: string, key: int|string, verb: string, attcode?: string|null}> $aNoted {@see WriteSummary::Operations()}
+	 *
 	 * @since 1.0.0
 	 */
-	public static function OfChange(?int $iChangeId): string
+	public static function OfChange(?int $iChangeId, array $aNoted = []): string
 	{
-		if ($iChangeId === null || $iChangeId <= 0) {
-			return '';
+		$aOperations = [];
+		if ($iChangeId !== null && $iChangeId > 0) {
+			try {
+				$aOperations = self::OperationsOfChange($iChangeId);
+			} catch (Throwable $e) {
+				ErrorReport::Log('Could not summarise change '.$iChangeId.' ('.get_class($e).').');
+			}
 		}
 
 		try {
-			return self::Compose(self::OperationsOfChange($iChangeId));
+			return self::Compose(array_merge($aOperations, self::Unnamed($aOperations, $aNoted)));
 		} catch (Throwable $e) {
-			ErrorReport::Log('Could not summarise change '.$iChangeId.' ('.get_class($e).').');
+			ErrorReport::Log('Could not summarise what a call wrote ('.get_class($e).').');
 
 			return '';
 		}
 	}
 
 	/**
-	 * How many distinct objects a change touched, for the write cap.
+	 * How many distinct objects a call touched, for the write cap.
 	 *
-	 * Every operation counts, whatever its kind - an attachment's history row
-	 * names its host object and has no verb in {@see Compose()} - so what is
-	 * counted is what iTop recorded, not what a tool reported. Zero for no change
-	 * and for a failure to read it, after logging: the cap then under-counts one
-	 * call, and the audit row is still written.
+	 * Every operation of its change counts, whatever its kind - one this summary has
+	 * no word for included - so a tool that says nothing is still counted by what iTop
+	 * recorded. What a tool said it wrote adds the objects no operation names: the ones
+	 * iTop keeps no history of. A failure to read the change is logged and leaves what
+	 * the tool said, so the cap then under-counts at most that part of one call, and the
+	 * audit row is still written.
+	 *
+	 * @param array<int, array{class: string, key: int|string, verb: string, attcode?: string|null}> $aNoted {@see WriteSummary::Operations()}
 	 *
 	 * @since 2.0.0
 	 */
-	public static function ObjectsOfChange(?int $iChangeId): int
+	public static function ObjectsOfChange(?int $iChangeId, array $aNoted = []): int
 	{
-		if ($iChangeId === null || $iChangeId <= 0) {
-			return 0;
+		$aRecorded = [];
+		if ($iChangeId !== null && $iChangeId > 0) {
+			try {
+				$oSearch = new DBObjectSearch('CMDBChangeOp');
+				$oSearch->AddCondition('change', $iChangeId, '=');
+				$oSearch->AllowAllData();
+				$oSet = new DBObjectSet($oSearch);
+				while ($oOperation = $oSet->Fetch()) {
+					$aRecorded[] = ['class' => (string)$oOperation->Get('objclass'), 'key' => (string)$oOperation->Get('objkey')];
+				}
+			} catch (Throwable $e) {
+				ErrorReport::Log('Could not count the objects of change '.$iChangeId.' ('.get_class($e).').');
+				$aRecorded = [];
+			}
 		}
 
 		try {
-			$oSearch = new DBObjectSearch('CMDBChangeOp');
-			$oSearch->AddCondition('change', $iChangeId, '=');
-			$oSearch->AllowAllData();
-			$oSet = new DBObjectSet($oSearch);
-			$aRows = [];
-			while ($oOperation = $oSet->Fetch()) {
-				$aRows[] = [(string)$oOperation->Get('objclass'), (string)$oOperation->Get('objkey')];
-			}
-
-			return self::CountObjects($aRows);
+			$aAll = array_merge($aRecorded, self::Unnamed($aRecorded, $aNoted));
 		} catch (Throwable $e) {
-			ErrorReport::Log('Could not count the objects of change '.$iChangeId.' ('.get_class($e).').');
-
-			return 0;
+			ErrorReport::Log('Could not count what a call wrote ('.get_class($e).').');
+			$aAll = $aRecorded;
 		}
+
+		return self::CountObjects(array_map(static fn (array $a): array => [(string)$a['class'], (string)$a['key']], $aAll));
+	}
+
+	/**
+	 * The noted operations whose object none of the recorded ones names.
+	 *
+	 * An object is its root class and its key: iTop records a deletion under the root
+	 * class, and a tool says the class it wrote. Pure but for the root class, which a
+	 * test passes in.
+	 *
+	 * @param array<int, array<string, mixed>> $aRecorded Each with its `class` and `key`.
+	 * @param array<int, array{class: string, key: int|string, verb: string, attcode?: string|null}> $aNoted
+	 * @param (\Closure(string): string)|null $fRoot A class's root class.
+	 *
+	 * @return array<int, array{class: string, key: int|string, verb: string, attcode?: string|null}>
+	 *
+	 * @since 2.2.0
+	 */
+	public static function Unnamed(array $aRecorded, array $aNoted, ?\Closure $fRoot = null): array
+	{
+		if ($aNoted === []) {
+			return [];
+		}
+		$fRoot ??= static fn (string $sClass): string => class_exists('MetaModel') && MetaModel::IsValidClass($sClass)
+			? MetaModel::GetRootClass($sClass)
+			: $sClass;
+		$fIdentity = static fn (array $a): string => $fRoot((string)$a['class']).'::'.$a['key'];
+
+		$aNamed = array_fill_keys(array_map($fIdentity, $aRecorded), true);
+
+		return array_values(array_filter($aNoted, static fn (array $a): bool => !isset($aNamed[$fIdentity($a)])));
 	}
 
 	/**

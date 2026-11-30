@@ -18,6 +18,7 @@ use Altioo\iTop\Extension\MCP\Helper\Settings;
 use Altioo\iTop\Extension\MCP\Model\MCPResult;
 use Altioo\iTop\Extension\MCP\Service\Audit\ChangeSummary;
 use Altioo\iTop\Extension\MCP\Service\Audit\ReadSummary;
+use Altioo\iTop\Extension\MCP\Service\Audit\WriteSummary;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Rights\TokenScopes;
 use Altioo\iTop\Extension\MCP\Service\Write\DryRun;
@@ -288,29 +289,30 @@ final class CallLog
 	 * without the flag would mint an empty `CMDBChange` on every read this
 	 * endpoint serves and make the audit trail claim a write per search.
 	 *
-	 * Null here is the honest answer for a read and for a dry run, and it is
-	 * checkable against `simulate`: a row grading `yes` with a change attached
-	 * would be the finding.
+	 * No change and nothing said by a tool is the honest answer for a read and
+	 * for a dry run, and it is checkable against `simulate`: a row grading `yes`
+	 * with a change attached would be the finding. A write of a class iTop keeps
+	 * no history of makes no change, and is what the tool said it committed
+	 * ({@see WriteSummary}).
 	 *
 	 * @since 1.0.0
 	 */
 	private static function describeChange(AltiooEventMCPService $oLog, bool $bReduced = false): void
 	{
 		$oChange = CMDBObject::GetCurrentChange(false);
-		if ($oChange === null) {
+		$iChangeId = $oChange === null ? 0 : (int)$oChange->GetKey();
+		$aNoted = WriteSummary::Operations();
+		if ($iChangeId <= 0 && $aNoted === []) {
 			return;
 		}
 
-		$iChangeId = (int)$oChange->GetKey();
-		if ($iChangeId <= 0) {
-			return;
+		if ($iChangeId > 0) {
+			$oLog->Set('change_id', $iChangeId);
 		}
-
-		$oLog->Set('change_id', $iChangeId);
-		$oLog->Set('written_objects', ChangeSummary::ObjectsOfChange($iChangeId));
+		$oLog->Set('written_objects', ChangeSummary::ObjectsOfChange($iChangeId, $aNoted));
 		if (!$bReduced) {
 			// The readable answer names the objects, and so carries their text: what the reduced row leaves out.
-			$oLog->Set('changed_objects', self::text('changed_objects', ChangeSummary::OfChange($iChangeId), self::TEXT_BYTES));
+			$oLog->Set('changed_objects', self::text('changed_objects', ChangeSummary::OfChange($iChangeId, $aNoted), self::TEXT_BYTES));
 		}
 	}
 

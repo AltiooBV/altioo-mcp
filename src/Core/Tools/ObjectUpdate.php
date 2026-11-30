@@ -21,6 +21,7 @@ use Altioo\iTop\Extension\MCP\Service\Read\ObjectQuery;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessGrants;
 use Altioo\iTop\Extension\MCP\Service\Rights\AttachmentReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\WriteCap;
+use Altioo\iTop\Extension\MCP\Service\Audit\WriteSummary;
 use Altioo\iTop\Extension\MCP\Service\Rights\ChangeLogReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Write\EditPolicy;
@@ -335,6 +336,9 @@ class ObjectUpdate extends AbstractMCPTool implements PortalAware
 		// write itself and reads what was last said.
 		ChangeTracking::Explain($comment);
 
+		// What is about to be written, for the audit row, whether or not iTop keeps a history of it (ADR 0019).
+		$aPending = array_keys($oObject->ListChanges());
+
 		try {
 			$oObject->DBUpdate();
 
@@ -352,6 +356,11 @@ class ObjectUpdate extends AbstractMCPTool implements PortalAware
 				+ WriteOutcome::LinksKept($class, array_keys($aValidatedValues)));
 		} catch (\Throwable $e) {
 			throw ToolRefusal::Because(ErrorReport::OpaqueFailure("Failed to update {$class}::{$id}", $e));
+		} finally {
+			// iTop clears the pending values once the row is written, so a failure after that is still said.
+			if ($oObject->ListChanges() === []) {
+				WriteSummary::NoteUpdate($class, $id, $aPending);
+			}
 		}
 	}
 }

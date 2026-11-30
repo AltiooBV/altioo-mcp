@@ -18,6 +18,7 @@ use Altioo\iTop\Extension\MCP\Service\Read\ObjectSerializer;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessGrants;
 use Altioo\iTop\Extension\MCP\Service\Rights\AttachmentReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\WriteCap;
+use Altioo\iTop\Extension\MCP\Service\Audit\WriteSummary;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Write\EditPolicy;
 use Altioo\iTop\Extension\MCP\Service\Write\DryRun;
@@ -343,6 +344,9 @@ class ObjectBulkCreate extends AbstractBulkTool
 			// refusals, which are what the caller fixes the row with. This one
 			// carries the ORM's, which it does not.
 			return self::outcome(null, $iRow, false, ErrorReport::OpaqueFailure("Row {$iRow} could not be created", $e));
+		} finally {
+			// For the audit row, whether or not iTop keeps a history of the class (ADR 0019): the row, if it was stored.
+			WriteSummary::Note($sClass, WriteOutcome::CommittedId($oObject), WriteSummary::CREATED);
 		}
 	}
 

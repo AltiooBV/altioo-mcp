@@ -16,6 +16,7 @@ use Altioo\iTop\Extension\MCP\Service\Read\ObjectQuery;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessGrants;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Rights\WriteCap;
+use Altioo\iTop\Extension\MCP\Service\Audit\WriteSummary;
 use Altioo\iTop\Extension\MCP\Service\Write\DryRun;
 use Altioo\iTop\Extension\MCP\Service\Write\DeletionCascade;
 use Altioo\iTop\Extension\MCP\Service\Write\WriteOutcome;
@@ -259,10 +260,23 @@ class ObjectBulkDelete extends AbstractBulkTool
 			try {
 				$oPlan = new DeletionPlan();
 				$oObject->DBDelete($oPlan);
+				// What was removed, for the audit row: an attachment counts as the object it belonged to (ADR 0019).
 				if ($oAttachmentHost !== null) {
+					WriteSummary::Note(get_class($oAttachmentHost), $oAttachmentHost->GetKey(), WriteSummary::DETACHED);
 					DeletionCascade::AttachmentRemoved($oAttachmentHost, $sRemovedFile);
+				} else {
+					WriteSummary::NoteDeletion($oPlan);
 				}
 			} catch (\Throwable $e) {
+				// A row that is gone all the same is a write that happened.
+				if (WriteOutcome::IsGone($sClass, $iId)) {
+					if ($oAttachmentHost !== null) {
+						WriteSummary::Note(get_class($oAttachmentHost), $oAttachmentHost->GetKey(), WriteSummary::DETACHED);
+					} else {
+						WriteSummary::Note($sClass, $iId, WriteSummary::DELETED);
+					}
+				}
+
 				// CheckToDelete() above already reported everything the caller
 				// could act on, with the plan's own wording.
 				return self::outcome($iId, $iRow, false, ErrorReport::OpaqueFailure("{$sClass}::{$iId} could not be deleted", $e));

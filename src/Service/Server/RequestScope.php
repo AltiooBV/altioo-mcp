@@ -15,6 +15,7 @@ use Altioo\iTop\Extension\MCP\Helper\MCPHttp;
 use Altioo\iTop\Extension\MCP\Helper\PortalMode;
 use Altioo\iTop\Extension\MCP\Service\Access\ObjectAccess;
 use Altioo\iTop\Extension\MCP\Service\Audit\ReadSummary;
+use Altioo\iTop\Extension\MCP\Service\Audit\WriteSummary;
 use Altioo\iTop\Extension\MCP\Service\Portal\PortalAccess;
 use Altioo\iTop\Extension\MCP\Service\Portal\PortalPolicy;
 use Altioo\iTop\Extension\MCP\Service\Read\LinkedRows;
@@ -122,6 +123,7 @@ final class RequestScope
 
 		ChangeTracking::Forget();
 		ReadSummary::Forget();
+		WriteSummary::Forget();
 		ErrorReport::ForgetReferences();
 		MentionPolicy::ForgetCount();
 		WriteCap::Forget();
