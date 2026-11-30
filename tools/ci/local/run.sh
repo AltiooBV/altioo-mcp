@@ -21,6 +21,9 @@
 #   tools/ci/local/run.sh pack                  itop-matrix.yml's example-pack job, iTop 3.2
 #                                               on 8.2: the module and doc/example-pack
 #                                               installed together, then called over HTTP
+#   tools/ci/local/run.sh itil                  itop-matrix.yml's ITIL job, iTop 3.2 on 8.2:
+#                                               an instance with user requests, incidents and
+#                                               the portal, and the tests that need it
 #   tools/ci/local/run.sh integration           just the integration suite, against
 #                                               the instance matrix already installed
 #   MCP_UPDATE_SNAPSHOTS=1 tools/ci/local/run.sh integration
@@ -208,7 +211,7 @@ need_runner() {
 		chown "$1" /work
 		chown -R "$1" /work/.runner-home
 		find /work -mindepth 1 -maxdepth 1 \( -name "itop-*-$2" -o -name "module-$2" -o -name "unit-$2" \
-			-o -name "pack-module-$2" -o -name matrix.sh -o -name unit.sh -o -name integration.sh -o -name pack.sh \) -exec chown -R "$1" {} +
+			-o -name "pack-module-$2" -o -name "itil-module-$2" -o -name matrix.sh -o -name unit.sh -o -name integration.sh -o -name pack.sh -o -name itil.sh \) -exec chown -R "$1" {} +
 	' sh "$sUser" "$sPhp"
 }
 
@@ -323,10 +326,14 @@ step "unattended install"                 tools/ci/install-itop.sh
 
 step "iTop's module validation suite" tools/ci/module-validation.sh
 
+# A test on tools/ci/never-skip.txt that skipped or did not run fails the step, green suite or not.
 module_integration() {
-	cd "$ITOP_DIR/tests/php-unit-tests" || return 1
-	php vendor/bin/phpunit --no-configuration --bootstrap unittestautoload.php --testdox \
-		"$ITOP_DIR/env-production/$sModule/tests/php-unit-tests/Integration"
+	local sLog="$ITOP_DIR/ci-integration-junit.xml" iTests=0
+	rm -f "$sLog"
+	(cd "$ITOP_DIR/tests/php-unit-tests" && php vendor/bin/phpunit --no-configuration --bootstrap unittestautoload.php --testdox \
+		--log-junit "$sLog" "$ITOP_DIR/env-production/$sModule/tests/php-unit-tests/Integration") || iTests=$?
+	php "$sDest/tools/ci/check-never-skip.php" "$sLog" default "$sBranch" || return 1
+	return "$iTests"
 }
 step "the module's integration suite" module_integration
 
@@ -433,6 +440,80 @@ INNER
 		"$sBranch" "$VOLUME"
 }
 
+# itop-matrix.yml's ITIL job: an instance of its own with the ITIL ticket options, and the
+# classes tools/ci/never-skip.txt lists for it. Steps record a verdict, as in matrix.
+cmd_itil() {
+	local sBranch=${1:-3.2} sPhp=${2:-8.2}
+	need_image "$sPhp"; need_db; need_runner "$sPhp"
+
+	say "the ITIL ticket options on iTop $sBranch, PHP $sPhp"
+	put_script "$sPhp" itil.sh <<'INNER'
+set -uo pipefail
+sDest=$1; sItopDir=$2; sDb=$3; sBranch=$4; sModule=$5; sVolume=$6
+export ITOP_DIR="$sItopDir" DB_NAME="$sDb"
+
+aResults=()
+step() {
+	local sName="$1"; shift
+	printf '\n=== %s ===\n' "$sName"
+	if "$@"; then aResults+=("PASS  $sName"); else aResults+=("FAIL  $sName"); fi
+}
+
+rm -rf "$sDest"; mkdir -p "$sDest"
+rsync -a \
+  --exclude=.git/ \
+  --exclude=.claude/worktrees/ \
+  --exclude=vendor/ \
+  --exclude=.phpunit.result.cache \
+  --exclude=.phpunit.cache/ \
+  --exclude=build/ \
+  --exclude=doc/example-pack/composer.lock \
+  /src/ "$sDest/" || exit 1
+cd "$sDest"
+php -v | head -1
+echo "database $sDb, instance $sItopDir"
+
+step "vendor tree that ships" composer install --no-dev --no-interaction --no-progress --optimize-autoloader
+
+sMatrix=$(php tools/ci/resolve-itop-versions.php --matrix) || exit 1
+read_field() {
+	printf '%s' "$sMatrix" | php -r '
+		$aJson = json_decode(stream_get_contents(STDIN), true);
+		foreach ($aJson["include"] as $aEntry) {
+			if ($aEntry["itop_branch"] === $argv[1]) { echo $aEntry[$argv[2]]; return; }
+		}' "$sBranch" "$1"
+}
+ITOP_ZIP_URL=$(read_field zip_url)
+ITOP_TAG=$(read_field itop_tag)
+export ITOP_ZIP_URL ITOP_TAG
+[ -n "$ITOP_ZIP_URL" ] || { echo "branch $sBranch is not in .github/itop-support.json" >&2; exit 1; }
+echo "release: $ITOP_ZIP_URL"
+
+step "unattended install with the ITIL ticket options" env ITOP_PROFILE=itil tools/ci/install-itop.sh
+
+# The harness's vendor/ is installed here, as the workflow step does.
+itil_integration() {
+	local sLog="$ITOP_DIR/ci-integration-junit.xml" sTests="$ITOP_DIR/env-production/$sModule/tests/php-unit-tests/Integration" iTests=0
+	rm -f "$sLog"
+	(cd "$ITOP_DIR/tests/php-unit-tests" && composer install --no-interaction --no-progress >/dev/null \
+		&& php vendor/bin/phpunit --no-configuration --bootstrap unittestautoload.php --testdox \
+			--log-junit "$sLog" "$sTests/PortalCountPerClassTest.php") || iTests=$?
+	php "$sDest/tools/ci/check-never-skip.php" "$sLog" itil "$sBranch" || return 1
+	return "$iTests"
+}
+step "the tests that need the ITIL options" itil_integration
+
+printf '\n%s\n' '=============================================================='
+printf '%s\n' "${aResults[@]}"
+printf '\nthe instance is kept at %s in volume %s\n' "$sItopDir" "$sVolume"
+printf '%s\n' "${aResults[@]}" | grep -q '^FAIL' && exit 1
+exit 0
+INNER
+	run_script "$sPhp" itil.sh \
+		"/work/itil-module-$sPhp" "/work/itop-itil-$sBranch-$sPhp" "itop_itil_${sBranch//./}_${sPhp//./}" \
+		"$sBranch" "$MODULE_CODE" "$VOLUME"
+}
+
 # The fast loop. No download, no install: the suite against the iTop a previous
 # `matrix` left in the volume.
 cmd_integration() {
@@ -441,7 +522,7 @@ cmd_integration() {
 
 	put_script "$sPhp" integration.sh <<'INNER'
 set -euo pipefail
-sItopDir=$1; sModule=$2
+sItopDir=$1; sModule=$2; sBranch=$4
 sTests="$sItopDir/env-production/$sModule/tests/php-unit-tests"
 [ -d "$sTests" ] || { echo "no iTop installed at $sItopDir - run 'matrix' first" >&2; exit 1; }
 
@@ -455,10 +536,16 @@ cd "$sItopDir/tests/php-unit-tests"
 # MCP_UPDATE_SNAPSHOTS=1 regenerates the committed tool surface
 # (tests/php-unit-tests/Integration/Snapshots/); the copy under test is not the
 # working tree, so the files are carried back below.
-MCP_UPDATE_SNAPSHOTS=${3:-} php vendor/bin/phpunit --no-configuration --bootstrap unittestautoload.php --testdox "$sTests/Integration"
+sLog="$sItopDir/ci-integration-junit.xml"
+rm -f "$sLog"
+iTests=0
+MCP_UPDATE_SNAPSHOTS=${3:-} php vendor/bin/phpunit --no-configuration --bootstrap unittestautoload.php --testdox \
+	--log-junit "$sLog" "$sTests/Integration" || iTests=$?
+php /src/tools/ci/check-never-skip.php "$sLog" default "$sBranch" || exit 1
+exit "$iTests"
 INNER
 	local iStatus=0
-	run_script "$sPhp" integration.sh "/work/itop-$sBranch-$sPhp" "$MODULE_CODE" "${MCP_UPDATE_SNAPSHOTS:-}" || iStatus=$?
+	run_script "$sPhp" integration.sh "/work/itop-$sBranch-$sPhp" "$MODULE_CODE" "${MCP_UPDATE_SNAPSHOTS:-}" "$sBranch" || iStatus=$?
 	if [ "${MCP_UPDATE_SNAPSHOTS:-}" = 1 ]; then
 		say "copying the regenerated surface snapshots into the working tree"
 		mkdir -p "$REPO/tests/php-unit-tests/Integration/Snapshots"
@@ -489,6 +576,7 @@ case "${1:-}" in
 	unit)        shift; cmd_unit "$@" ;;
 	matrix)      shift; cmd_matrix "$@" ;;
 	pack)        shift; cmd_pack "$@" ;;
+	itil)        shift; cmd_itil "$@" ;;
 	integration) shift; cmd_integration "$@" ;;
 	shell)       shift; cmd_shell "$@" ;;
 	down)        shift; cmd_down "$@" ;;

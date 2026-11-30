@@ -79,6 +79,7 @@ jobs:
     outputs:
       matrix: ${{ steps.resolve.outputs.matrix }}
       pack_matrix: ${{ steps.resolve.outputs.pack_matrix }}
+      itil_matrix: ${{ steps.resolve.outputs.itil_matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -101,13 +102,20 @@ jobs:
           # list. What it checks is the pack contract against an iTop, which the
           # install job's PHP ceiling already answers for the base.
           # shellcheck disable=SC2016
-          echo "pack_matrix=$(printf '%s' "$matrix" | php -r '
+          pack_matrix=$(printf '%s' "$matrix" | php -r '
             $a = json_decode(stream_get_contents(STDIN), true); $aFloor = [];
             foreach ($a["include"] as $e) {
               $b = $e["itop_branch"];
               if (!isset($aFloor[$b]) || version_compare($e["php"], $aFloor[$b]["php"], "<")) { $aFloor[$b] = $e; }
             }
-            echo json_encode(["include" => array_values($aFloor)]);')" >> "$GITHUB_OUTPUT"
+            echo json_encode(["include" => array_values($aFloor)]);')
+          echo "pack_matrix=$pack_matrix" >> "$GITHUB_OUTPUT"
+          # The ITIL job: one install, the first branch of the file on the floor
+          # of its PHP list.
+          # shellcheck disable=SC2016
+          echo "itil_matrix=$(printf '%s' "$pack_matrix" | php -r '
+            $a = json_decode(stream_get_contents(STDIN), true);
+            echo json_encode(["include" => array_slice($a["include"], 0, 1)]);')" >> "$GITHUB_OUTPUT"
 
   # The first gate that touches an iTop, and still no database, no schema,
   # nothing to tear down. It downloads the release, puts the module in
@@ -238,15 +246,21 @@ jobs:
       # The suite that skips itself everywhere else. It extends iTop's
       # ItopDataTestCase, so it only ever runs where there is a real MetaModel -
       # here, and on a maintainer's local instance.
+      # And fails when a test on tools/ci/never-skip.txt skipped or did not run:
+      # a security test that cannot reach its scenario reads as green otherwise.
       - name: The module's integration suite, against this iTop
         working-directory: ${{ runner.temp }}/itop/tests/php-unit-tests
+        env:
+          ITOP_BRANCH: ${{ matrix.itop_branch }}
         run: |
           set -euo pipefail
           php vendor/bin/phpunit \
             --no-configuration \
             --bootstrap unittestautoload.php \
             --testdox \
+            --log-junit "$RUNNER_TEMP/integration-junit.xml" \
             "${ITOP_DIR}/env-production/${MODULE_CODE}/tests/php-unit-tests/Integration"
+          php "$GITHUB_WORKSPACE/tools/ci/check-never-skip.php" "$RUNNER_TEMP/integration-junit.xml" default "$ITOP_BRANCH"
 
       # One step, because the token exists only between these lines. It is
       # taken by its prefix, never as "the last line", and the check lines
@@ -274,6 +288,7 @@ jobs:
         with:
           name: itop-${{ matrix.itop_release }}-php${{ matrix.php }}-logs
           path: |
+            ${{ runner.temp }}/integration-junit.xml
             ${{ runner.temp }}/itop/ci-dryrun.log
             ${{ runner.temp }}/itop/ci-install.log
             ${{ runner.temp }}/itop/ci-httpd.log
@@ -377,6 +392,96 @@ jobs:
             ${{ runner.temp }}/itop/ci-dryrun.log
             ${{ runner.temp }}/itop/ci-install.log
             ${{ runner.temp }}/itop/ci-pack-httpd.log
+            ${{ runner.temp }}/itop/log/
+          retention-days: 7
+          if-no-files-found: warn
+
+  # The ITIL ticket options: user requests and incidents, two kinds of ticket on
+  # the portal. The install job's default is simple ticket management, with the
+  # requests only, and the tests of the portal's counts per kind skipped there on
+  # every leg, green. One install of its own, running those tests and holding
+  # them to tools/ci/never-skip.txt; the rest of the suite is the install job's.
+  itil:
+    name: ITIL tickets on iTop ${{ matrix.itop_release }} (PHP ${{ matrix.php }})
+    needs: [versions, installable]
+    runs-on: ubuntu-latest
+    continue-on-error: ${{ !matrix.stable }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.versions.outputs.itil_matrix) }}
+
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: itop
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - name: Where the iTop under test is unpacked
+        run: echo "ITOP_DIR=$RUNNER_TEMP/itop" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Module code, read from extension.xml
+        run: |
+          echo "MODULE_CODE=$(sed -n 's#.*<extension_code>\(.*\)</extension_code>.*#\1#p' extension.xml | head -1)" >> "$GITHUB_ENV"
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mysqli, gd, intl, mbstring, soap, zip, xml, ldap, opcache
+          ini-values: memory_limit=512M
+          coverage: none
+          tools: composer:v2
+
+      - name: Graphviz
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends graphviz
+
+      - name: Build the vendor tree that ships
+        run: composer install --no-dev --no-interaction --no-progress --optimize-autoloader
+
+      - name: Unattended install with the ITIL ticket options
+        env:
+          ITOP_ZIP_URL: ${{ matrix.zip_url }}
+          ITOP_TAG: ${{ matrix.itop_tag }}
+          ITOP_PROFILE: itil
+        run: tools/ci/install-itop.sh
+
+      # The harness's own vendor/ is installed here: in the install job,
+      # module-validation.sh does it, and this job does not run that.
+      - name: The tests that need the ITIL options
+        working-directory: ${{ runner.temp }}/itop/tests/php-unit-tests
+        env:
+          ITOP_BRANCH: ${{ matrix.itop_branch }}
+        run: |
+          set -euo pipefail
+          composer install --no-interaction --no-progress
+          php vendor/bin/phpunit \
+            --no-configuration \
+            --bootstrap unittestautoload.php \
+            --testdox \
+            --log-junit "$RUNNER_TEMP/integration-junit.xml" \
+            "${ITOP_DIR}/env-production/${MODULE_CODE}/tests/php-unit-tests/Integration/PortalCountPerClassTest.php"
+          php "$GITHUB_WORKSPACE/tools/ci/check-never-skip.php" "$RUNNER_TEMP/integration-junit.xml" itil "$ITOP_BRANCH"
+
+      - name: Keep the logs of a failed run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: itil-${{ matrix.itop_release }}-php${{ matrix.php }}-logs
+          path: |
+            ${{ runner.temp }}/integration-junit.xml
+            ${{ runner.temp }}/itop/ci-dryrun.log
+            ${{ runner.temp }}/itop/ci-install.log
             ${{ runner.temp }}/itop/log/
           retention-days: 7
           if-no-files-found: warn
