@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Altioo\iTop\Extension\MCP\Test\Unit;
 
 use Altioo\iTop\Extension\MCP\Service\Audit\ChangeSummary;
+use Altioo\iTop\Extension\MCP\Service\Audit\WriteSummary;
 use PHPUnit\Framework\TestCase;
 
 // iTop's own runner bootstraps with unittestautoload.php, which cannot
@@ -27,6 +28,58 @@ require_once __DIR__.'/../bootstrap.php';
  */
 class ChangeSummaryTest extends TestCase
 {
+	/**
+	 * What a tool said it wrote adds only the objects the change log does not name, an object being its root class and
+	 * key: iTop records a deletion under the root class, and a tool says the class it wrote (ADR 0019, Amendment 1).
+	 */
+	public function testWhatAToolSaidAddsOnlyTheObjectsTheChangeDoesNotName(): void
+	{
+		$aRecorded = [
+			['class' => 'UserRequest', 'key' => '5', 'verb' => ChangeSummary::VERB_UPDATED],
+			['class' => 'Ticket', 'key' => '7', 'verb' => ChangeSummary::VERB_DELETED],
+		];
+		$aNoted = [
+			['class' => 'UserRequest', 'key' => 5, 'verb' => ChangeSummary::VERB_UPDATED, 'attcode' => 'last_update'],
+			['class' => 'UserRequest', 'key' => 7, 'verb' => ChangeSummary::VERB_DELETED],
+			['class' => 'KeyValueStore', 'key' => 5, 'verb' => ChangeSummary::VERB_CREATED],
+		];
+		$fRoot = static fn (string $sClass): string => $sClass === 'UserRequest' ? 'Ticket' : $sClass;
+
+		$this->assertSame([$aNoted[2]], ChangeSummary::Unnamed($aRecorded, $aNoted, $fRoot));
+		$this->assertSame([], ChangeSummary::Unnamed($aRecorded, [], $fRoot));
+	}
+
+	/** A write of a class iTop keeps no history of makes no change at all, and is still counted and named. */
+	public function testWithNoChangeWhatAToolSaidIsCountedAndNamed(): void
+	{
+		$aNoted = [
+			['class' => 'KeyValueStore', 'key' => 3, 'verb' => ChangeSummary::VERB_UPDATED, 'attcode' => 'value'],
+			['class' => 'KeyValueStore', 'key' => 3, 'verb' => ChangeSummary::VERB_UPDATED, 'attcode' => 'namespace'],
+			['class' => 'KeyValueStore', 'key' => 4, 'verb' => ChangeSummary::VERB_CREATED],
+		];
+
+		$this->assertSame(2, ChangeSummary::ObjectsOfChange(null, $aNoted));
+		$this->assertSame("KeyValueStore::3 updated (value, namespace)\nKeyValueStore::4 created", ChangeSummary::OfChange(null, $aNoted));
+		$this->assertSame(0, ChangeSummary::ObjectsOfChange(null));
+		$this->assertSame('', ChangeSummary::OfChange(0));
+	}
+
+	public function testAToolSaysNothingOfAnObjectThatWasNeverStoredOrAnUpdateThatChangedNothing(): void
+	{
+		WriteSummary::Forget();
+		WriteSummary::Note('KeyValueStore', null, WriteSummary::CREATED);
+		WriteSummary::Note('KeyValueStore', -3, WriteSummary::CREATED);
+		WriteSummary::Note('', 3, WriteSummary::CREATED);
+		WriteSummary::NoteUpdate('KeyValueStore', 3, []);
+		$this->assertSame([], WriteSummary::Operations());
+
+		WriteSummary::Note('KeyValueStore', '3', WriteSummary::CREATED);
+		WriteSummary::NoteUpdate('KeyValueStore', 4, ['value']);
+		$this->assertSame("KeyValueStore::3 created\nKeyValueStore::4 updated (value)", ChangeSummary::Compose(WriteSummary::Operations()));
+		WriteSummary::Forget();
+		$this->assertSame([], WriteSummary::Operations());
+	}
+
 	/** @return array<int, array{class: string, key: int, verb: string, attcode?: string|null}> */
 	private static function update(string $sClass, int $iKey, string ...$aAttributes): array
 	{
