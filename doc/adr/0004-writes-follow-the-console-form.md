@@ -134,10 +134,25 @@ keep working, but the answer would depend on the value, so that a dry run tells 
 and "excluded is absent" ([0012](0012-this-channel-can-exclude-classes-and-attributes.md)) does not allow an answer that
 varies with a value this channel never serves.
 
-**Not covered.** Flags a transition sets on itself, beside its target state's, are not asked for, as before. An attribute
-the account may not write is still named on the console, with the reason, whether or not the account may read it. A pack's
-tool that applies a stimulus asks both in its own source ([0014](0014-a-tool-keeps-its-security-checks-in-its-own-source.md)).
+**Not covered.** A pack's tool that applies a stimulus asks both in its own source ([0014](0014-a-tool-keeps-its-security-checks-in-its-own-source.md)).
 
-Enforced by: `TransitionMandatoryContractTest` (unit suite), `TransitionExclusionTest` and `PortalWriteTest` (integration
-suite, on the list of tests that may not skip, `tools/ci/never-skip.txt`).
+**Lifted 2026-12-02** (review 2026-11-27, session C; the limits this paragraph listed and one more the portal's form showed,
+the rule above applied to them and no decision of it reversed):
+
+- *Flags a transition sets on itself, beside its target state's, were not asked for.* They are: the mandatory set is what
+  iTop merges for the console's stimulus form (`MetaModel::GetTransitionAttributes()`), and the exclusion refusal reads the
+  same two (`ExclusionPolicy::RefusalToTransition()` takes the state the transition leaves), so a transition's own mandatory
+  flag on an excluded attribute is refused for every object like a state's, and named nowhere. What a stimulus may set
+  follows the same merge (`EditPolicy`). No stock transition flags an attribute mandatory (they flag must-change and
+  must-prompt), so this changes a datamodel that has added one.
+- *An attribute the account may not write was named on the console, with the reason, even if it could not read it.* It is
+  counted and never named ("1 attribute this account may not read"). The stock profiles have no attribute rights.
+- *In portal mode the form's must-change comment was not asked for.* The portal's reopen form flags `public_log`
+  must-change, which iTop's form field turns into a mandatory comment (the browser's form does not submit without one). The
+  portal's kernel does not check it: it validates what the user changed, and an empty comment applied the reopen on iTop
+  3.2.3-3. A portal connection is asked for the same as the form, a new entry in each case log its transition form flags
+  must-change and lets the user write (`ObjectAccess::MustChangeForStimulus()`, console: none), whatever the log already holds.
+
+Enforced by: `TransitionMandatoryContractTest` (unit suite), `TransitionExclusionTest`, `TransitionOwnFlagsTest` and
+`PortalWriteTest` (integration suite, on the list of tests that may not skip, `tools/ci/never-skip.txt`).
 
