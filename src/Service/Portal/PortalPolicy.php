@@ -432,7 +432,7 @@ final class PortalPolicy
 			// With the object in hand an addon has what it needs to answer,
 			// so only a yes is a yes: DEPENDS here is not one.
 			// Not offered what the exclusions always refuse, as a create action is not (MayCreate()): doc/adr/0012, Amendment 6.
-			if (ExclusionPolicy::RefusalToTransition($sClass, $sCode, (string)$aTransitions[$sCode]['target_state']) !== null) {
+			if (ExclusionPolicy::RefusalToTransition($sClass, $sCode, (string)$aTransitions[$sCode]['target_state'], (string)$oObject->GetState()) !== null) {
 				continue;
 			}
 
@@ -465,7 +465,7 @@ final class PortalPolicy
 			foreach (array_map('strval', array_keys($aTransitions)) as $sCode) {
 				// Not a state a client is told it applies in, if the exclusions always refuse it there (doc/adr/0012, Amendment 6).
 				if (isset($aFrom[$sCode])
-					&& ExclusionPolicy::RefusalToTransition($sClass, $sCode, (string)((array)$aTransitions[$sCode])['target_state']) === null) {
+					&& ExclusionPolicy::RefusalToTransition($sClass, $sCode, (string)((array)$aTransitions[$sCode])['target_state'], $sState) === null) {
 					$aFrom[$sCode][] = $sState;
 				}
 			}

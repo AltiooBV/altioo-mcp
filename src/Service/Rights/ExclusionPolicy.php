@@ -195,16 +195,20 @@ final class ExclusionPolicy
 	}
 
 	/**
-	 * Why a transition is not possible through this channel: the state it leads to makes an excluded attribute
-	 * mandatory, and an answer that asked whether the attribute holds a value would tell that it exists and whether it
-	 * does (doc/adr/0004, Amendment 2). Said without naming it, and null when nothing stands in the way. Decided by the
-	 * datamodel and the setting alone, never by what an object holds. A mandatory key whose accepted values follow what
+	 * Why a transition is not possible through this channel: the state it leads to, or the transition itself, makes an
+	 * excluded attribute mandatory, and an answer that asked whether the attribute holds a value would tell that it
+	 * exists and whether it does (doc/adr/0004, Amendment 2). Said without naming it, and null when nothing stands in the
+	 * way. Decided by the datamodel and the setting alone, never by what an object holds. A mandatory key whose accepted values follow what
 	 * is excluded counts as an excluded field ({@see RefusalToSetKey()}). Worded for the mode: a portal user is not sent
 	 * to a console.
 	 *
+	 * $sOriginState is the state the transition leaves: with it, the flags the transition sets on itself, beside those
+	 * of its target state, are read as well, as the console's form reads them (MetaModel::GetTransitionAttributes()).
+	 * Without it only the target state's are (review 2026-11-27, session B's note, a transition's own flags).
+	 *
 	 * @since 2.2.0
 	 */
-	public static function RefusalToTransition(string $sClass, string $sStimulus, string $sTargetState): ?string
+	public static function RefusalToTransition(string $sClass, string $sStimulus, string $sTargetState, string $sOriginState = ''): ?string
 	{
 		if (!self::IsActive()) {
 			return null;
@@ -212,7 +216,13 @@ final class ExclusionPolicy
 
 		// Nothing is caught: a lifecycle that cannot be read must not pass as one that asks for nothing excluded.
 		$aStates = MetaModel::EnumStates($sClass);
-		foreach ($aStates[$sTargetState]['attribute_list'] ?? [] as $sAttCode => $iFlags) {
+		$aFlagged = $aStates[$sTargetState]['attribute_list'] ?? [];
+		if ($sOriginState !== '') {
+			foreach (((array)(MetaModel::EnumTransitions($sClass, $sOriginState)[$sStimulus] ?? []))['attribute_list'] ?? [] as $sAttCode => $iFlags) {
+				$aFlagged[$sAttCode] = (int)($aFlagged[$sAttCode] ?? 0) | (int)$iFlags;
+			}
+		}
+		foreach ($aFlagged as $sAttCode => $iFlags) {
 			if (((int)$iFlags & OPT_ATT_MANDATORY) !== 0
 				&& (self::ExcludesAttribute($sClass, (string)$sAttCode) || self::keyFollowsExcluded($sClass, (string)$sAttCode))) {
 				return sprintf(

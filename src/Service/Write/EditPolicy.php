@@ -439,8 +439,9 @@ final class EditPolicy
 
 	/**
 	 * Whether the stimulus's form would ask for $sAttCode: iTop's
-	 * DisplayStimulusForm() prompts for what the target state flags
-	 * must-change or must-prompt, and for what it makes mandatory while empty.
+	 * DisplayStimulusForm() prompts for what the target state or the transition itself flags
+	 * must-change or must-prompt, and for what either makes mandatory while empty
+	 * (MetaModel::GetTransitionAttributes() merges both, as that form reads them).
 	 */
 	private static function isPromptedBy(DBObject $oObject, string $sAttCode, string $sStimulus): bool
 	{
@@ -450,8 +451,7 @@ final class EditPolicy
 		if (!isset($aTransitions[$sStimulus])) {
 			return false;
 		}
-		$aStates = MetaModel::EnumStates($sClass);
-		$iExpected = $aStates[$aTransitions[$sStimulus]['target_state']]['attribute_list'][$sAttCode] ?? 0;
+		$iExpected = (int)(MetaModel::GetTransitionAttributes($sClass, $sStimulus, $sState)[$sAttCode] ?? 0);
 
 		return ($iExpected & (OPT_ATT_MUSTCHANGE | OPT_ATT_MUSTPROMPT)) !== 0
 			|| (($iExpected & OPT_ATT_MANDATORY) !== 0 && !$oObject->HasAValue($sAttCode));

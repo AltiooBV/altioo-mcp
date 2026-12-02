@@ -296,7 +296,7 @@ class ObjectApplyStimulus extends AbstractMCPTool implements PortalAware
 		// object holds, so that no answer says the attribute exists or whether it is empty (doc/adr/0004, Amendment 2).
 		// Before the values, so that the answer does not depend on them either.
 		$sTargetState = $aTransitions[$stimulus]['target_state'];
-		$sExcludedRefusal = ExclusionPolicy::RefusalToTransition($class, $stimulus, $sTargetState);
+		$sExcludedRefusal = ExclusionPolicy::RefusalToTransition($class, $stimulus, $sTargetState, $sCurrentState);
 		if ($sExcludedRefusal !== null) {
 			throw ToolRefusal::Because($sExcludedRefusal);
 		}
@@ -317,14 +317,17 @@ class ObjectApplyStimulus extends AbstractMCPTool implements PortalAware
 		// What the target state makes mandatory, narrowed to what this mode asks the caller for: a portal's transition
 		// form leaves a field hidden or read only, and no refusal names it. Asked before any value is set, as the portal
 		// builds its form.
-		$aTargetStateDef = MetaModel::EnumStates($class)[$sTargetState];
+		// What the console's own stimulus form asks for: the target state's flags and the ones the transition sets on itself,
+		// merged (MetaModel::GetTransitionAttributes()), which is also what iTop reads for the portal's form.
 		$aMandatory = [];
-		foreach ($aTargetStateDef['attribute_list'] ?? [] as $sAttCode => $iExpectCode) {
-			if ($iExpectCode & OPT_ATT_MANDATORY) {
+		foreach (MetaModel::GetTransitionAttributes($class, $stimulus, $sCurrentState) as $sAttCode => $iExpectCode) {
+			if (((int)$iExpectCode & OPT_ATT_MANDATORY) !== 0) {
 				$aMandatory[] = (string)$sAttCode;
 			}
 		}
 		$aAsked = self::portalRefusal(static fn () => $oAccess->MandatoryForStimulus($oObject, $stimulus, $aMandatory));
+		// A field the portal's form makes the user write a new entry in. Asked of what the caller sent, not of what the object holds.
+		$aMustChange = self::portalRefusal(static fn () => $oAccess->MustChangeForStimulus($oObject, $stimulus));
 
 		// Set fields before applying the stimulus (e.g. agent_id for ev_assign).
 		// Every rule a value has to pass is in one place, shared with the
@@ -363,8 +366,11 @@ class ObjectApplyStimulus extends AbstractMCPTool implements PortalAware
 		// all three, is refused on c, and cannot tell a typo from a denial.
 		$aMissingFillable = [];
 		$aMissingBlocked  = [];
+		// An attribute this account may not read is counted and never named: a refusal that said what it is told that it exists
+		// (review 2026-11-27, session B's note). The stock profiles have no attribute rights, so this is a configuration's.
+		$iMissingUnnamed  = 0;
 
-		foreach ($aAsked as $sAttCode) {
+		foreach (array_merge($aAsked, array_diff($aMustChange, $aAsked)) as $sAttCode) {
 			// Asked of the attribute itself, as EditPolicy::isPromptedBy() does. Get()
 			// returns a string, an int, an ormLinkSet, an ormCaseLog... depending on the
 			// attribute, and no one comparison fits them all: an empty external key is 0,
@@ -372,7 +378,12 @@ class ObjectApplyStimulus extends AbstractMCPTool implements PortalAware
 			// empty key as filled and let ev_assign through with no team and no agent
 			// (review 2026-11-23, B1). AttributeDefinition::HasAValue() is false for an
 			// empty key, string, link set, case log and document alike.
-			if ($oObject->HasAValue($sAttCode)) {
+			if (in_array($sAttCode, $aMustChange, true) ? self::sentANewEntry($fields[$sAttCode] ?? null) : $oObject->HasAValue($sAttCode)) {
+				continue;
+			}
+
+			if (UserRights::IsActionAllowedOnAttribute($class, $sAttCode, UR_ACTION_READ, $oInstanceSet) !== UR_ALLOWED_YES) {
+				++$iMissingUnnamed;
 				continue;
 			}
 
@@ -389,8 +400,8 @@ class ObjectApplyStimulus extends AbstractMCPTool implements PortalAware
 		// only on the next call means the caller sets a and b onto an object
 		// for a transition it was never going to be allowed to complete, and
 		// learns that on a second round trip.
-		if (!empty($aMissingFillable) || !empty($aMissingBlocked)) {
-			throw ToolRefusal::Because(self::missingMandatoryMessage($stimulus, $aMissingFillable, $aMissingBlocked));
+		if (!empty($aMissingFillable) || !empty($aMissingBlocked) || $iMissingUnnamed > 0) {
+			throw ToolRefusal::Because(self::missingMandatoryMessage($stimulus, $aMissingFillable, $aMissingBlocked, $iMissingUnnamed));
 		}
 
 		// Before the check, because the check is what moves them: CheckToWrite()
@@ -536,6 +547,22 @@ class ObjectApplyStimulus extends AbstractMCPTool implements PortalAware
 	}
 
 	/**
+	 * Whether the value a caller sent for a case log is a new entry with some text in it: the text itself, or an `add_item`
+	 * whose message is not blank (the two forms EditPolicy accepts).
+	 */
+	private static function sentANewEntry(mixed $mValue): bool
+	{
+		if (is_string($mValue)) {
+			return trim($mValue) !== '';
+		}
+		$aValue = is_object($mValue) ? (array)$mValue : $mValue;
+		$mEntry = is_array($aValue) ? ($aValue['add_item'] ?? null) : null;
+		$aEntry = is_object($mEntry) ? (array)$mEntry : $mEntry;
+
+		return is_array($aEntry) && is_string($aEntry['message'] ?? null) && trim($aEntry['message']) !== '';
+	}
+
+	/**
 	 * One refusal naming everything the transition is missing, and separating
 	 * what the caller can do something about from what it cannot.
 	 *
@@ -547,9 +574,9 @@ class ObjectApplyStimulus extends AbstractMCPTool implements PortalAware
 	 * @param array<int, string>    $aFillable Attribute codes this caller may set.
 	 * @param array<string, string> $aBlocked  Attribute code => why it cannot be set.
 	 */
-	private static function missingMandatoryMessage(string $sStimulus, array $aFillable, array $aBlocked): string
+	private static function missingMandatoryMessage(string $sStimulus, array $aFillable, array $aBlocked, int $iUnnamed = 0): string
 	{
-		if (empty($aBlocked)) {
+		if (empty($aBlocked) && $iUnnamed === 0) {
 			return "Missing mandatory attribute(s) for applying stimulus '{$sStimulus}': ".implode(', ', $aFillable).'.';
 		}
 
@@ -557,8 +584,11 @@ class ObjectApplyStimulus extends AbstractMCPTool implements PortalAware
 		foreach ($aBlocked as $sAttCode => $sReason) {
 			$aNamed[] = "{$sAttCode} ({$sReason})";
 		}
+		if ($iUnnamed > 0) {
+			$aNamed[] = $iUnnamed === 1 ? '1 attribute this account may not read' : "{$iUnnamed} attributes this account may not read";
+		}
 
-		$sMessage = "Stimulus '{$sStimulus}' cannot be applied: the target state requires mandatory attribute(s) this call cannot set: "
+		$sMessage = "Stimulus '{$sStimulus}' cannot be applied: the transition requires mandatory attribute(s) this call cannot set: "
 			.implode(', ', $aNamed).'. Retrying will not help - the missing rights have to be granted, or those attributes set another way.';
 
 		if (!empty($aFillable)) {
