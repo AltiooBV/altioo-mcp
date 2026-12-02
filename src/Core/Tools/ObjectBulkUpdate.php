@@ -16,6 +16,7 @@ use Altioo\iTop\Extension\MCP\Helper\ErrorReport;
 use Altioo\iTop\Extension\MCP\Helper\JsonPayload;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessGrants;
 use Altioo\iTop\Extension\MCP\Service\Rights\AttachmentReservation;
+use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Rights\WriteCap;
 use Altioo\iTop\Extension\MCP\Service\Audit\WriteSummary;
 use Altioo\iTop\Extension\MCP\Service\Write\EditPolicy;
@@ -143,6 +144,13 @@ class ObjectBulkUpdate extends AbstractBulkTool
 		// this caller may not write on the class is refused for the whole call
 		// rather than a hundred times over.
 		self::checkAttributesWritable($class, $fields);
+
+		// A key whose accepted values follow what the operator excluded is not set, whatever the value and whatever the
+		// object, so the whole call is refused (doc/adr/0012, Amendment 6).
+		$sKeyRefusal = ExclusionPolicy::RefusalToSetKeys($class, array_keys($fields));
+		if ($sKeyRefusal !== null) {
+			throw ToolRefusal::Because($sKeyRefusal);
+		}
 
 		// The operator's cap on committed writes per credential (ADR 0019): asked here, in this
 		// tool's own source, once the call is known to commit and before it writes.

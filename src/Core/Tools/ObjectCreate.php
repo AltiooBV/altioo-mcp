@@ -236,6 +236,14 @@ class ObjectCreate extends AbstractMCPTool implements PortalAware
 			throw ToolRefusal::Because($sModeRefusal);
 		}
 
+		// A key whose accepted values follow what the operator excluded is not set, whatever the value: asked before any
+		// value is looked at, so that a member, a non-member and an id that does not exist are answered alike
+		// (doc/adr/0012, Amendment 6).
+		$sKeyRefusal = ExclusionPolicy::RefusalToSetKeys($class, array_keys($fields));
+		if ($sKeyRefusal !== null) {
+			throw ToolRefusal::Because($sKeyRefusal);
+		}
+
 		// Validate fields before applying any changes. Every rule a value has
 		// to pass is in one place, shared with the update, the stimulus and
 		// the portal; no instance set, since nothing exists yet.

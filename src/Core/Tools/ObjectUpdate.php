@@ -231,6 +231,14 @@ class ObjectUpdate extends AbstractMCPTool implements PortalAware
 			throw ToolRefusal::Because($sModeRefusal);
 		}
 
+		// A key whose accepted values follow what the operator excluded is not set, whatever the value: asked before any
+		// value is looked at, so that a member, a non-member and an id that does not exist are answered alike
+		// (doc/adr/0012, Amendment 6).
+		$sKeyRefusal = ExclusionPolicy::RefusalToSetKeys($class, array_keys($fields));
+		if ($sKeyRefusal !== null) {
+			throw ToolRefusal::Because($sKeyRefusal);
+		}
+
 		// Get the object
 		if ($oObject->IsReadOnly()) {
 			throw ToolRefusal::Because("Object {$class}::{$id} is in read-only mode, cannot update object.");

@@ -221,6 +221,13 @@ class ObjectBulkCreate extends AbstractBulkTool
 			return self::outcome(null, $iRow, false, $sAccessRefusal);
 		}
 
+		// A key whose accepted values follow what the operator excluded is not set, whatever the value: asked before any
+		// value is looked at (doc/adr/0012, Amendment 6).
+		$sKeyRefusal = ExclusionPolicy::RefusalToSetKeys($sClass, array_keys($aFields));
+		if ($sKeyRefusal !== null) {
+			return self::outcome(null, $iRow, false, $sKeyRefusal);
+		}
+
 		[$aValues, $aIssues] = self::validatedValues($sClass, $aFields);
 		if (!empty($aIssues)) {
 			return self::outcome(null, $iRow, false, implode(' ', $aIssues));

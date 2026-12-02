@@ -301,6 +301,14 @@ class ObjectApplyStimulus extends AbstractMCPTool implements PortalAware
 			throw ToolRefusal::Because($sExcludedRefusal);
 		}
 
+		// A key whose accepted values follow what the operator excluded is not set, whatever the value: asked before any
+		// value is looked at, so that a member, a non-member and an id that does not exist are answered alike
+		// (doc/adr/0012, Amendment 6).
+		$sKeyRefusal = ExclusionPolicy::RefusalToSetKeys($class, array_keys($fields));
+		if ($sKeyRefusal !== null) {
+			throw ToolRefusal::Because($sKeyRefusal);
+		}
+
 		// A set holding this object and nothing else, built fresh: $oSet has
 		// been Fetch()ed above and its cursor is spent, and the rights addon is
 		// free to iterate whatever it is handed.

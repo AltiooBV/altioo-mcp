@@ -11,6 +11,7 @@ namespace Altioo\iTop\Extension\MCP\Service\Write;
 use Altioo\iTop\Extension\MCP\Helper\ErrorReport;
 use Altioo\iTop\Extension\MCP\Helper\PortalMode;
 use Altioo\iTop\Extension\MCP\Service\Access\ObjectAccess;
+use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionSearches;
 use AttributeCaseLog;
 use AttributeExternalKey;
@@ -251,6 +252,9 @@ final class EditPolicy
 			$bMore = false;
 			foreach ($aMandatory as $sAttCode) {
 				if (in_array($sAttCode, $aFilled, true) || $oObject->HasAValue($sAttCode)
+					// A key whose accepted values follow what is excluded is not filled in: the one value left would tell what the
+					// excluded data holds (doc/adr/0012, Amendment 6).
+					|| ExclusionPolicy::RefusalToSetKey($sClass, $sAttCode) !== null
 					|| UserRights::IsActionAllowedOnAttribute($sClass, $sAttCode, UR_ACTION_MODIFY) === UR_ALLOWED_NO
 					|| UserRights::IsActionAllowedOnAttribute($sClass, $sAttCode, UR_ACTION_READ) === UR_ALLOWED_NO) {
 					continue;

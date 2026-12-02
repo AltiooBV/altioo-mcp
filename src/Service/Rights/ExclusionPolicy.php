@@ -162,7 +162,8 @@ final class ExclusionPolicy
 	 * requires is excluded, or one the lifecycle's first state makes mandatory
 	 * (doc/adr/0004, Amendment 1), so no create could ever pass. Said without
 	 * naming the field, and null when nothing stands in the way. Decided by the
-	 * datamodel and the setting alone, never by what an object holds.
+	 * datamodel and the setting alone, never by what an object holds. A mandatory key whose accepted values follow what
+	 * is excluded counts as an excluded field ({@see RefusalToSetKey()}).
 	 */
 	public static function RefusalToCreate(string $sClass): ?string
 	{
@@ -176,11 +177,12 @@ final class ExclusionPolicy
 					&& ($oAttDef->IsNullAllowed() === false || InitialState::MakesMandatory($sClass, (string)$sAttCode))
 					// A link set's default is an empty set, which is no value either.
 					&& ($oAttDef->IsLinkSet() || in_array($oAttDef->GetDefaultValue(), ['', 0, '0', null], true))
-					&& self::ExcludesAttribute($sClass, (string)$sAttCode)) {
+					&& (self::ExcludesAttribute($sClass, (string)$sAttCode) || self::keyFollowsExcluded($sClass, (string)$sAttCode))) {
 					return sprintf(
-						"Creating %s is not possible through this channel: a field iTop requires is excluded by '%s'. Create it in the iTop console.",
+						"Creating %s is not possible through this channel: a field iTop requires is excluded by '%s'.%s",
 						$sClass,
-						ExclusionSettings::SETTING_ATTRIBUTES
+						ExclusionSettings::SETTING_ATTRIBUTES,
+						self::consoleHint('Create it in the iTop console.')
 					);
 				}
 			}
@@ -195,7 +197,9 @@ final class ExclusionPolicy
 	 * Why a transition is not possible through this channel: the state it leads to makes an excluded attribute
 	 * mandatory, and an answer that asked whether the attribute holds a value would tell that it exists and whether it
 	 * does (doc/adr/0004, Amendment 2). Said without naming it, and null when nothing stands in the way. Decided by the
-	 * datamodel and the setting alone, never by what an object holds.
+	 * datamodel and the setting alone, never by what an object holds. A mandatory key whose accepted values follow what
+	 * is excluded counts as an excluded field ({@see RefusalToSetKey()}). Worded for the mode: a portal user is not sent
+	 * to a console.
 	 *
 	 * @since 2.2.0
 	 */
@@ -208,16 +212,93 @@ final class ExclusionPolicy
 		// Nothing is caught: a lifecycle that cannot be read must not pass as one that asks for nothing excluded.
 		$aStates = MetaModel::EnumStates($sClass);
 		foreach ($aStates[$sTargetState]['attribute_list'] ?? [] as $sAttCode => $iFlags) {
-			if (((int)$iFlags & OPT_ATT_MANDATORY) !== 0 && self::ExcludesAttribute($sClass, (string)$sAttCode)) {
+			if (((int)$iFlags & OPT_ATT_MANDATORY) !== 0
+				&& (self::ExcludesAttribute($sClass, (string)$sAttCode) || self::keyFollowsExcluded($sClass, (string)$sAttCode))) {
 				return sprintf(
-					"Stimulus '%s' cannot be applied through this channel, because the state it leads to requires a field excluded by '%s': apply it in the iTop console.",
+					"Stimulus '%s' cannot be applied through this channel, because the state it leads to requires a field excluded by '%s'%s",
 					$sStimulus,
-					ExclusionSettings::SETTING_ATTRIBUTES
+					ExclusionSettings::SETTING_ATTRIBUTES,
+					PortalMode::Current() === null ? ': apply it in the iTop console.' : '.'
 				);
 			}
 		}
 
 		return null;
+	}
+
+	/**
+	 * Why an external key cannot be set through this channel: the query that decides which values it accepts reads
+	 * something the operator excluded (doc/adr/0012, Amendment 6), so that accepting or refusing a value would tell
+	 * something about data this channel never serves. Whatever the value: one sentence for a member, a non-member and an id
+	 * that does not exist, naming the key and the settings and never what is excluded. Null for anything else, a key that is
+	 * itself excluded included, which stays absent.
+	 *
+	 * Decided by the datamodel and the setting alone, from the parsed query ({@see ExclusionSearches::FilterReadsExcluded()}):
+	 * it is given no object and no value, and a tool asks it before it looks at either. An exempt account (doc/adr/0013)
+	 * has nothing excluded, so it is never refused. Worded for the mode: a portal user is not sent to a console.
+	 *
+	 * @since 2.2.0
+	 */
+	public static function RefusalToSetKey(string $sClass, string $sAttCode): ?string
+	{
+		if (!self::IsActive() || !self::keyFollowsExcluded($sClass, $sAttCode)) {
+			return null;
+		}
+
+		return sprintf(
+			"'%s' cannot be set through this channel, because the values it accepts follow something excluded by '%s' or '%s'%s",
+			$sAttCode,
+			ExclusionSettings::SETTING_CLASSES,
+			ExclusionSettings::SETTING_ATTRIBUTES,
+			PortalMode::Current() === null ? ': set it in the iTop console.' : '.'
+		);
+	}
+
+	/**
+	 * The first of the attributes a call sends that {@see RefusalToSetKey()} refuses, or null.
+	 *
+	 * @param array<int|string, mixed> $aAttCodes The codes the caller sent.
+	 *
+	 * @since 2.2.0
+	 */
+	public static function RefusalToSetKeys(string $sClass, array $aAttCodes): ?string
+	{
+		if (!self::IsActive()) {
+			return null;
+		}
+		foreach ($aAttCodes as $mAttCode) {
+			$sRefusal = is_string($mAttCode) ? self::RefusalToSetKey($sClass, $mAttCode) : null;
+			if ($sRefusal !== null) {
+				return $sRefusal;
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Whether the key's allowed values follow excluded data: an external key that is itself served and has a query of its
+	 * own that reads something excluded, or that cannot be read.
+	 */
+	private static function keyFollowsExcluded(string $sClass, string $sAttCode): bool
+	{
+		if (!MetaModel::IsValidAttCode($sClass, $sAttCode) || self::ExcludesAttribute($sClass, $sAttCode)) {
+			return false;
+		}
+		$oAttDef = MetaModel::GetAttributeDef($sClass, $sAttCode);
+		if (!$oAttDef instanceof AttributeExternalKey) {
+			return false;
+		}
+		$oValues = $oAttDef->GetValuesDef();
+		$sFilter = $oValues !== null && method_exists($oValues, 'GetFilterExpression') ? trim((string)$oValues->GetFilterExpression()) : '';
+
+		return $sFilter !== '' && ExclusionSearches::FilterReadsExcluded($sFilter, $sClass);
+	}
+
+	/** The sentence that sends a console user on, and nothing for a portal user, who has no console. */
+	private static function consoleHint(string $sSentence): string
+	{
+		return PortalMode::Current() === null ? ' '.$sSentence : '';
 	}
 
 	/**
