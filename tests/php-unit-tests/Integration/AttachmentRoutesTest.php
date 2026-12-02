@@ -12,6 +12,8 @@ use Altioo\iTop\Extension\MCP\Api\ChangeTracking;
 use Altioo\iTop\Extension\MCP\Api\MCPModule;
 use Altioo\iTop\Extension\MCP\Api\ToolOutput;
 use Altioo\iTop\Extension\MCP\Controller\CallLog;
+use Altioo\iTop\Extension\MCP\Core\Tools\ClassList;
+use Altioo\iTop\Extension\MCP\Core\Tools\ClassSchema;
 use Altioo\iTop\Extension\MCP\Core\Tools\MyActivity;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectAttach;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectBulkCreate;
@@ -163,6 +165,39 @@ class AttachmentRoutesTest extends ItopDataTestCaseAlias
 	 * The two ways in and out still work, and each counts as the one object the file is on (ADR 0019), with no second
 	 * count for the attachment itself, which iTop keeps no history of.
 	 */
+	/**
+	 * A-left-1: the class list and the schema graded create and modify on `Attachment` by the account's rights, "yes" for an
+	 * administrator, so an agent learned of the refusal above by calling. They say what the tools do: not offered, and by
+	 * which tools a file is added and removed. A class the rule does not concern is graded as before.
+	 */
+	public function testTheClassListAndTheSchemaDoNotOfferWhatTheGenericToolsRefuse(): void
+	{
+		if (!MetaModel::IsValidClass('Attachment') || !MetaModel::IsValidClass('Organization')) {
+			$this->markTestSkipped('Needs the attachments module.');
+		}
+
+		$aSchema = ToolOutput::Decode(ClassSchema::execute('Attachment'));
+		foreach (['create', 'bulkCreate', 'modify', 'bulkModify'] as $sGate) {
+			$this->assertSame('no', $aSchema['rights'][$sGate], $sGate);
+		}
+		$this->assertSame('yes', $aSchema['rights']['read'], 'reading is unaffected');
+		$this->assertStringContainsString('core_object_attach', $aSchema['rights']['restricted']);
+		$this->assertStringContainsString('core_object_delete', $aSchema['rights']['restricted']);
+		foreach ($aSchema['attributes'] as $sAttCode => $aAttribute) {
+			$this->assertSame('no', $aAttribute['modify'], "Attachment.{$sAttCode}");
+		}
+
+		$aListed = array_column(ToolOutput::Decode(ClassList::execute('', 'attachment', '*'))['classes'], null, 'class');
+		$this->assertSame('no', $aListed['Attachment']['rights']['create']);
+		$this->assertSame('no', $aListed['Attachment']['rights']['modify']);
+		$aMayCreate = array_column(ToolOutput::Decode(ClassList::execute('', 'attachment', 'create'))['classes'], 'class');
+		$this->assertNotContains('Attachment', $aMayCreate, '"what can I create" does not offer it');
+
+		$aOrganization = ToolOutput::Decode(ClassSchema::execute('Organization'));
+		$this->assertSame('yes', $aOrganization['rights']['create'], 'a class the rule does not concern');
+		$this->assertNull($aOrganization['rights']['restricted']);
+	}
+
 	public function testAddingAndRemovingAFileCountsTheObjectItIsOnOnce(): void
 	{
 		$iTicket = $this->aTicket();
