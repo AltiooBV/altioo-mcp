@@ -213,6 +213,28 @@ class ObsolescenceExclusionTest extends ItopDataTestCaseAlias
 		$this->assertNull(DatamodelReader::ObsolescenceCondition('OSLicence'), 'the real condition reads end_date');
 	}
 
+	/**
+	 * The side note of R27-FB-1: the walk read the fields and not the words of a quoted value, so a condition comparing a
+	 * column with the name of an excluded class was said. No stock condition has one; a custom datamodel may.
+	 */
+	public function testAQuotedValueNamingSomethingExcludedWithholdsTheCondition(): void
+	{
+		if (!MetaModel::IsValidClass('OSLicence') || !MetaModel::IsValidClass('Team')) {
+			$this->markTestSkipped('Needs OSLicence and Team.');
+		}
+		$sOql = "perpetual = 'Team'";
+		$this->exclude([], [], []);
+		$this->assertSame("(perpetual = 'Team')", DatamodelReader::ConditionAsOql(\Expression::FromOQL($sOql), 'OSLicence'), 'the control: nothing excluded');
+
+		$this->exclude(['Team'], [], []);
+		$this->assertNull(DatamodelReader::ConditionAsOql(\Expression::FromOQL($sOql), 'OSLicence'), 'a class named in a value');
+		$this->assertNull(DatamodelReader::ConditionAsOql(\Expression::FromOQL("perpetual = 'no' AND perpetual != 'Team'"), 'OSLicence'), 'beside one that is said');
+		$this->assertNotNull(DatamodelReader::ConditionAsOql(\Expression::FromOQL("perpetual = 'no'"), 'OSLicence'), 'a value that names nothing is still said');
+
+		$this->exclude([], ['OSLicence' => ['usage_limit']], []);
+		$this->assertNull(DatamodelReader::ConditionAsOql(\Expression::FromOQL("perpetual = 'usage_limit'"), 'OSLicence'), 'an attribute of the class named in a value');
+	}
+
 	public function testAClassThatIsNotOneSaysNothing(): void
 	{
 		$this->assertNull(DatamodelReader::ObsolescenceCondition('NoSuchClassAtAll'));

@@ -364,7 +364,7 @@ final class DatamodelReader
 
 			// RenderExpression(false), not Render(): 3.2 deprecated Render() for it, and 3.3 removed it.
 			$sRendered = trim((string)$oCondition->RenderExpression(false));
-			if ($sRendered === '') {
+			if ($sRendered === '' || self::wordsNameSomethingExcluded($sRendered, $sClass)) {
 				return null;
 			}
 
@@ -389,6 +389,27 @@ final class DatamodelReader
 		}
 
 		return null;
+	}
+
+	/**
+	 * Whether a word of the rendered condition is an excluded class, or an excluded attribute of the class, quoted values
+	 * included: the walk above reads the fields and says nothing of a value, and `finalclass = 'Team'` names a class
+	 * (review 2026-11-27, the side note of R27-FB-1). The same words {@see ExclusionSearches::QueryNamesExcluded()} asks about
+	 * in a query; it errs towards not saying, and an exempt account is excluded from nothing (ADR 0013).
+	 */
+	private static function wordsNameSomethingExcluded(string $sRendered, string $sClass): bool
+	{
+		if (!ExclusionPolicy::IsActive()) {
+			return false;
+		}
+		preg_match_all('/\w+/', $sRendered, $aWords);
+		foreach (array_unique($aWords[0]) as $sWord) {
+			if (ExclusionPolicy::ExcludesClass($sWord) || ExclusionPolicy::ExcludesAttribute($sClass, $sWord)) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
