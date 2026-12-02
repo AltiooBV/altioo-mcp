@@ -114,8 +114,8 @@ class TransitionExclusionTest extends ItopDataTestCaseAlias
 
 		$this->assertCount(1, array_unique($aAnswers), json_encode(array_values(array_unique($aAnswers))));
 		$this->assertSame(
-			"Stimulus '{$sStimulus}' cannot be applied through this channel, because the state it leads to requires a field excluded by '"
-			.ExclusionSettings::SETTING_ATTRIBUTES."': apply it in the iTop console.",
+			"Stimulus '{$sStimulus}' cannot be applied through this channel, because the state it leads to requires a field excluded, or following something excluded, by '"
+			.ExclusionSettings::SETTING_CLASSES."' or '".ExclusionSettings::SETTING_ATTRIBUTES."': apply it in the iTop console.",
 			$aAnswers[0]
 		);
 		foreach (['team', 'Team', 'solution'] as $sName) {
