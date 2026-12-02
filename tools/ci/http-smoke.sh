@@ -96,13 +96,21 @@ done
 # A CORS preflight sets no cookie. A refusal's body is the code and the words, not the audit row's own fields.
 echo "2b. malformed credentials are refused 401, a refusal is audited, a preflight sets no cookie"
 REFUSAL_BODY=$(mktemp)
-for AUTH in 'Bearer' 'Basic !!!!' "Basic $(printf 'nocolon' | base64)"; do
+for AUTH in 'Bearer' 'Bearer nope' 'Basic !!!!' "Basic $(printf 'nocolon' | base64)"; do
   STATUS=$(curl -s -o "$REFUSAL_BODY" -w '%{http_code}' -X POST "$ENDPOINT" \
     -H 'Content-Type: application/json' -H "Authorization: ${AUTH}" -d "$INITIALIZE")
   echo "   HTTP $STATUS   Authorization: ${AUTH}"
   [ "$STATUS" = "401" ] || fail "a malformed Authorization header ('${AUTH}') was answered $STATUS, expected 401"
   grep -q 'Undefined array key' "$REFUSAL_BODY" "$ITOP_DIR/log/error.log" 2>/dev/null && fail "a malformed Authorization header reached iTop's Basic login"
+  # A bearer that is no token at all (R27-RT-1) must not reach authent-token's hex2bin() either, whose warning is the response
+  # where display_errors is on and a line of the PHP log where it is off.
+  grep -q 'hex2bin' "$REFUSAL_BODY" "$ITOP_DIR/log/error.log" "$ITOP_DIR/ci-httpd.log" 2>/dev/null && fail "a bearer that is no token ('${AUTH}') reached authent-token's hex2bin()"
 done
+STATUS=$(curl -s -o "$REFUSAL_BODY" -w '%{http_code}' -X POST "$ENDPOINT" \
+  -H 'Content-Type: application/json' -H 'Auth-Token: nope' -d "$INITIALIZE")
+echo "   HTTP $STATUS   Auth-Token: nope"
+[ "$STATUS" = "401" ] || fail "an Auth-Token header that is no token was answered $STATUS, expected 401"
+grep -q 'hex2bin' "$REFUSAL_BODY" "$ITOP_DIR/log/error.log" "$ITOP_DIR/ci-httpd.log" 2>/dev/null && fail "an Auth-Token header that is no token reached authent-token's hex2bin()"
 BODY_REFUSED=$(curl -s -X POST "$ENDPOINT" -H 'Content-Type: application/json' -H 'Authorization: Bearer not-a-token' -d "$INITIALIZE")
 case "$BODY_REFUSED" in *mcpMethod*|*requestParams*|*mcpName*) fail "a refusal names the audit row's own fields: $BODY_REFUSED" ;; esac
 PREFLIGHT_HEADERS=$(mktemp)
