@@ -161,6 +161,17 @@ entry itself, not left to be inferred from it.
 - **The portal's `core_object_count` offered an example that is refused** (review 2026-11-23, B3, the wording only; counting per child class is a separate change). The description's "open requests per status" cannot run on the stock portal: its ticket lists are on `Ticket`, whose `status` and `priority` live on the subclasses. The description now gives an example that works there (list `closed-tickets-for-portal-user` with `group_by: ["finalclass"]`), says a column only a subclass has is refused, and the portal instructions say the same. The refusal for such a column no longer reads "Unknown attribute": it says the column belongs to a subclass of the list's class. A test runs the example from the description on the stock portal. Pinned hash moves for `core_object_count` (portal) and `core_instructions` (portal). Not a security defect, so 2.x only.
 - **A connection served no tool that changes an object kept talking about writing, and never said why** (review 2026-11-23, C5; decided 2026-11-24). The reviewer's portal session was read-only because of the scope its OAuth authorization carried, yet the instructions explained how to create requests, `core_class_list` said `edit: true` and listed create actions, `core_object_get` listed `settable_fields`, `may_attach` and state changes, and descriptions named tools that were not served. Now, when the server serves the credential no tool graded write or delete, the instructions say so in their first lines (a new `Access` block right after the security paragraph, so inside the first 2,000 characters), say why, and say what would change it: **the scope the connection was authorized with (an OAuth approval, or the token) grants no write** and needs a write scope (`MCP-write`), **or the server's own settings serve no write to anyone** (only an administrator changes that), or, when neither explains it, nothing more than that. The scope is named only when the instance's settings alone would have served a write. It promises no right: it adds "and then only what the portal's own forms let them do" (console: "what their iTop rights allow"). The rest of the portal instructions stops naming create actions, state changes, settable fields and the writing tools; the portal's `core_class_list` and `core_class_schema` answer `create_actions`, `create`, `create_chosen_by_portal` and `stimuli` as empty lists and `edit` and `attach` as `false` (keys kept, so nothing that reads them breaks) and add a `note` saying what that means (it says what this connection can do, not what the portal gives the user); `core_object_get` leaves out `stimuli`, `settable_fields` and `may_attach`; and the descriptions of `core_object_get`, `core_class_list` and `core_class_schema` no longer name the write tools. `rights` on an object and the per-row `rights` and `stimuli` of the searches are unchanged: they report what iTop lets the account do. Unchanged for every connection that is served a write tool, so no pinned hash moves except those of a read-scoped connection (`core_class_schema`, `core_object_get`, `core_instructions` for the `read` surface). New `ServedAccess::ServesWrites()` and `WritesWithheldBy()` (`@since 2.2.0`), `PortalDescription::Reading()` and `ServedElements::InstancePolicy()`. The CI fixture gains a portal token scoped `MCP-read`, and the HTTP smoke checks all of the above over the wire.
 - **The server instructions named `core_object_history` where the portal shows no history** (review 2026-11-23, C6, C7). Once that tool is withheld there, the portal's instructions still had a "History" section naming it, and the console's has it only when the tool is served. Both sections are now written only when the connection is served the tool. Pinned hash moves for `core_instructions` (portal). Not a security defect, so 2.x only.
+- **The refusal of an external key's value quoted a datamodel query that named what this channel excludes**
+  ([ADR 0012](doc/adr/0012-this-channel-can-exclude-classes-and-attributes.md); review 2026-11-27, R27-FB-1, found while
+  fixing R27-HA-1). A value a key does not accept was answered with the datamodel's own filter: with `Team` excluded, a
+  wrong `agent_id` on a work order named the class `Team` and the attribute `team_id`. `core_object_create`,
+  `core_object_update`, both bulk tools and `core_object_apply_stimulus` now say only that the value is not one the
+  attribute accepts when the query names an excluded class or attribute, quoted values and `:this->…` parameters
+  included, and also, while anything is excluded, when the query reads a parameter other than `:this->attribute` or
+  cannot be parsed; the query goes to iTop's log, as it does in portal mode. A query that names nothing excluded is
+  quoted as before, and an exempt account ([ADR 0013](doc/adr/0013-an-exempt-profile-is-served-what-is-excluded.md)) is
+  told it as before. It named excluded classes and attributes, never a value. Present since 1.3.0. Not a security
+  defect, so 2.x only.
 
 ### Security
 
@@ -197,17 +208,11 @@ entry itself, not left to be inferred from it.
   through, and that field stays empty. Excluded fields have been named since 1.3.0. For a tool pack:
   `ExclusionPolicy::RefusalToTransition()` and `ObjectAccess::MandatoryForStimulus()` are new, and a tool that applies a
   stimulus asks both in its own source.
-- **The refusal of an external key's value quoted a datamodel query that named what this channel excludes**
-  ([ADR 0012](doc/adr/0012-this-channel-can-exclude-classes-and-attributes.md); found while fixing R27-HA-1). A value a
-  key does not accept was answered with the datamodel's own filter: with `Team` excluded, a wrong `agent_id` on a work
-  order named the class `Team` and the attribute `team_id`. `core_object_create`, `core_object_update`, both bulk tools
-  and `core_object_apply_stimulus` now say only that the value is not one the attribute accepts when the query names an
-  excluded class or attribute, quoted values and `:this->…` parameters included, and also, while anything is excluded,
-  when the query reads a parameter other than `:this->attribute` or cannot be parsed; the query goes to iTop's log, as
-  it does in portal mode. A query that names nothing excluded is quoted as before, and an exempt account
-  ([ADR 0013](doc/adr/0013-an-exempt-profile-is-served-what-is-excluded.md)) is told it as before. Present since 1.3.0.
-  **A key whose accepted values follow excluded data can no longer be set** ([ADR 0012](doc/adr/0012-this-channel-can-exclude-classes-and-attributes.md),
-  Amendment 6): the query behind a key's allowed values is read, and when it selects or joins an excluded class, reads an
+- **A key whose accepted values follow excluded data told a member of a hidden team from a stranger** (review
+  2026-11-27, R27-FB-1b; [ADR 0012](doc/adr/0012-this-channel-can-exclude-classes-and-attributes.md), Amendment 6). With
+  `Team` excluded, `agent_id` on a work order accepted a member of the hidden team and refused a stranger, so a dry run
+  told who is in a team the account may not see. **A key whose accepted values follow excluded data can no longer be set**:
+  the query behind a key's allowed values is read, and when it selects or joins an excluded class, reads an
   excluded attribute or reads `:this->attribute` of one, the key is refused whatever the value, before the value is looked at,
   in one sentence that names the key and `mcp_excluded_classes` and `mcp_excluded_attributes`: with `Team` excluded, `agent_id`
   of a ticket, a change, a problem and a work order, and with the ITIL change management `supervisor_id` and `manager_id`, for a member
@@ -216,7 +221,8 @@ entry itself, not left to be inferred from it.
   change that needs it impossible here, as an excluded mandatory field does, and a portal user is not offered a state change
   that is always refused and is not sent to a console. An exempt account is unaffected. The items of a link set are not
   checked against allowed values, so they are as before. For a tool pack: `ExclusionPolicy::RefusalToSetKey()` and
-  `RefusalToSetKeys()` are new, and a tool that writes keys asks them in its own source before any value.
+  `RefusalToSetKeys()` are new, and a tool that writes keys asks them in its own source before any value. Present since
+  1.3.0.
 - **The operator and approver documents state the attachment rule** (review 2026-11-27, R27-IO-1): README's *Granting
   access*, `SECURITY.md` and `doc/security-summary.md` say that in console mode removing an attachment asks the right to
   change the object it is on and not the delete right on `Attachment` (ADR 0026), and that the tools that write objects
