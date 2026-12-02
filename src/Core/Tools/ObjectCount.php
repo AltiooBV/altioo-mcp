@@ -61,7 +61,10 @@ use Altioo\iTop\Extension\MCP\Api\ToolRefusal;
  *
  * Totals are counted by the database before object-level rights remove rows
  * from a page, as {@see AbstractObjectSearch} explains for `total`, so a count
- * can exceed what the account could list. The answer says so.
+ * can exceed what the account could list. The answer says so, and for a link class says more: iTop does not restrict the rows of one
+ * by organisation, so its count includes links between objects the account may not read (review 2026-11-27, EU-1; console parity with
+ * a search of the same class). The answer used to say it never included an object outside the account's organisations, which is
+ * true of the classes iTop restricts that way and was said of every class.
  *
  * @internal
  * @since 1.3.0
@@ -70,6 +73,12 @@ class ObjectCount extends AbstractObjectSearch implements PortalAware
 {
 	/** Groups an answer carries; one more is asked for, to know there were more. */
 	public const MAX_GROUPS = 100;
+
+	/** Said beside the count of a link class: iTop's organisation silo does not reach its rows. */
+	private const LINK_CLASS_NOTE = ' iTop does not restrict a link class by organisation: this count includes links between objects of organisations you may not read.';
+
+	/** Said beside the count of a portal list: its scope is what bounds it. */
+	private const PORTAL_SCOPE_NOTE = ' It is counted within what the portal\'s scope for this list lets this user see.';
 
 	/** Attributes one count may be grouped by. */
 	public const MAX_GROUP_BY = 2;
@@ -465,7 +474,8 @@ class ObjectCount extends AbstractObjectSearch implements PortalAware
 			'total'     => $iTotal,
 			'groups'    => $aGroups,
 			'truncated' => $bTruncated,
-			'note'      => 'Counted by the database before object-level rights remove rows, so a count can exceed what you could list; it never includes an object outside your organisations.'
+			'note'      => 'Counted by the database before object-level rights remove rows, so a count can exceed what you could list.'
+				.($sList !== null ? self::PORTAL_SCOPE_NOTE : (MetaModel::IsLinkClass($sClass) ? self::LINK_CLASS_NOTE : ''))
 				.($bTruncated ? ' Only the '.self::MAX_GROUPS.' largest groups are listed.' : ''),
 		];
 
@@ -618,7 +628,7 @@ class ObjectCount extends AbstractObjectSearch implements PortalAware
 			'total'     => $iTotal,
 			'groups'    => $aGroups,
 			'truncated' => $bTruncated,
-			'note'      => 'Counted kind of row by kind of row, for a column that only some kinds have: each group says its class, because the same code means a different state in a different class. The total is of the kinds counted and can be less than the list\'s own count. Counted by the database before object-level rights remove rows; it never includes an object outside your organisations.'
+			'note'      => 'Counted kind of row by kind of row, for a column that only some kinds have: each group says its class, because the same code means a different state in a different class. The total is of the kinds counted and can be less than the list\'s own count. Counted by the database before object-level rights remove rows, within what the portal\'s scope for this list lets this user see.'
 				.($bTruncated ? ' Only the '.self::MAX_GROUPS.' largest groups are listed.' : ''),
 			'untrusted_text' => ['fields' => ['groups[].label'], 'note' => UntrustedMarker::UNTRUSTED_NOTICE],
 		]);

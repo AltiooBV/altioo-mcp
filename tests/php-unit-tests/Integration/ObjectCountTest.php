@@ -212,6 +212,25 @@ class ObjectCountTest extends ItopDataTestCaseAlias
 		$this->assertArrayNotHasKey($this->iOrgB, $this->byOrg($aEvery), 'a group is not a way to see that another organisation has tickets');
 	}
 
+	/**
+	 * Review 2026-11-27, EU-1: the note said every count "never includes an object outside your organisations", and iTop
+	 * does not restrict a link class that way. The note is true of what it names: it says nothing of organisations except
+	 * for a link class, where it says the restriction does not reach it.
+	 */
+	public function testTheNoteDoesNotPromiseASiloForALinkClass(): void
+	{
+		if (!MetaModel::IsValidClass('lnkContactToFunctionalCI') || !MetaModel::IsLinkClass('lnkContactToFunctionalCI')) {
+			$this->markTestSkipped('Needs lnkContactToFunctionalCI.');
+		}
+		$aLink = $this->runCount(['class' => 'lnkContactToFunctionalCI']);
+		$this->assertStringContainsString('does not restrict a link class by organisation', $aLink['note']);
+		$this->assertStringNotContainsString('never includes', $aLink['note']);
+
+		$aTicket = $this->runCount(['class' => 'UserRequest']);
+		$this->assertStringNotContainsString('link class', $aTicket['note']);
+		$this->assertStringNotContainsString('never includes', $aTicket['note']);
+	}
+
 	/** An external key whose target the account may not read is its id and no name. */
 	public function testAnExternalKeyIsNamedOnlyWhereItsTargetIsReadable(): void
 	{
