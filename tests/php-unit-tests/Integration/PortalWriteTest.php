@@ -243,22 +243,36 @@ class PortalWriteTest extends ItopDataTestCaseAlias
 		$this->assertSame(0, (int)$oAfter->Get('team_id'));
 	}
 
-	/** ADR 0012 in portal mode: a reopen needing an excluded field is refused alike, empty or filled, and names nothing. */
-	public function testAReopenNeedingAnExcludedFieldIsRefusedWithoutNamingIt(): void
+	/**
+	 * ADR 0012, Amendment 6, in portal mode: a reopen the exclusions always refuse is not offered, as a create action is
+	 * not, so a portal user is neither shown it nor told to go to a console. Refused alike, empty or filled, naming nothing.
+	 */
+	public function testAReopenNeedingAnExcludedFieldIsNotOfferedAndNamesNothing(): void
 	{
 		$iBare = $this->resolvedRequest(6, 0, 0);
+		$aOffered = static fn (int $iId): array => array_column(ToolOutput::Decode(ObjectGet::execute('UserRequest', $iId))['object']['stimuli']['available'] ?? [], 'stimulus');
+		$this->assertContains('ev_reopen', $aOffered($iBare), 'the control: without the exclusion the portal offers it');
 		$this->exclude(['Team']);
 		try {
+			$aStill = [$aOffered($iBare), $aOffered($this->iResolved)];
 			$aRefusals = [$this->refusalOfReopen($iBare, []), $this->refusalOfReopen($this->iResolved, [])];
+			$sDirect = (string)ExclusionPolicy::RefusalToTransition('UserRequest', 'ev_reopen', 'assigned');
 		} finally {
 			$this->exclude([]);
 		}
 
-		$this->assertSame($aRefusals[0], $aRefusals[1]);
-		$this->assertStringContainsString(ExclusionSettings::SETTING_ATTRIBUTES, $aRefusals[0]);
-		foreach (['team', 'agent', 'request_type'] as $sName) {
-			$this->assertStringNotContainsStringIgnoringCase($sName, $aRefusals[0]);
+		$this->assertNotContains('ev_reopen', $aStill[0]);
+		$this->assertNotContains('ev_reopen', $aStill[1]);
+		// Alike but for the request's own id, which the refusal names.
+		$this->assertSame(preg_replace('/\d+/', '#', $aRefusals[0]), preg_replace('/\d+/', '#', $aRefusals[1]));
+		$this->assertStringContainsString('does not offer', $aRefusals[0]);
+		foreach ([$aRefusals[0], $sDirect] as $sWords) {
+			$this->assertStringNotContainsStringIgnoringCase('console', $sWords, 'a portal user has no console');
+			foreach (['team', 'agent', 'request_type'] as $sName) {
+				$this->assertStringNotContainsStringIgnoringCase($sName, $sWords);
+			}
 		}
+		$this->assertStringContainsString(ExclusionSettings::SETTING_ATTRIBUTES, $sDirect);
 	}
 
 	/** @param array<string, mixed> $aFields */
