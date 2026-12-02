@@ -10,6 +10,7 @@ namespace Altioo\iTop\Extension\MCP\Test\Integration;
 
 use Altioo\iTop\Extension\MCP\Service\Access\ObjectAccess;
 use Altioo\iTop\Extension\MCP\Core\Tools\ClassList;
+use Altioo\iTop\Extension\MCP\Core\Tools\ClassSchema;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectApplyStimulus;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectCreate;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectGet;
@@ -273,6 +274,42 @@ class PortalWriteTest extends ItopDataTestCaseAlias
 			}
 		}
 		$this->assertStringContainsString(ExclusionSettings::SETTING_ATTRIBUTES, $sDirect);
+	}
+
+	/**
+	 * The class-level listing says the same as the object: with `Team` excluded, core_class_list and core_class_schema do not
+	 * list the reopen the portal never offers, and still list what it does (doc/adr/0012, Amendment 6).
+	 */
+	public function testTheClassListAndTheSchemaDoNotListAChangeThePortalWillNeverOffer(): void
+	{
+		$fListed = static function (): array {
+			$aListed = [];
+			foreach (ToolOutput::Decode(ClassList::execute())['classes'] as $aClass) {
+				if ($aClass['class'] === 'UserRequest') {
+					$aListed['list'] = array_column($aClass['stimuli'], 'from_states', 'code');
+				}
+			}
+			$aListed['schema'] = array_column(ToolOutput::Decode(ClassSchema::execute('UserRequest'))['stimuli'], 'from_states', 'code');
+
+			return $aListed;
+		};
+		$aBefore = $fListed();
+		foreach (['list', 'schema'] as $sWhere) {
+			$this->assertContains('resolved', $aBefore[$sWhere]['ev_reopen'] ?? [], "the control: the {$sWhere} lists the reopen without the exclusion");
+		}
+
+		$this->exclude(['Team']);
+		try {
+			$aAfter = $fListed();
+		} finally {
+			$this->exclude([]);
+		}
+
+		foreach (['list', 'schema'] as $sWhere) {
+			$this->assertNotContains('resolved', $aAfter[$sWhere]['ev_reopen'] ?? [], "the {$sWhere} lists a reopen the portal never offers");
+			$this->assertArrayHasKey('ev_close', $aAfter[$sWhere], "the {$sWhere} lost a change the exclusions do not refuse");
+			$this->assertSame($aBefore[$sWhere]['ev_close'], $aAfter[$sWhere]['ev_close']);
+		}
 	}
 
 	/** @param array<string, mixed> $aFields */
