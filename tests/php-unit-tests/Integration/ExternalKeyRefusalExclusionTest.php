@@ -31,7 +31,9 @@ require_once __DIR__.'/../bootstrap.php';
  * Review 2026-11-27, found while fixing R27-HA-1 (doc/adr/0012): a value an external key does not accept was refused
  * with the datamodel's query, so that with `Team` excluded a wrong `agent_id` on a work order answered
  * "... SELECT Person AS p JOIN lnkPersonToTeam AS l ... JOIN Team AS t ... WHERE t.id = :this->team_id", naming the
- * excluded class and attribute. Such a query is no longer said; one that names nothing excluded still is.
+ * excluded class and attribute. Such a query is no longer said; one that names nothing excluded still is. Since
+ * ADR 0012, Amendment 6 a key whose query names something excluded is not set at all, so what these cases see is
+ * that one sentence, and the cases that need a value judged keep to queries that name nothing excluded.
  *
  * @group integration
  */
@@ -104,7 +106,7 @@ class ExternalKeyRefusalExclusionTest extends ItopDataTestCaseAlias
 	}
 
 	/**
-	 * A class the query only joins: the key written and the team stay served, so all five tools still get this far.
+	 * A class the query only joins: the key written and the team stay served, so all five tools reach the refusal of the key.
 	 *
 	 * @dataProvider writes
 	 */
@@ -113,7 +115,18 @@ class ExternalKeyRefusalExclusionTest extends ItopDataTestCaseAlias
 		$this->exclude(['lnkPersonToTeam'], []);
 
 		foreach ([true, false] as $bSimulate) {
-			$this->assertNamesNothing($sClass, $this->answer($sTool, $bSimulate), ['SELECT', 'lnkPersonToTeam', 'team_id', 'datamodel']);
+			$sAnswer = $this->answer($sTool, $bSimulate);
+			if ($sTool === 'core_object_apply_stimulus') {
+				// The state it leads to makes the agent mandatory, and a mandatory key of this kind is an excluded mandatory
+				// field (ADR 0012, Amendment 6): the transition is refused, in the words of ADR 0004, Amendment 2.
+				$this->assertSame(
+					"Stimulus 'ev_assign' cannot be applied through this channel, because the state it leads to requires a field excluded by '"
+					.ExclusionSettings::SETTING_ATTRIBUTES."': apply it in the iTop console.",
+					$sAnswer
+				);
+				continue;
+			}
+			$this->assertNamesNothing($sClass, $sAnswer, ['SELECT', 'lnkPersonToTeam', 'team_id', 'datamodel']);
 		}
 		$this->assertSame(0, (int)MetaModel::GetObject('WorkOrder', $this->iWorkOrder, true, true)->Get('agent_id'), 'a refused value was written');
 	}
@@ -147,16 +160,19 @@ class ExternalKeyRefusalExclusionTest extends ItopDataTestCaseAlias
 		}
 	}
 
-	/** Only the words change: the datamodel still decides which agent a work order takes, by the team it holds. */
-	public function testWhichValuesAreAcceptedIsUnchanged(): void
+	/**
+	 * Which values are accepted no longer follows the team: a member is refused like anybody (ADR 0012, Amendment 6). It was
+	 * accepted when this test said "unchanged", and the dry run told a member from a stranger.
+	 */
+	public function testAMemberOfTheHiddenTeamIsRefusedLikeAStranger(): void
 	{
 		$this->createObject('lnkPersonToTeam', ['team_id' => $this->iTeam, 'person_id' => $this->iOutsider]);
 		$this->exclude(['Team'], []);
 
-		$aResult = ToolOutput::Decode(ObjectUpdate::execute('WorkOrder', $this->iWorkOrder, ['agent_id' => $this->iOutsider], true));
-
-		$this->assertTrue($aResult['simulated'] ?? null);
-		$this->assertArrayHasKey('agent_id', (array)($aResult['changes'] ?? []));
+		foreach ([true, false] as $bSimulate) {
+			$this->assertSame($this->keyRefusal(), $this->answer('core_object_update', $bSimulate));
+		}
+		$this->assertSame(0, (int)MetaModel::GetObject('WorkOrder', $this->iWorkOrder, true, true)->Get('agent_id'), 'a member was set as the agent');
 	}
 
 	public function testAQueryThatNamesNothingExcludedIsStillQuoted(): void
@@ -217,14 +233,21 @@ class ExternalKeyRefusalExclusionTest extends ItopDataTestCaseAlias
 		return "Person {$this->iOutsider} is not a value 'agent_id' accepts on this {$sClass}.";
 	}
 
+	/** What a key whose accepted values follow what is excluded gets, whatever the value (ADR 0012, Amendment 6). */
+	private function keyRefusal(): string
+	{
+		return "'agent_id' cannot be set through this channel, because the values it accepts follow something excluded by '"
+			.ExclusionSettings::SETTING_CLASSES."' or '".ExclusionSettings::SETTING_ATTRIBUTES."': set it in the iTop console.";
+	}
+
 	/**
-	 * The refusal is the answer's last words, so nothing follows it, and none of $aNames is anywhere in the answer.
+	 * The answer is the one sentence of a key that may not be set, and none of $aNames is anywhere in it.
 	 *
 	 * @param array<int, string> $aNames
 	 */
 	private function assertNamesNothing(string $sClass, string $sAnswer, array $aNames): void
 	{
-		$this->assertStringEndsWith($this->refusal($sClass), $sAnswer);
+		$this->assertSame($this->keyRefusal(), $sAnswer);
 		foreach ($aNames as $sName) {
 			$this->assertStringNotContainsString($sName, $sAnswer);
 		}
