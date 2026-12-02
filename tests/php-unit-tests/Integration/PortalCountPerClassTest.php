@@ -166,6 +166,11 @@ class PortalCountPerClassTest extends ItopDataTestCaseAlias
 		foreach ($aAnswer['groups'] as $aGroup) {
 			$aOut[$aGroup['class']][(string)$aGroup['value'][$sAttCode]] = $aGroup['count'];
 		}
+		// Groups of the same size come in the order the database gives them, which is nobody's to rely on.
+		foreach ($aOut as &$aValues) {
+			ksort($aValues);
+		}
+		unset($aValues);
 		ksort($aOut);
 
 		return $aOut;
