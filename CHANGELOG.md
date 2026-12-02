@@ -205,9 +205,18 @@ entry itself, not left to be inferred from it.
   excluded class or attribute, quoted values and `:this->…` parameters included, and also, while anything is excluded,
   when the query reads a parameter other than `:this->attribute` or cannot be parsed; the query goes to iTop's log, as
   it does in portal mode. A query that names nothing excluded is quoted as before, and an exempt account
-  ([ADR 0013](doc/adr/0013-an-exempt-profile-is-served-what-is-excluded.md)) is told it as before. Which values are
-  accepted is unchanged: it is the datamodel's rule, so on an object that already holds an excluded value, accepting or
-  refusing a key can still follow from it. Present since 1.3.0.
+  ([ADR 0013](doc/adr/0013-an-exempt-profile-is-served-what-is-excluded.md)) is told it as before. Present since 1.3.0.
+  **A key whose accepted values follow excluded data can no longer be set** ([ADR 0012](doc/adr/0012-this-channel-can-exclude-classes-and-attributes.md),
+  Amendment 6): the query behind a key's allowed values is read, and when it selects or joins an excluded class, reads an
+  excluded attribute or reads `:this->attribute` of one, the key is refused whatever the value, before the value is looked at,
+  in one sentence that names the key and `mcp_excluded_classes` and `mcp_excluded_attributes`: with `Team` excluded, `agent_id`
+  of a ticket, a change, a problem and a work order, and with the ITIL change management `supervisor_id` and `manager_id`, for a member
+  of the hidden team, a stranger and an id nobody holds alike (a member was accepted and a stranger refused before, which told
+  who is in the team). Such a key is not filled in with its only value, a mandatory one makes creating its class and the state
+  change that needs it impossible here, as an excluded mandatory field does, and a portal user is not offered a state change
+  that is always refused and is not sent to a console. An exempt account is unaffected. The items of a link set are not
+  checked against allowed values, so they are as before. For a tool pack: `ExclusionPolicy::RefusalToSetKey()` and
+  `RefusalToSetKeys()` are new, and a tool that writes keys asks them in its own source before any value.
 - **The operator and approver documents state the attachment rule** (review 2026-11-27, R27-IO-1): README's *Granting
   access*, `SECURITY.md` and `doc/security-summary.md` say that in console mode removing an attachment asks the right to
   change the object it is on and not the delete right on `Attachment` (ADR 0026), and that the tools that write objects
