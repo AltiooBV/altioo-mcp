@@ -125,8 +125,8 @@ surface with a snapshot of the module alone. **Combodo's `precanned-replies` is 
 there**, so `PrecannedReplyRenderTest` skips every case and `acme_precanned_reply_render` is
 checked only for being absent; the job prints a notice saying so.
 
-`itil` installs the ITIL ticket options, user requests and incidents, in place of the simple
-ticket management that `installation.xml` defaults to (`ITOP_PROFILE=itil`; why the defaults are
+`itil` installs the ITIL options, user requests, incidents and change management, in place of the simple
+ticket and change management that `installation.xml` defaults to (`ITOP_PROFILE=itil`; why the defaults are
 rewritten rather than the choices named is [the trap below](#the-trap-in-the-response-file)). It
 runs once, on the first branch of the support file at the floor of its PHP list, and runs only the
 classes `never-skip.txt` lists for that profile (`PortalCountPerClassTest`, and `ExcludedKeyValuesTest` for a change's

@@ -48,9 +48,10 @@
 # module in extensions/, write the response file, and check afterwards that the
 # module is actually installed.
 #
-# Set ITOP_PROFILE=itil to install the ITIL ticket options - user requests, incidents and
-# the portal - in place of the simple ticket management installation.xml defaults to. The
-# portal then shows a second kind of ticket, which some tests need (tools/ci/never-skip.txt).
+# Set ITOP_PROFILE=itil to install the ITIL options - user requests, incidents, the portal and
+# the ITIL change management - in place of the simple ticket and change management
+# installation.xml defaults to. The portal then shows a second kind of ticket, and a change has
+# a supervisor and a manager, which some tests need (tools/ci/never-skip.txt).
 # Anything else, or nothing, is the default install.
 #
 # Set PACK_SRC to a tool pack's directory (doc/example-pack) to install it beside
@@ -99,7 +100,7 @@ ITOP_PROFILE="${ITOP_PROFILE:-default}"
 case "$ITOP_PROFILE" in
   default) PROFILE_MODULES= ;;
   # What has to be in the computed list, or the install is not the one asked for.
-  itil)    PROFILE_MODULES='itop-request-mgmt-itil itop-incident-mgmt-itil' ;;
+  itil)    PROFILE_MODULES='itop-request-mgmt-itil itop-incident-mgmt-itil itop-change-mgmt-itil' ;;
   *)       echo "::error::ITOP_PROFILE is 'default' or 'itil', not '$ITOP_PROFILE'"; exit 1 ;;
 esac
 

@@ -1,7 +1,7 @@
 <?php
 /**
- * Writes a copy of an iTop release's installation.xml whose default ticket choices are the ITIL ones: user requests,
- * incidents and the portal, in place of simple ticket management. install-itop.sh passes it to the unattended setup
+ * Writes a copy of an iTop release's installation.xml whose default ticket and change choices are the ITIL ones: user
+ * requests, incidents and the portal, and the ITIL change management, in place of the simple ones. install-itop.sh passes it to the unattended setup
  * when ITOP_PROFILE=itil.
  *
  * The defaults are changed, rather than the choices named in the response file: the setup treats an extension in
@@ -23,6 +23,8 @@ const CHOICES = [
 	'itop-ticket-mgmt-itil-user-request'      => true,
 	'itop-ticket-mgmt-itil-incident'          => true,
 	'itop-ticket-mgmt-itil-enhanced-portal'   => true,
+	'itop-change-mgmt-simple'                 => false,
+	'itop-change-mgmt-itil'                   => true,
 ];
 
 [$sSource, $sTarget] = [$argv[1] ?? '', $argv[2] ?? ''];
