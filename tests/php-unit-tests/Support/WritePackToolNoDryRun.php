@@ -8,11 +8,12 @@ declare(strict_types=1);
 
 namespace Altioo\iTop\Extension\MCP\Test\Support;
 
+use Altioo\iTop\Extension\MCP\Service\Audit\WriteSummary;
 use Mcp\Schema\ToolAnnotations;
 
 /**
  * A pack's tool that writes (not read-only, not destructive), for ElementContractCheckerTest: the advisory scope is
- * enforced by DryRun::Simulated(), which this one never calls.
+ * enforced by DryRun::Simulated(), which this one never calls (it does say what it wrote, so that the dry run is the only thing wrong with it).
  */
 class WritePackToolNoDryRun extends FixtureTool
 {
@@ -24,6 +25,10 @@ class WritePackToolNoDryRun extends FixtureTool
 	public function execute(bool $simulate = true): mixed
 	{
 		// Commits whatever the caller sent, and for a credential scoped MCP-advisory too.
+		if (!$simulate) {
+			WriteSummary::NoteUpdate('KeyValueStore', 1, ['value']);
+		}
+
 		return $simulate ? 'rehearsed' : 'written';
 	}
 }

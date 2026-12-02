@@ -26,9 +26,17 @@ use Altioo\iTop\Extension\MCP\Test\Support\PortalAwarePackTool;
 use Altioo\iTop\Extension\MCP\Test\Support\PortalAwarePackToolAsking;
 use Altioo\iTop\Extension\MCP\Test\Support\PortalAwarePackToolMentioning;
 use Altioo\iTop\Extension\MCP\Test\Support\UndescribedTool;
+use Altioo\iTop\Extension\MCP\Test\Support\WritePackToolDeleting;
+use Altioo\iTop\Extension\MCP\Test\Support\WritePackToolInheriting;
 use Altioo\iTop\Extension\MCP\Test\Support\WritePackToolNoDryRun;
+use Altioo\iTop\Extension\MCP\Test\Support\WritePackToolNoSummary;
 use Altioo\iTop\Extension\MCP\Test\Support\WritePackToolSimulating;
 use Altioo\iTop\Extension\MCP\Core\Tools\ClassList;
+use Altioo\iTop\Extension\MCP\Core\Tools\ObjectAttach;
+use Altioo\iTop\Extension\MCP\Core\Tools\ObjectBulkUpdate;
+use Altioo\iTop\Extension\MCP\Core\Tools\ObjectCreate;
+use Altioo\iTop\Extension\MCP\Core\Tools\ObjectDelete;
+use Altioo\iTop\Extension\MCP\Core\Tools\ObjectUpdate;
 use PHPUnit\Framework\TestCase;
 
 require_once dirname(__DIR__).'/bootstrap.php';
@@ -228,6 +236,72 @@ class ElementContractCheckerTest extends TestCase
 			static fn (string $s): bool => str_contains($s, 'DryRun::Simulated()')
 		));
 	}
+	/**
+	 * ADR 0019, Amendment 1 (2026-12-02, "Yes, add it"): a write iTop keeps no history of is counted, listed and held to the cap only
+	 * when the tool says it committed it, and nothing static can tell which classes a tool writes, so every pack write tool says
+	 * what it wrote, as every core one does. A warning, like the dry run's, and so a failure of a pack's own suite.
+	 */
+	public function testAWriteToolThatNeverSaysWhatItWroteIsWarnedAbout(): void
+	{
+		$aViolations = ElementContract::Violations(new WritePackToolNoSummary());
+
+		$this->assertCount(1, $aViolations, json_encode($aViolations));
+		$this->assertStringStartsWith(ElementContract::WARNING, $aViolations[0]);
+		$this->assertStringContainsString('WriteSummary::Note(), NoteUpdate() or NoteDeletion()', $aViolations[0]);
+		$this->assertStringContainsString('mcp_max_writes_per_hour', $aViolations[0]);
+	}
+
+	/** @return array<string, array{0: object}> */
+	public static function toolsThatSayWhatTheyWroteProvider(): array
+	{
+		return [
+			'Note() and a dry run asked first' => [new WritePackToolSimulating()],
+			'NoteUpdate()' => [new WritePackToolNoDryRun()],
+			'NoteDeletion()' => [new WritePackToolDeleting()],
+			'a subclass that replaces nothing of a parent that says it' => [new WritePackToolInheriting()],
+		];
+	}
+
+	/** @dataProvider toolsThatSayWhatTheyWroteProvider */
+	public function testAWriteToolThatSaysWhatItWroteIsNotAskedForIt(object $oTool): void
+	{
+		$this->assertSame([], array_filter(
+			ElementContract::Violations($oTool),
+			static fn (string $s): bool => str_contains($s, 'WriteSummary')
+		));
+	}
+
+	public function testTheTwoWarningsAreIndependent(): void
+	{
+		$aNoDryRun = ElementContract::Violations(new WritePackToolNoDryRun());
+		$this->assertCount(1, $aNoDryRun, 'says what it wrote, never rehearses');
+		$this->assertStringContainsString('DryRun::Simulated()', $aNoDryRun[0]);
+
+		$aNoSummary = ElementContract::Violations(new WritePackToolNoSummary());
+		$this->assertStringNotContainsString('DryRun::Simulated()', $aNoSummary[0], 'rehearses, never says what it wrote');
+	}
+
+	/** A read-only tool writes nothing, so it has nothing to say. */
+	public function testAReadOnlyToolIsNotAskedToSayWhatItWrote(): void
+	{
+		$this->assertSame([], ElementContract::Violations(new ReadPackTool()));
+		$this->assertSame([], array_filter(
+			ElementContract::Violations(new ClassList()),
+			static fn (string $s): bool => str_contains($s, 'WriteSummary')
+		));
+	}
+
+	/** The core's own write tools say it in their own source, which the contract's own-module rule does not read. */
+	public function testACoreWriteToolIsNotAffected(): void
+	{
+		foreach ([ObjectCreate::class, ObjectUpdate::class, ObjectDelete::class, ObjectAttach::class, ObjectBulkUpdate::class] as $sTool) {
+			$this->assertSame([], array_filter(
+				ElementContract::Violations(new $sTool()),
+				static fn (string $s): bool => str_contains($s, 'WriteSummary')
+			), $sTool);
+		}
+	}
+
 	/**
 	 * SDK 0.10: a nested JSON object reaches a parameter typed mixed, object, \stdClass or not at all as a \stdClass. A pack that
 	 * guards with is_array() on such a parameter lets an object through, so the checker says so, naming the parameters.

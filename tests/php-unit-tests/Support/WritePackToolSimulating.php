@@ -8,12 +8,14 @@ declare(strict_types=1);
 
 namespace Altioo\iTop\Extension\MCP\Test\Support;
 
+use Altioo\iTop\Extension\MCP\Service\Audit\WriteSummary;
 use Altioo\iTop\Extension\MCP\Service\Write\DryRun;
 use Mcp\Schema\ToolAnnotations;
 
 /**
  * A pack's tool that writes (not read-only, not destructive), for ElementContractCheckerTest: the advisory scope is
- * enforced by DryRun::Simulated(), which this one calls.
+ * enforced by DryRun::Simulated(), which this one calls, and what a write committed is said through WriteSummary, which it also does:
+ * the clean write tool.
  */
 class WritePackToolSimulating extends FixtureTool
 {
@@ -25,6 +27,9 @@ class WritePackToolSimulating extends FixtureTool
 	public function execute(bool $simulate = true): mixed
 	{
 		$simulate = DryRun::Simulated($simulate);
+		if (!$simulate) {
+			WriteSummary::Note('KeyValueStore', 1, WriteSummary::CREATED);
+		}
 
 		return $simulate ? 'rehearsed' : 'written';
 	}
