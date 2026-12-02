@@ -120,8 +120,8 @@ class ExternalKeyRefusalExclusionTest extends ItopDataTestCaseAlias
 				// The state it leads to makes the agent mandatory, and a mandatory key of this kind is an excluded mandatory
 				// field (ADR 0012, Amendment 6): the transition is refused, in the words of ADR 0004, Amendment 2.
 				$this->assertSame(
-					"Stimulus 'ev_assign' cannot be applied through this channel, because the state it leads to requires a field excluded by '"
-					.ExclusionSettings::SETTING_ATTRIBUTES."': apply it in the iTop console.",
+					"Stimulus 'ev_assign' cannot be applied through this channel, because the state it leads to requires a field excluded, or following something excluded, by '"
+					.ExclusionSettings::SETTING_CLASSES."' or '".ExclusionSettings::SETTING_ATTRIBUTES."': apply it in the iTop console.",
 					$sAnswer
 				);
 				continue;
