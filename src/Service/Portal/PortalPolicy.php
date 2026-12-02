@@ -431,6 +431,11 @@ final class PortalPolicy
 
 			// With the object in hand an addon has what it needs to answer,
 			// so only a yes is a yes: DEPENDS here is not one.
+			// Not offered what the exclusions always refuse, as a create action is not (MayCreate()): doc/adr/0012, Amendment 6.
+			if (ExclusionPolicy::RefusalToTransition($sClass, $sCode, (string)$aTransitions[$sCode]['target_state']) !== null) {
+				continue;
+			}
+
 			$mAllowed = UserRights::IsStimulusAllowed($sClass, $sCode, $oInstanceSet);
 			if ($mAllowed === true || $mAllowed === UR_ALLOWED_YES) {
 				$aStimuli[$sCode] = $sLabel;
