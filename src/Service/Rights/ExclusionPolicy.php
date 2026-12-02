@@ -179,8 +179,9 @@ final class ExclusionPolicy
 					&& ($oAttDef->IsLinkSet() || in_array($oAttDef->GetDefaultValue(), ['', 0, '0', null], true))
 					&& (self::ExcludesAttribute($sClass, (string)$sAttCode) || self::keyFollowsExcluded($sClass, (string)$sAttCode))) {
 					return sprintf(
-						"Creating %s is not possible through this channel: a field iTop requires is excluded by '%s'.%s",
+						"Creating %s is not possible through this channel: a field iTop requires is excluded, or follows something excluded, by '%s' or '%s'.%s",
 						$sClass,
+						ExclusionSettings::SETTING_CLASSES,
 						ExclusionSettings::SETTING_ATTRIBUTES,
 						self::consoleHint('Create it in the iTop console.')
 					);
@@ -215,8 +216,9 @@ final class ExclusionPolicy
 			if (((int)$iFlags & OPT_ATT_MANDATORY) !== 0
 				&& (self::ExcludesAttribute($sClass, (string)$sAttCode) || self::keyFollowsExcluded($sClass, (string)$sAttCode))) {
 				return sprintf(
-					"Stimulus '%s' cannot be applied through this channel, because the state it leads to requires a field excluded by '%s'%s",
+					"Stimulus '%s' cannot be applied through this channel, because the state it leads to requires a field excluded, or following something excluded, by '%s' or '%s'%s",
 					$sStimulus,
+					ExclusionSettings::SETTING_CLASSES,
 					ExclusionSettings::SETTING_ATTRIBUTES,
 					PortalMode::Current() === null ? ': apply it in the iTop console.' : '.'
 				);
