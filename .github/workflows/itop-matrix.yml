@@ -470,7 +470,8 @@ jobs:
             --bootstrap unittestautoload.php \
             --testdox \
             --log-junit "$RUNNER_TEMP/integration-junit.xml" \
-            "${ITOP_DIR}/env-production/${MODULE_CODE}/tests/php-unit-tests/Integration/PortalCountPerClassTest.php"
+            --filter '/PortalCountPerClassTest|ExcludedKeyValuesTest/' \
+            "${ITOP_DIR}/env-production/${MODULE_CODE}/tests/php-unit-tests/Integration"
           php "$GITHUB_WORKSPACE/tools/ci/check-never-skip.php" "$RUNNER_TEMP/integration-junit.xml" itil "$ITOP_BRANCH"
 
       - name: Keep the logs of a failed run

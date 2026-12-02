@@ -24,11 +24,22 @@ default * ExternalKeyRefusalExclusionTest
 # What a transition may set and may say (ADR 0005, and 0004 Amendment 2).
 default * PortalWriteTest::testATransitionDoesNotSetWhatThePortalsTransitionFormShowsReadOnlyOrNotAtAll
 default * PortalWriteTest::testAReopenAsksForNothingThePortalsFormHidesAndNamesNoneOfIt
-default * PortalWriteTest::testAReopenNeedingAnExcludedFieldIsRefusedWithoutNamingIt
+default * PortalWriteTest::testAReopenNeedingAnExcludedFieldIsNotOfferedAndNamesNothing
 default * TransitionExclusionTest
 
 # Attachments and what is counted (ADR 0026 Amendment 1, and 0019 Amendment 1).
 default * AttachmentRoutesTest
+
+# A key whose accepted values follow excluded data is refused alike for every value (ADR 0012, Amendment 6).
+default * ExcludedKeyValuesTest::testWithNothingExcludedTheKeyAcceptsAMemberAndRefusesTheOthers
+default * ExcludedKeyValuesTest::testAWorkOrdersAgentIsRefusedInTheSameWordsForEveryValue
+default * ExcludedKeyValuesTest::testATicketsAgentIsRefusedInTheSameWordsForEveryValue
+default * ExcludedKeyValuesTest::testTheRefusalNamesTheKeyAndTheSettingsAndNothingExcluded
+default * ExcludedKeyValuesTest::testAnExcludedAttributeTheQueryReadsIsTheSameAnswerAsAnExcludedClass
+default * ExcludedKeyValuesTest::testAKeyWhoseQueryReadsNothingExcludedIsAsItWas
+default * ExcludedKeyValuesTest::testAWordIsNotARead
+default * ExclusionExemptionTest::testAnExemptAccountSetsAKeyWhoseValuesFollowTheExcludedTeam
+itil    * ExcludedKeyValuesTest::testAChangesSupervisorAndManagerAreRefusedInTheSameWordsForEveryValue
 
 # The portal's counts per class: what is excluded or hidden is absent from them.
 default * PortalCountPerClassTest::testAColumnNoClassCanBeCountedByIsRefusedAsAbsent

@@ -497,7 +497,7 @@ itil_integration() {
 	rm -f "$sLog"
 	(cd "$ITOP_DIR/tests/php-unit-tests" && composer install --no-interaction --no-progress >/dev/null \
 		&& php vendor/bin/phpunit --no-configuration --bootstrap unittestautoload.php --testdox \
-			--log-junit "$sLog" "$sTests/PortalCountPerClassTest.php") || iTests=$?
+			--log-junit "$sLog" --filter '/PortalCountPerClassTest|ExcludedKeyValuesTest/' "$sTests") || iTests=$?
 	php "$sDest/tools/ci/check-never-skip.php" "$sLog" itil "$sBranch" || return 1
 	return "$iTests"
 }

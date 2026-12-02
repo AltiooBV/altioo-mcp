@@ -129,7 +129,8 @@ checked only for being absent; the job prints a notice saying so.
 ticket management that `installation.xml` defaults to (`ITOP_PROFILE=itil`; why the defaults are
 rewritten rather than the choices named is [the trap below](#the-trap-in-the-response-file)). It
 runs once, on the first branch of the support file at the floor of its PHP list, and runs only the
-classes `never-skip.txt` lists for that profile: on the default install they skip.
+classes `never-skip.txt` lists for that profile (`PortalCountPerClassTest`, and `ExcludedKeyValuesTest` for a change's
+keys): on the default install they skip.
 
 One thing the dry run makes obvious, and it is the reason the verdict later comes from the
 database: **`--install=0` prints `installed!` at the end, exactly like a real run.** That string
