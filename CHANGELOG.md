@@ -172,6 +172,20 @@ entry itself, not left to be inferred from it.
   quoted as before, and an exempt account ([ADR 0013](doc/adr/0013-an-exempt-profile-is-served-what-is-excluded.md)) is
   told it as before. It named excluded classes and attributes, never a value. Present since 1.3.0. Not a security
   defect, so 2.x only.
+- **A bearer that was no token at all reached iTop's `hex2bin()`** (review 2026-11-27, R27-RT-1). `Authorization: Bearer nope`, or any
+  other value that is not base64 of a plausible length, went to authent-token, which tries every token as base64 and then
+  as hexadecimal and raises a PHP warning on what is neither. Where `display_errors` is on (no `php.ini`: the official
+  image) the warning was the response: an HTTP `200` in HTML naming iTop's install path, with a `Set-Cookie`; where it is
+  off, a `PHP Warning` line in the log per request, on a `401`. The credential check, which already treats `Bearer` alone
+  and `Basic !!!!` as no credential, now refuses a token that base64 cannot read, that is shorter than one cipher block
+  (16 bytes decoded) or longer than 1024 characters, in the `401` of a token iTop did not know, with `invalid_token`,
+  before the login and before the session reset; the value is not repeated and the refusal is audited under
+  `exceptions`, as every refusal at the login is. The same goes for an `Auth-Token` header. A token iTop issues is
+  base64 of base64 on 3.2 and 3.3 (120 characters on Sodium, measured on 3.2.3-3, where 3.3 has the same code; the OAuth server's access tokens come from the same call) and the
+  older hexadecimal form passes too. **Not covered:** a string of that shape that iTop never issued, a token cut short
+  that is still base64, and a revoked token still reach authent-token and its warning; only iTop can tell those
+  apart, and `display_errors` off, which `SECURITY.md` already asks for, is what keeps that out of the response. Not a security
+  defect, so 2.x only. The HTTP smoke sends `Bearer nope` and `Auth-Token: nope`.
 
 ### Security
 

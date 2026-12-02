@@ -1229,7 +1229,7 @@ and case 2 below is fixed with a module parameter.
   `exceptions`, with a user only where the login had got that far: the `403` on the host or the
   origin, the `415` on the media type, the `401` on a request that brought no credential (an empty
   or malformed `Authorization` header counts as none), the `401` on a token sent as a URL
-  parameter, and the `401` on a credential iTop did not accept — an unknown, expired or revoked
+  parameter, the `401` on a token that is not in a form iTop issues (a word, a placeholder a client never filled in), and the `401` on a credential iTop did not accept — an unknown, expired or revoked
   token, a wrong password, a token with no MCP scope — as well as a profile this instance does not
   let through.
 - A refused JSON-RPC batch, as one row of method `batch`, whatever `log_mcp_method` says.
