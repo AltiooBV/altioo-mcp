@@ -130,7 +130,16 @@ class HistoryDetailsTest extends ItopDataTestCaseAlias
 
 		$this->assertNotSame([], $aRows);
 		$this->assertSame(['type' => 'added'], $aRows[0]['link']);
-		$this->assertStringNotContainsString((string)$iServer, json_encode($aRows));
+
+		// What could name the object is its link, its before and after and the attribute: it is not in them as a number
+		// of its own (a lookaround, not a substring: `when` and `change_id` are a clock and a counter, which spell any
+		// digits, and this test failed once on a time that read 17:05:45 beside a server numbered 45). Its name, which is
+		// random, is in no field at all, and the fields that are not these are the clock, the counter, the person and the origin.
+		$aNaming = array_intersect_key($aRows[0], array_flip(['link', 'from', 'to', 'attribute', 'operation']));
+		$this->assertEqualsCanonicalizing(['operation', 'attribute', 'from', 'to', 'link'], array_keys($aNaming));
+		$this->assertSame(0, preg_match('/(?<![0-9])'.$iServer.'(?![0-9])/', (string)json_encode($aNaming)), 'the object is named by its id');
+		$this->assertStringNotContainsString((string)MetaModel::GetObject('Server', $iServer)->Get('name'), (string)json_encode($aRows), 'the object is named by its name');
+		$this->assertEqualsCanonicalizing(['when', 'who', 'user_id', 'operation', 'attribute', 'from', 'to', 'link', 'change_id', 'origin'], array_keys($aRows[0]), 'a field this test does not know could say it');
 	}
 
 	/** An excluded class takes the link set typed on it with it (ADR 0012): its rows are not in the history at all. */
