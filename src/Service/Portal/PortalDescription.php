@@ -13,6 +13,7 @@ use Altioo\iTop\Extension\MCP\Helper\ClassRefusal;
 use Altioo\iTop\Extension\MCP\Service\Read\AttributeDescription;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessPolicy;
 use Altioo\iTop\Extension\MCP\Service\Rights\ChangeLogReservation;
+use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Rights\ServedAccess;
 use MetaModel;
 use UserRights;
@@ -236,6 +237,11 @@ final class PortalDescription
 		$aFrom = PortalPolicy::StatesOf($sClass, array_keys($aLabels));
 		$aStimuli = [];
 		foreach ($aLabels as $sCode => $sLabel) {
+			// One no state leaves is not listed while anything is excluded: the exclusions always refuse it, and a portal
+			// user is not told of a change they are never offered (doc/adr/0012, Amendment 6).
+			if (($aFrom[$sCode] ?? []) === [] && ExclusionPolicy::IsActive()) {
+				continue;
+			}
 			$aStimuli[] = ['code' => $sCode, 'label' => $sLabel, 'from_states' => $aFrom[$sCode] ?? []];
 		}
 

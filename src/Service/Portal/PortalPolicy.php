@@ -463,7 +463,9 @@ final class PortalPolicy
 			/** @var array<string, mixed> $aTransitions */
 			$aTransitions = MetaModel::EnumTransitions($sClass, $sState);
 			foreach (array_map('strval', array_keys($aTransitions)) as $sCode) {
-				if (isset($aFrom[$sCode])) {
+				// Not a state a client is told it applies in, if the exclusions always refuse it there (doc/adr/0012, Amendment 6).
+				if (isset($aFrom[$sCode])
+					&& ExclusionPolicy::RefusalToTransition($sClass, $sCode, (string)((array)$aTransitions[$sCode])['target_state']) === null) {
 					$aFrom[$sCode][] = $sState;
 				}
 			}
