@@ -155,7 +155,12 @@ calls them. Read the tags rather than this table: the tags are what a test enfor
   `WriteSummary::NoteDeletion($oDeletionPlan)` with the plan `DBDelete()` filled. A file added to or removed from an object is
   said of that object (`ATTACHED`, `DETACHED`). The audit row adds what the change log does not already name, so saying it for
   a tracked class counts nothing twice ([ADR 0019](adr/0019-an-operator-can-cap-committed-writes-per-credential.md), Amendment 1).
-  An unsaid write of such a class is not counted and not listed.
+  An unsaid write of such a class is not counted and not listed. **Every write tool says it, and the contract checks it**
+  ([ADR 0019](adr/0019-an-operator-can-cap-committed-writes-per-credential.md), Amendment 2): a static check cannot tell which
+  classes a tool writes, so `ElementContract::Violations()` warns about a tool that writes (annotated not read-only) whose own
+  source, and that of its parents outside this module, never calls `WriteSummary::Note()`, `NoteUpdate()` or `NoteDeletion()`,
+  and a pack that asserts an empty list in its own suite fails on it. A tool that writes no iTop object at all (a preference
+  of its own) is warned like the others for now: the contract has no way yet to say so.
 - **The dry run, and the advisory scope.** A write tool calls `DryRun::Simulated($simulate)` first, before anything
   reads `$simulate`, and uses its answer from then on. For a caller that asked to rehearse it answers true; for a token
   scoped `MCP-advisory` it answers true **whatever the caller sent**. An advisory credential is **not served a pack's write-graded

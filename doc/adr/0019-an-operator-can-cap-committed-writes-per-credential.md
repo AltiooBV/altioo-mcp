@@ -5,7 +5,7 @@
 - Status: accepted
 - Reverses in part: the 2026-11-05 implementation brief §9 ("gateway outside, no in-process hook for now"). The gateway
   stays the answer for call volume; this adds a limit it cannot give.
-- Amended: 2026-11-28, a write iTop keeps no history of is counted as the tool says it (Amendment 1).
+- Amended: 2026-11-28, a write iTop keeps no history of is counted as the tool says it (Amendment 1); 2026-12-02, every pack write tool says it and the contract checks it (Amendment 2).
 
 **Context.** The reviews since 2026-11-05 (H-1, R-6) found that a steered or hostile agent holding a write-grade
 token commits writes as fast as it can call, up to 100 objects per bulk call. A web-server limiter counts requests and
@@ -128,3 +128,28 @@ token's use counter would be counted as the caller's writes.
 Enforced by: `WriteRoutesContractTest` (unit: every tool that writes says what it wrote, or is named as an exception),
 `ChangeSummaryTest` (the two sources as one count) and `AttachmentRoutesTest` (integration: such a write is counted, listed and
 held to the cap).
+
+## Amendment 2 (2026-12-02): every pack write tool says what it wrote, and the contract checks it
+
+- Decided by: Guy Couronne, 2026-12-02 ("Yes, add it"), to "Add the pack contract check for write counting to session C?".
+  Proposed 2026-11-30 after Amendment 1 left the pack's side to [doc/extending.md](../extending.md) alone.
+
+**Context.** Amendment 1 counts a write iTop keeps no history of only when the tool says it through `WriteSummary`, and could only
+ask a pack author to. A pack tool that never asks is not counted for such a write: the audit row, `core_my_activity` and the cap
+miss it, which is the gap the amendment closed for the core tools.
+
+**The decision.** `Testing\ElementContract::Violations()` warns about a pack's write tool (annotated not read-only) whose own
+source, and that of its parents outside this module, never calls `WriteSummary::Note()`, `NoteUpdate()` or `NoteDeletion()`:
+the same level and shape as its warning about `DryRun::Simulated()` (review 2026-11-18, PA-1), read from the PHP tokens.
+
+- **A warning fails the pack's suite.** A warning is in `Violations()`, and a pack asserts that list is empty, so a pack whose
+  write tool never says what it wrote now fails its contract test. That is the enforcement.
+- **The rule becomes universal on the pack's side.** A static check cannot tell which classes a tool writes, so every write tool
+  says what it committed, as every core write tool does. For a class iTop does track it counts nothing twice (Amendment 1), so it
+  costs nothing for the common case.
+- Core tools are not affected (their own source is not read), nor read-only tools, nor a subclass that replaces nothing of a parent
+  that says it. Necessary, not sufficient: it catches the tool that never says it, not the one that says it wrongly.
+- **Not decided here:** how a write-graded tool that writes no iTop object at all (a preference of its own, as `core_set_obsolete_data`
+  does in core, which `WriteRoutesContractTest` names as an exception) says so. Until then it is warned like the others.
+
+Enforced by: `ElementContractCheckerTest` (unit suite).

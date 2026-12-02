@@ -114,7 +114,7 @@ Settings agent skills read here.
   Also: the write cap `mcp_max_writes_per_hour` is off by default, counts objects per credential from the audit rows' `written_objects`, and
   refuses every write (never reads) when it cannot be honoured; each writing tool asks `WriteCap::RefusalFor()` in its own source and a gateway
   is still recommended for call volume ([0019](doc/adr/0019-an-operator-can-cap-committed-writes-per-credential.md)). Each writing tool also says
-  what it committed (`WriteSummary`), since iTop keeps no history of some classes, and that only ever adds to the count (0019, Amendment 1).
+  what it committed (`WriteSummary`), since iTop keeps no history of some classes, and that only ever adds to the count (0019, Amendment 1); a pack's write tool must say it too, and `ElementContract` warns when it never does (0019, Amendment 2).
   Also: `mcp_token_max_days` bounds a console-mode token's lifetime, off by default, in its own gate; above 0 an application token
   (`UserToken`, no expiry) is refused, and a malformed value refuses every token login, never reads as off ([0020](doc/adr/0020-an-operator-can-bound-how-long-a-console-token-lives.md)).
   Also: an agent that writes with no person reviewing it runs under its own iTop account named as automated; that name is
