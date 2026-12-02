@@ -197,6 +197,11 @@ A key that is itself excluded stays absent, as before.
   makes it mandatory, are refused as Amendment 1 and ADR 0004 Amendment 2 refuse them (`RefusalToCreate()`,
   `RefusalToTransition()`), and the portal does not offer them (`PortalPolicy`). A portal refusal never sends anyone to a
   console.
+- **The refusals of a create and of a state change name both settings**, in one fixed sentence, whether a class or an attribute
+  is excluded or the field is a key of this kind: with only `Team` in `mcp_excluded_classes`, no attribute is excluded, and
+  naming `mcp_excluded_attributes` alone would point at an empty setting.
+- **The portal's class listing says what the object does**: `core_class_list` and `core_class_schema` leave out, per state, a
+  state change the exclusions always refuse there, and the change itself once no state is left.
 - **Both modes; an exempt account (ADR 0013) is unaffected**, having nothing excluded.
 - **The items of a link set are not covered**: the tools check them for existence and readability, not against the allowed
   values, so there is nothing to follow.

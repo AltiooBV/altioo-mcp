@@ -107,8 +107,9 @@ held a value in it; in portal mode it did the same for fields the portal's trans
 **The decision.**
 
 - **A transition whose target state makes an excluded attribute mandatory is refused**, dry run and real, for every
-  object, in both modes. One sentence names the stimulus and `mcp_excluded_attributes` and sends the user to the iTop
-  console, as the refusal of a create does. "Excluded" is `ExclusionPolicy::ExcludesAttribute()`, so a key or a link set
+  object, in both modes. One sentence names the stimulus and both exclusion settings (`mcp_excluded_classes` and
+  `mcp_excluded_attributes`, since the field may be excluded through its class) and sends the user to the iTop console,
+  as the refusal of a create does (2026-12-02: that one names both too). "Excluded" is `ExclusionPolicy::ExcludesAttribute()`, so a key or a link set
   that can hold an excluded class counts (0012, Amendment 3), and the sentence names that setting there too, as the
   create's does. It is decided by the datamodel and the setting alone (`ExclusionPolicy::RefusalToTransition()`), asked
   once the stimulus is known and allowed and before any value is looked at, so the answer is the same whatever the object

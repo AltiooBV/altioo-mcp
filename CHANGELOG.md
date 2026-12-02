@@ -190,7 +190,7 @@ entry itself, not left to be inferred from it.
   so a dry run told that an excluded field exists and whether this object holds a value in it, and in portal mode did the
   same for fields the portal's transition form hides (`team_id` and `agent_id` on a reopen of the stock portal). Now
   **a state change into a state that makes an excluded field mandatory is refused for every object**, dry run and real,
-  in one sentence naming the stimulus and `mcp_excluded_attributes`, whether the field is empty or filled. With `Team`
+  in one sentence naming the stimulus and both exclusion settings, whether the field is empty or filled. With `Team`
   excluded that is every change into a state that makes `team_id` mandatory (`assigned` and `pending` on a stock
   request): make those in the console. **In portal mode only what the portal's transition form lets the user set is asked
   for**, as the portal itself does: a change refused before for an empty field the form hides or shows read only now goes
