@@ -27,6 +27,7 @@ default * PortalWriteTest::testAReopenAsksForNothingThePortalsFormHidesAndNamesN
 default * PortalWriteTest::testAReopenNeedingAnExcludedFieldIsNotOfferedAndNamesNothing
 default * PortalWriteTest::testTheClassListAndTheSchemaDoNotListAChangeThePortalWillNeverOffer
 default * TransitionExclusionTest
+default * TransitionOwnFlagsTest::testAnExcludedFieldTheTransitionMakesMandatoryRefusesItWhateverTheObjectHolds
 
 # Attachments and what is counted (ADR 0026 Amendment 1, and 0019 Amendment 1).
 default * AttachmentRoutesTest

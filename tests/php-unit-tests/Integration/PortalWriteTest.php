@@ -233,7 +233,8 @@ class PortalWriteTest extends ItopDataTestCaseAlias
 		$this->assertSame([], ObjectAccess::Current()->MandatoryForStimulus(MetaModel::GetObject('UserRequest', $iBare), 'ev_reopen', ['team_id', 'agent_id']));
 
 		$aRefusals = [$this->refusalOfReopen($iBare, []), $this->refusalOfReopen($this->iResolved, [])];
-		$this->assertSame("Missing mandatory attribute(s) for applying stimulus 'ev_reopen': request_type.", $aRefusals[0]);
+		// request_type is what the target state makes mandatory and the form shows; public_log is what the form makes the user write.
+		$this->assertSame("Missing mandatory attribute(s) for applying stimulus 'ev_reopen': request_type, public_log.", $aRefusals[0]);
 		$this->assertSame($aRefusals[0], $aRefusals[1], 'the answer depends on what the hidden fields hold');
 
 		$aOwn = ['request_type' => 'incident', 'public_log' => 'Reopening, the problem is back.'];
@@ -242,6 +243,28 @@ class PortalWriteTest extends ItopDataTestCaseAlias
 		$oAfter = MetaModel::GetObject('UserRequest', $iBare, true, true);
 		$this->assertSame('assigned', $oAfter->Get('status'), 'the portal applies it with the hidden fields empty');
 		$this->assertSame(0, (int)$oAfter->Get('team_id'));
+	}
+
+	/**
+	 * The portal's reopen form makes `public_log` must-change, which iTop's form field turns into a mandatory comment: the
+	 * browser's form does not submit without one. The tool asks for the same, whatever the log already holds, and as the
+	 * portal's kernel does not check what the user did not change (see ADR 0004, Amendment 2), nothing else would.
+	 */
+	public function testAReopenAsksForTheCommentThePortalsFormRequires(): void
+	{
+		$iBare = $this->resolvedRequest(7, 0, 0);
+		$this->assertContains('public_log', ObjectAccess::Current()->MustChangeForStimulus(MetaModel::GetObject('UserRequest', $iBare), 'ev_reopen'), 'the premise: the stock reopen form flags it');
+		$this->assertSame([], (new ObjectAccess())->MustChangeForStimulus(MetaModel::GetObject('UserRequest', $iBare), 'ev_reopen'), 'the control: the console form asks nothing the server enforces');
+
+		foreach ([$iBare, $this->iResolved] as $iId) {
+			$sWithout = $this->refusalOfReopen($iId, ['request_type' => 'incident']);
+			$this->assertStringContainsString('public_log', $sWithout, 'a log that already holds entries still wants a new one');
+			foreach (['', '   ', ['add_item' => ['message' => ' ']]] as $mBlank) {
+				$this->assertStringContainsString('public_log', $this->refusalOfReopen($iId, ['request_type' => 'incident', 'public_log' => $mBlank]));
+			}
+			$this->assertTrue(ToolOutput::Decode(ObjectApplyStimulus::execute('UserRequest', $iId, 'ev_reopen', ['request_type' => 'incident', 'public_log' => 'Back again.']))['valid']);
+			$this->assertTrue(ToolOutput::Decode(ObjectApplyStimulus::execute('UserRequest', $iId, 'ev_reopen', ['request_type' => 'incident', 'public_log' => ['add_item' => ['message' => 'Back again.']]]))['valid']);
+		}
 	}
 
 	/**

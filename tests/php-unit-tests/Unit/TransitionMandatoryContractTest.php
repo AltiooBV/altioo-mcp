@@ -52,7 +52,7 @@ class TransitionMandatoryContractTest extends TestCase
 			(new ReflectionMethod(ExclusionPolicy::class, 'RefusalToTransition'))->getParameters()
 		);
 
-		$this->assertSame(['string', 'string', 'string'], $aTypes);
+		$this->assertSame(['string', 'string', 'string', 'string'], $aTypes, 'the origin state is a name: the exclusion rule is given no object');
 		$this->assertFalse(SourceCalls::OfClass(ExclusionPolicy::class)->HasCallTo('HasAValue', 'RefusalToTransition'));
 		$this->assertFalse(SourceCalls::OfClass(ExclusionPolicy::class)->HasCallTo('Get', 'RefusalToTransition'));
 	}
@@ -63,7 +63,8 @@ class TransitionMandatoryContractTest extends TestCase
 		$oSource = SourceCalls::OfClass(ObjectApplyStimulus::class);
 
 		$this->assertTrue($oSource->CallsInOrder(['->MandatoryForStimulus', WriteValues::class.'::Validated', '->HasAValue'], 'execute'));
-		$this->assertStringContainsString('foreach($aAskedas$sAttCode)', $oSource->Code('execute'), 'the missing attributes are not taken from what the mode asks for');
+		$this->assertStringContainsString('foreach(array_merge($aAsked,array_diff($aMustChange,$aAsked))as$sAttCode)', $oSource->Code('execute'), 'the missing attributes are not taken from what the mode asks for');
+		$this->assertTrue($oSource->CallsInOrder(['->MandatoryForStimulus', '->MustChangeForStimulus', WriteValues::class.'::Validated'], 'execute'), 'what the mode asks a new entry for is asked before any value is set');
 		$this->assertSame(['execute'], $oSource->MethodsCalling('->HasAValue'), 'a second place decides what is missing');
 	}
 
@@ -73,5 +74,31 @@ class TransitionMandatoryContractTest extends TestCase
 
 		$this->assertTrue($oSource->HasCallTo('TransitionFields', 'MandatoryForStimulus'));
 		$this->assertTrue($oSource->HasCall(PortalAccess::class.'::Settable', 'MandatoryForStimulus'));
+	}
+
+	/**
+	 * What the console's stimulus form asks for is the target state's flags and the transition's own, merged by iTop; and
+	 * what the exclusions refuse is read from the same two, so that a transition's own mandatory flag on an excluded
+	 * attribute is refused like a state's, and never named (doc/adr/0004, Amendment 2).
+	 */
+	public function testTheTransitionsOwnFlagsAreAskedAndExcludedLikeTheStatesOwn(): void
+	{
+		$oSource = SourceCalls::OfClass(ObjectApplyStimulus::class);
+		$this->assertTrue($oSource->HasCall('MetaModel::GetTransitionAttributes', 'execute'), 'only the target state\'s flags are asked for');
+
+		$this->assertTrue(SourceCalls::OfClass(ExclusionPolicy::class)->HasCallTo('EnumTransitions', 'RefusalToTransition'), 'only the target state\'s flags are checked for what is excluded');
+		foreach (['StimuliOn', 'StatesOf'] as $sMethod) {
+			$this->assertStringContainsString('RefusalToTransition', SourceCalls::OfClass(\Altioo\iTop\Extension\MCP\Service\Portal\PortalPolicy::class)->Code($sMethod));
+		}
+	}
+
+	/** An attribute the account may not read is counted and never named in what a transition is missing. */
+	public function testAnAttributeTheAccountMayNotReadIsNeverNamedAsMissing(): void
+	{
+		$oSource = SourceCalls::OfClass(ObjectApplyStimulus::class);
+
+		$this->assertTrue($oSource->CallsInOrder([UserRights::class.'::IsActionAllowedOnAttribute', ObjectApplyStimulus::class.'::whyItCannotBeSet'], 'execute'), 'the reason, which names the attribute, is given before readability is asked');
+		$this->assertStringContainsString('UR_ACTION_READ', $oSource->Code('execute'));
+		$this->assertStringContainsString('++$iMissingUnnamed', $oSource->Code('execute'));
 	}
 }
