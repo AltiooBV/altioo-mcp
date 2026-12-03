@@ -300,6 +300,56 @@ class PortalWriteTest extends ItopDataTestCaseAlias
 	}
 
 	/**
+	 * Session C's own 8b, and its limit (doc/adr/0004, Amendment 2): the stock reopen form flags `public_log` must-change, which
+	 * makes the user write a comment. With `UserRequest.public_log` excluded, no comment can be sent and none can be named, so a
+	 * reopen is impossible here: refused for every request whatever the call sent, naming nothing, and not offered, on the object
+	 * and in the class listing. Without the exclusion the same reopen is offered and asks for the comment (the control).
+	 */
+	public function testAReopenThatNeedsAnExcludedCommentIsNotOfferedAndNamesNothing(): void
+	{
+		$iBare = $this->resolvedRequest(8, 0, 0);
+		$fOffered = static fn (int $iId): array => array_column(ToolOutput::Decode(ObjectGet::execute('UserRequest', $iId))['object']['stimuli']['available'] ?? [], 'stimulus');
+		$fListed = static function (): array {
+			foreach (ToolOutput::Decode(ClassList::execute())['classes'] as $aClass) {
+				if ($aClass['class'] === 'UserRequest') {
+					return array_column($aClass['stimuli'], 'from_states', 'code');
+				}
+			}
+
+			return [];
+		};
+		$this->assertContains('ev_reopen', $fOffered($iBare), 'the control: the stock portal offers the reopen');
+		$this->assertContains('resolved', $fListed()['ev_reopen'] ?? [], 'the control: and lists it');
+		$this->assertStringContainsString('public_log', $this->refusalOfReopen($iBare, ['request_type' => 'incident']), 'the control: without the exclusion it asks for the comment');
+
+		$this->exclude([], ['UserRequest' => ['public_log']]);
+		try {
+			$aOffered = [$fOffered($iBare), $fOffered($this->iResolved)];
+			$aListed = $fListed();
+			$aRefusals = [];
+			foreach ([$iBare, $this->iResolved] as $iId) {
+				foreach ([[], ['request_type' => 'incident'], ['request_type' => 'incident', 'public_log' => 'Back again.']] as $aFields) {
+					$aRefusals[] = $this->refusalOfReopen($iId, $aFields);
+				}
+			}
+		} finally {
+			$this->exclude([]);
+		}
+
+		$this->assertNotContains('ev_reopen', $aOffered[0]);
+		$this->assertNotContains('ev_reopen', $aOffered[1]);
+		$this->assertNotContains('resolved', $aListed['ev_reopen'] ?? [], 'the class listing offers it from no state');
+		foreach ($aRefusals as $sRefusal) {
+			$this->assertStringContainsString('does not offer', $sRefusal);
+			foreach (['public_log', 'comment', 'excluded', 'console'] as $sName) {
+				$this->assertStringNotContainsStringIgnoringCase($sName, $sRefusal);
+			}
+		}
+		// The same words whatever the call sent and whichever request, but for the request's own id.
+		$this->assertCount(1, array_unique(array_map(static fn (string $s): string => (string)preg_replace('/UserRequest \d+/', 'UserRequest #', $s), $aRefusals)));
+	}
+
+	/**
 	 * The class-level listing says the same as the object: with `Team` excluded, core_class_list and core_class_schema do not
 	 * list the reopen the portal never offers, and still list what it does (doc/adr/0012, Amendment 6).
 	 */
@@ -346,12 +396,15 @@ class PortalWriteTest extends ItopDataTestCaseAlias
 		$this->fail('the reopen was accepted');
 	}
 
-	/** @param array<int, string> $aClasses */
-	private function exclude(array $aClasses): void
+	/**
+	 * @param array<int, string>                $aClasses
+	 * @param array<string, array<int, string>> $aAttributes
+	 */
+	private function exclude(array $aClasses, array $aAttributes = []): void
 	{
 		$oConfig = MetaModel::GetConfig();
 		$oConfig->SetModuleSetting(MCPModule::MODULE_NAME, ExclusionSettings::SETTING_CLASSES, $aClasses);
-		$oConfig->SetModuleSetting(MCPModule::MODULE_NAME, ExclusionSettings::SETTING_ATTRIBUTES, []);
+		$oConfig->SetModuleSetting(MCPModule::MODULE_NAME, ExclusionSettings::SETTING_ATTRIBUTES, $aAttributes);
 		ExclusionPolicy::Forget();
 		PortalPolicy::Forget();
 	}

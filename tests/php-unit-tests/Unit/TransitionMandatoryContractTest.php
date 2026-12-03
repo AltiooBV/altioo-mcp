@@ -92,6 +92,20 @@ class TransitionMandatoryContractTest extends TestCase
 		}
 	}
 
+	/**
+	 * A case log the operator excluded that the portal's form makes the user write cannot be asked for or named: the change is
+	 * not offered on the object, nor from a state in the class listing, and the refusal is the one of a change not offered.
+	 */
+	public function testAChangeNeedingAnExcludedCommentIsNotOffered(): void
+	{
+		$this->assertTrue(SourceCalls::OfClass(\Altioo\iTop\Extension\MCP\Service\Portal\PortalPolicy::class)->HasCallTo('NeedsExcludedComment', 'StimuliOn'));
+		$this->assertTrue(SourceCalls::OfClass(\Altioo\iTop\Extension\MCP\Service\Portal\PortalDescription::class)->HasCallTo('NeedsExcludedComment'));
+		$this->assertTrue(SourceCalls::OfClass(\Altioo\iTop\Extension\MCP\Service\Portal\PortalAccess::class)->HasCallTo('StimuliOn', 'RefusalToApply'), 'the refusal is the one of a change not offered');
+		$oForms = SourceCalls::OfClass(\Altioo\iTop\Extension\MCP\Service\Portal\PortalForms::class);
+		$this->assertFalse($oForms->HasCallTo('HasAValue', 'NeedsExcludedComment'), 'decided by the form and the setting, never by a value');
+		$this->assertFalse($oForms->HasCallTo('Get', 'NeedsExcludedComment'));
+	}
+
 	/** An attribute the account may not read is counted and never named in what a transition is missing. */
 	public function testAnAttributeTheAccountMayNotReadIsNeverNamedAsMissing(): void
 	{
