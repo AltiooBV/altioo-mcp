@@ -207,6 +207,16 @@ final class DeletionCascade
 			return;
 		}
 
+		// An object of a class the account may read can still be out of its reach: another organisation's, whose
+		// ticket this person is the caller of. iTop builds the plan with the rights off, and the rights add-on is not
+		// asked about a set it is given, so what a query under the account does not return is not readable (the
+		// reviewer's cascade finding, 2026-11-28). Said without a class, as for a class that cannot be read at all.
+		if (!self::AllReturnedByAQuery($sClass, $aObjects)) {
+			$bUnreadable = true;
+
+			return;
+		}
+
 		$oSet = self::SetOf($sClass, $aObjects);
 
 		if ($oSet !== null && !self::Grants($sClass, UR_ACTION_READ, $oSet)) {
@@ -229,6 +239,31 @@ final class DeletionCascade
 				$sClass,
 				$iAction === UR_ACTION_DELETE ? 'delete' : 'modify'
 			);
+		}
+	}
+
+	/**
+	 * Whether a query under the caller's rights returns every one of these objects, which is what reading them is:
+	 * the organisation limit and the datamodel's own filters apply to a query and not to the plan.
+	 *
+	 * Anything that cannot be asked counts as not returned: a plan that cannot be judged is not allowed.
+	 *
+	 * @param array<int, DBObject> $aObjects
+	 */
+	private static function AllReturnedByAQuery(string $sClass, array $aObjects): bool
+	{
+		$aIds = [];
+		foreach ($aObjects as $oObject) {
+			$aIds[(int)$oObject->GetKey()] = (int)$oObject->GetKey();
+		}
+		if ($aIds === []) {
+			return true;
+		}
+
+		try {
+			return (new DBObjectSet(ObjectQuery::ByIds($sClass, array_values($aIds))))->Count() >= count($aIds);
+		} catch (Throwable $e) {
+			return false;
 		}
 	}
 
