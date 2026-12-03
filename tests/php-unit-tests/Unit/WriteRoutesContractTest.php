@@ -140,6 +140,15 @@ class WriteRoutesContractTest extends TestCase
 				"{$sName} removes an attachment without asking whether this account may change its object"
 			);
 			$this->assertStringContainsString('IsReadonlyState($oAttachmentHost', $sCode, "{$sName} removes an attachment of a frozen object");
+			// ADR 0026, Amendment 2 (2026-12-03, "Yes, both"): where the attachments module exists and no longer has the question, the
+			// removal is refused, not let through. The guard is ordered before the question, and refuses.
+			$this->assertStringContainsString("class_exists('AttachmentPlugIn')&&!method_exists('AttachmentPlugIn','IsReadonlyState')", $sCode, "{$sName} skips the freeze when the question is gone");
+			$this->assertLessThan(
+				strpos($sCode, 'AttachmentPlugIn::IsReadonlyState($oAttachmentHost'),
+				strpos($sCode, "!method_exists('AttachmentPlugIn','IsReadonlyState')"),
+				"{$sName} asks the question before it checks that the question exists"
+			);
+			$this->assertStringNotContainsString("method_exists('AttachmentPlugIn','IsReadonlyState')&&", $sCode, "{$sName} lets the removal through when the question is gone");
 		}
 	}
 
