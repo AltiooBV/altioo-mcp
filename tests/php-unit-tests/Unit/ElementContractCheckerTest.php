@@ -30,6 +30,7 @@ use Altioo\iTop\Extension\MCP\Test\Support\WritePackToolDeleting;
 use Altioo\iTop\Extension\MCP\Test\Support\WritePackToolInheriting;
 use Altioo\iTop\Extension\MCP\Test\Support\WritePackToolNoDryRun;
 use Altioo\iTop\Extension\MCP\Test\Support\WritePackToolNoSummary;
+use Altioo\iTop\Extension\MCP\Test\Support\WritePackToolNoteNothing;
 use Altioo\iTop\Extension\MCP\Test\Support\WritePackToolSimulating;
 use Altioo\iTop\Extension\MCP\Core\Tools\ClassList;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectAttach;
@@ -258,6 +259,7 @@ class ElementContractCheckerTest extends TestCase
 			'Note() and a dry run asked first' => [new WritePackToolSimulating()],
 			'NoteUpdate()' => [new WritePackToolNoDryRun()],
 			'NoteDeletion()' => [new WritePackToolDeleting()],
+			'NoteNothing(), a write that writes no iTop object (ADR 0019, Amendment 2)' => [new WritePackToolNoteNothing()],
 			'a subclass that replaces nothing of a parent that says it' => [new WritePackToolInheriting()],
 		];
 	}
@@ -269,6 +271,13 @@ class ElementContractCheckerTest extends TestCase
 			ElementContract::Violations($oTool),
 			static fn (string $s): bool => str_contains($s, 'WriteSummary')
 		));
+	}
+
+	/** A tool that writes no iTop object says so, and passes; the one that says nothing is still warned (the decision of 2026-12-03). */
+	public function testAToolThatWritesNoObjectSaysSoWithNoteNothing(): void
+	{
+		$this->assertSame([], ElementContract::Violations(new WritePackToolNoteNothing()));
+		$this->assertCount(1, ElementContract::Violations(new WritePackToolNoSummary()), 'a tool that says nothing is warned as before');
 	}
 
 	public function testTheTwoWarningsAreIndependent(): void

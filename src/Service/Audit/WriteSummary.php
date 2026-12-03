@@ -93,6 +93,19 @@ final class WriteSummary
 	}
 
 	/**
+	 * Says that this tool, though it is graded as a write, writes no iTop object: a preference of its own, a setting kept
+	 * outside the datamodel. It records nothing and counts nothing; it is what `Testing\ElementContract` accepts in place of
+	 * {@see Note()}, {@see NoteUpdate()} or {@see NoteDeletion()} (ADR 0019, Amendment 2). A tool that writes an object says what it
+	 * wrote instead; this is the author's word that it wrote none, which nothing checks.
+	 *
+	 * @since 2.2.0
+	 */
+	public static function NoteNothing(): void
+	{
+		// Nothing to record: the call is the statement.
+	}
+
+	/**
 	 * What was recorded, as {@see ChangeSummary::Compose()} takes operations.
 	 *
 	 * @return array<int, array{class: string, key: int, verb: string, attcode: string|null}>

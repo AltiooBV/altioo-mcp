@@ -206,11 +206,11 @@ final class ElementContract
 		// A write iTop keeps no history of (Attachment, KeyValueStore, InlineImage, a user's preferences, an attribute it is told not
 		// to track) is counted, listed and held to the write cap only when the tool says it committed it through WriteSummary
 		// (ADR 0019, Amendment 1). Nothing static can tell which classes a tool writes, so every write tool says what it wrote, as
-		// every core one does; for a class iTop does track it counts nothing twice. A tool that writes no iTop object at all is
-		// warned like the others until the contract says how such a tool declares it.
+		// every core one does; for a class iTop does track it counts nothing twice. A tool that writes no iTop object at all
+		// says so with WriteSummary::NoteNothing().
 		if ($oAnnotations !== null && $oAnnotations->readOnlyHint !== true && !CoreElement::IsOwn($oTool) && !self::saysWhatItWrote($oTool)) {
 			$aWarnings[] = self::WARNING.sprintf(
-				'"%s" writes (it is not read-only) but its own source - nor that of its parent classes outside this module - never calls WriteSummary::Note(), NoteUpdate() or NoteDeletion(). iTop keeps no history of some writes (Attachment, KeyValueStore, InlineImage, a user\'s preferences, an attribute it is told not to track), so the audit row, core_my_activity and the mcp_max_writes_per_hour cap count them only when the tool says what it committed, once it has (never for a dry run). For a class iTop does track it counts nothing twice. See doc/extending.md, "What iTop keeps no history of".',
+				'"%s" writes (it is not read-only) but its own source - nor that of its parent classes outside this module - never calls WriteSummary::Note(), NoteUpdate() or NoteDeletion() (or NoteNothing(), for a tool that writes no iTop object). iTop keeps no history of some writes (Attachment, KeyValueStore, InlineImage, a user\'s preferences, an attribute it is told not to track), so the audit row, core_my_activity and the mcp_max_writes_per_hour cap count them only when the tool says what it committed, once it has (never for a dry run). For a class iTop does track it counts nothing twice. See doc/extending.md, "What iTop keeps no history of".',
 				$oTool->getQualifiedName()
 			);
 		}
@@ -241,10 +241,10 @@ final class ElementContract
 		return $aWarnings;
 	}
 
-	/** Whether the tool's own code, or a parent's outside this module, calls one of the three ways to say what a write committed. */
+	/** Whether the tool's own code, or a parent's outside this module, calls one of the ways to say what a write committed, or that it wrote no object. */
 	private static function saysWhatItWrote(AbstractMCPTool $oTool): bool
 	{
-		foreach (['Note', 'NoteUpdate', 'NoteDeletion'] as $sMethod) {
+		foreach (['Note', 'NoteUpdate', 'NoteDeletion', 'NoteNothing'] as $sMethod) {
 			if (self::asksStatic($oTool, WriteSummary::class, $sMethod)) {
 				return true;
 			}
