@@ -107,7 +107,7 @@ Enforced by: `WriteRoutesContractTest` (unit: every tool that writes either refu
 closed ticket's files stay (`readonly_states`, closed tickets by default). That method is the module's own public helper, in no catalogue of
 extension points, and the call was guarded with `method_exists()` so that a missing module is not fatal. The guard also meant that a release of
 `itop-attachments` that removed or renamed the method turned the freeze off without a word: every closed ticket's files became removable
-([doc/itop-branch-notes.md](../itop-branch-notes.md), section 13).
+(`doc/itop-branch-notes.md` in the repository, section 13: the archive does not ship it).
 
 **The decision.** `core_object_delete` and `core_object_bulk_delete` (per row) refuse to remove an attachment when `AttachmentPlugIn` exists
 and `IsReadonlyState()` does not. The refusal says, in operator terms, that this iTop's attachments module no longer offers the check that
