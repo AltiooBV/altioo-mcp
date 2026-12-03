@@ -9,7 +9,10 @@ declare(strict_types=1);
 namespace Altioo\iTop\Extension\MCP\Test\Integration;
 
 use Altioo\iTop\Extension\MCP\Api\MCPModule;
+use Altioo\iTop\Extension\MCP\Api\ToolOutput;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectApplyStimulus;
+use Altioo\iTop\Extension\MCP\Core\Tools\ObjectGet;
+use Altioo\iTop\Extension\MCP\Core\Tools\ObjectSearchByClass;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionSettings;
 use Altioo\iTop\Extension\MCP\Test\Support\ItopDataTestCaseAlias;
@@ -137,6 +140,35 @@ class TransitionExclusionTest extends ItopDataTestCaseAlias
 		$this->assertStringContainsString('Missing mandatory attribute(s)', $sAnswer);
 		$this->assertStringContainsString('team_id', $sAnswer);
 		$this->assertStringNotContainsString('solution', $sAnswer);
+	}
+
+	/**
+	 * Review 2026-12-03, R27-RR-1 (the console twin of V-B-1): with `Team` excluded, a new request listed `ev_assign` among the
+	 * stimuli it may accept, and applying it was refused for every object. A change the exclusions always refuse is not offered:
+	 * not by `core_object_get`, not in a search's rows. With nothing excluded it is (the control).
+	 *
+	 * @dataProvider stimuli
+	 */
+	public function testAChangeTheExclusionsAlwaysRefuseIsNotOffered(string $sStimulus): void
+	{
+		[$iEmpty, $iFilled] = $this->pair($sStimulus);
+		$sClass = 'UserRequest';
+		$fOffered = static fn (int $iId): array => array_column(ToolOutput::Decode(ObjectGet::execute($sClass, $iId))['object']['stimuli']['available'] ?? [], 'stimulus');
+		$fInRows = function (int $iId): array {
+			$aRows = ToolOutput::Decode(ObjectSearchByClass::execute('UserRequest', ['ref' => (string)MetaModel::GetObject('UserRequest', $iId, true, true)->Get('ref')], actions: true))['objects'] ?? [];
+
+			return array_column($aRows[0]['stimuli']['available'] ?? [], 'stimulus');
+		};
+
+		foreach ([$iEmpty, $iFilled] as $iId) {
+			$this->assertContains($sStimulus, $fOffered($iId), 'the control: without the setting it is offered');
+		}
+
+		$this->exclude(['Team'], ['UserRequest' => ['solution']]);
+		foreach ([$iEmpty, $iFilled] as $iId) {
+			$this->assertNotContains($sStimulus, $fOffered($iId), "{$sStimulus} is offered by core_object_get");
+			$this->assertNotContains($sStimulus, $fInRows($iId), "{$sStimulus} is offered in a search's row");
+		}
 	}
 
 	/**

@@ -138,6 +138,13 @@ final class ObjectGrades
 		$aStimuli = MetaModel::EnumStimuli($sClass);
 		$aAvailable = [];
 		foreach (MetaModel::EnumTransitions($sClass, $sState) as $sStimulusCode => $aTransitionDef) {
+			// Not offered what the exclusions always refuse, as the portal does not (PortalPolicy::StimuliOn()): a change into a
+			// state that needs an excluded field is refused for every object (doc/adr/0004, Amendment 2). The state it leaves is
+			// passed so that the transition's own flags are read too. This also feeds the searches' rows and the delete tool's
+			// suggested alternatives (review 2026-12-03, R27-RR-1).
+			if (ExclusionPolicy::RefusalToTransition($sClass, (string)$sStimulusCode, (string)($aTransitionDef['target_state'] ?? ''), $sState) !== null) {
+				continue;
+			}
 			// Both halves, not just the stricter one. Every entry here is a
 			// transition the datamodel declares out of the current state, so a
 			// 'no' is always a rights answer - but which of the two rights is
