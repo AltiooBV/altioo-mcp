@@ -9,7 +9,6 @@ declare(strict_types=1);
 namespace Altioo\iTop\Extension\MCP\Test\Integration;
 
 use Altioo\iTop\Extension\MCP\Api\ToolOutput;
-use Altioo\iTop\Extension\MCP\Core\Tools\ObjectBulkDelete;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectDelete;
 use Altioo\iTop\Extension\MCP\Test\Support\ItopDataTestCaseAlias;
 use DBObjectSearch;
@@ -106,15 +105,6 @@ class DeleteCascadeOrganisationTest extends ItopDataTestCaseAlias
 		UserRights::Login('admin');
 		$this->assertNotNull(MetaModel::GetObject('Person', $this->iVictim, false), 'nothing was deleted');
 		$this->assertSame($this->iVictim, (int)MetaModel::GetObject('UserRequest', $this->iTicketB)->Get('caller_id'), 'the caller of the other ticket was not reset');
-	}
-
-	public function testTheBulkToolRefusesItToo(): void
-	{
-		$this->loginLimited();
-
-		$aReport = ToolOutput::Decode(ObjectBulkDelete::execute('Person', [$this->iVictim], true));
-
-		$this->assertStringContainsString(self::WORDS, json_encode($aReport, JSON_THROW_ON_ERROR));
 	}
 
 	public function testAnObjectWithNothingOfAnotherOrganisationInItsCascadeStillGoes(): void

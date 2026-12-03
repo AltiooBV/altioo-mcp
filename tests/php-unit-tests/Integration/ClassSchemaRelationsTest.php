@@ -72,7 +72,8 @@ class ClassSchemaRelationsTest extends ItopDataTestCaseAlias
 			$this->assertArrayHasKey($sRelation, $aRelations, "{$sRelation} is not listed");
 			$this->assertEqualsCanonicalizing(array_keys($aDirections), array_values(array_intersect(['down', 'up'], array_keys($aRelations[$sRelation]))), "{$sRelation} lists other directions than iTop has");
 			foreach ($aDirections as $sWay => $sLabel) {
-				$this->assertSame($sLabel, $aRelations[$sRelation][$sWay]['label'], "{$sRelation} {$sWay} is not labelled as iTop labels it");
+				// iTop's label less the dots its dictionary pads it with.
+				$this->assertSame(rtrim((string)$sLabel, '. …'), $aRelations[$sRelation][$sWay]['label'], "{$sRelation} {$sWay} is not labelled as iTop labels it");
 			}
 		}
 		$this->assertNotNull($aRelations['impacts']['down']['label'] ?? null, 'impacts has no label downstream');
