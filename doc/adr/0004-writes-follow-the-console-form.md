@@ -152,6 +152,12 @@ the rule above applied to them and no decision of it reversed):
   portal's kernel does not check it: it validates what the user changed, and an empty comment applied the reopen on iTop
   3.2.3-3. A portal connection is asked for the same as the form, a new entry in each case log its transition form flags
   must-change and lets the user write (`ObjectAccess::MustChangeForStimulus()`, console: none), whatever the log already holds.
+  **A comment the operator excluded makes the change impossible here** (the 2026-12-02 review of session C found it): with `public_log`
+  excluded on the ticket classes the form still asks for it, no comment can be sent or named, and asking would name the attribute.
+  Such a change is refused for every object, whatever the call sent, and is not offered, on the object and in the class listing
+  (`PortalForms::NeedsExcludedComment()`, read from the portal's own `PrepareFields()` with the excluded fields kept for the
+  decision alone), as a change into a state that needs an excluded mandatory field is: the refusal is that of a change not offered
+  and names nothing. Only a case log, and only one the form flags must-change.
 
 Enforced by: `TransitionMandatoryContractTest` (unit suite), `TransitionExclusionTest`, `TransitionOwnFlagsTest` and
 `PortalWriteTest` (integration suite, on the list of tests that may not skip, `tools/ci/never-skip.txt`).
