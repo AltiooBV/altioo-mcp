@@ -96,10 +96,13 @@ final class PortalForms
 	 * its transition mode. A field the declared form shows read-only, or hides, is not a field the user could have changed
 	 * in the transition, whatever the target state prompts for (review 2026-11-18, RT-11: `team_id` on `ev_reopen`).
 	 *
+	 * An attribute the operator excluded is left out, unless $bKeepExcluded asks for it (only the decision of
+	 * {@see NeedsExcludedComment()} does: nothing it returns is shown).
+	 *
 	 * @return array<string, int>
 	 * @throws MCPPortalException When the form cannot be prepared.
 	 */
-	public function TransitionFields(string $sClass, string $sStimulus, DBObject $oObject): array
+	public function TransitionFields(string $sClass, string $sStimulus, DBObject $oObject, bool $bKeepExcluded = false): array
 	{
 		try {
 			$aStimuliForms = ApplicationHelper::GetLoadedFormFromClass($this->aForms, $sClass, ObjectFormManager::ENUM_MODE_APPLY_STIMULUS);
@@ -114,7 +117,41 @@ final class PortalForms
 			), 0, $oException);
 		}
 
-		return $this->prepared($sClass, ObjectFormManager::ENUM_MODE_APPLY_STIMULUS, self::WithReadOnlyHonoured($aForm), $oObject, $sStimulus);
+		return $this->prepared($sClass, ObjectFormManager::ENUM_MODE_APPLY_STIMULUS, self::WithReadOnlyHonoured($aForm), $oObject, $sStimulus, $bKeepExcluded);
+	}
+
+	/**
+	 * Whether the portal's transition form makes the user write a case log the operator excluded: the form flags it
+	 * must-change, which iTop's form field turns into a mandatory comment, and it is not served here. Such a transition
+	 * cannot be done through this channel whatever the call sends, and any answer that asked for the comment would name
+	 * the attribute: it is refused for every object, and not offered (doc/adr/0004, Amendment 2, and 0012).
+	 *
+	 * Read from the portal's own PrepareFields(), which merges the form as declared (its layout names the flag: the stock
+	 * reopen is `data-field-flags="must_change"` on `public_log`) with the datamodel's flags for the transition, and
+	 * through the object it is given: for a class-level answer a new one in the state the transition leaves. A field
+	 * flagged must-change counts hidden or read only or not, since the form forces it visible and writable. Decided by the
+	 * portal's configuration, the datamodel and the setting alone, never by what the object holds. False when nothing is
+	 * excluded or the form cannot be read (what asks the form for its fields says why).
+	 */
+	public function NeedsExcludedComment(string $sClass, string $sStimulus, DBObject $oObject): bool
+	{
+		if (!ExclusionPolicy::IsActive()) {
+			return false;
+		}
+
+		try {
+			foreach ($this->TransitionFields($sClass, $sStimulus, $oObject, true) as $sAttCode => $iFlags) {
+				if (($iFlags & OPT_ATT_MUSTCHANGE) !== 0
+					&& MetaModel::GetAttributeDef($sClass, (string)$sAttCode) instanceof \AttributeCaseLog
+					&& ExclusionPolicy::ExcludesAttribute($sClass, (string)$sAttCode)) {
+					return true;
+				}
+			}
+		} catch (\Throwable $oException) {
+			return false;
+		}
+
+		return false;
 	}
 
 	/**
@@ -124,7 +161,7 @@ final class PortalForms
 	 *
 	 * @return array<string, int>
 	 */
-	private function prepared(string $sClass, string $sMode, array $aForm, DBObject $oObject, string $sNamed): array
+	private function prepared(string $sClass, string $sMode, array $aForm, DBObject $oObject, string $sNamed, bool $bKeepExcluded = false): array
 	{
 		try {
 			if (($aForm['layout']['type'] ?? null) === 'twig') {
@@ -152,7 +189,7 @@ final class PortalForms
 		// attributes; nothing here knows how to serve those.
 		$aFields = [];
 		foreach ($aFlags as $sAttCode => $iFlags) {
-			if (is_string($sAttCode) && MetaModel::IsValidAttCode($sClass, $sAttCode) && !ExclusionPolicy::ExcludesAttribute($sClass, $sAttCode)) {
+			if (is_string($sAttCode) && MetaModel::IsValidAttCode($sClass, $sAttCode) && ($bKeepExcluded || !ExclusionPolicy::ExcludesAttribute($sClass, $sAttCode))) {
 				$aFields[$sAttCode] = (int)$iFlags;
 			}
 		}

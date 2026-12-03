@@ -432,7 +432,8 @@ final class PortalPolicy
 			// With the object in hand an addon has what it needs to answer,
 			// so only a yes is a yes: DEPENDS here is not one.
 			// Not offered what the exclusions always refuse, as a create action is not (MayCreate()): doc/adr/0012, Amendment 6.
-			if (ExclusionPolicy::RefusalToTransition($sClass, $sCode, (string)$aTransitions[$sCode]['target_state'], (string)$oObject->GetState()) !== null) {
+			if (ExclusionPolicy::RefusalToTransition($sClass, $sCode, (string)$aTransitions[$sCode]['target_state'], (string)$oObject->GetState()) !== null
+				|| $this->NeedsExcludedComment($sClass, $sCode, $oObject)) {
 				continue;
 			}
 
@@ -592,6 +593,16 @@ final class PortalPolicy
 	public function TransitionFields(string $sClass, string $sStimulus, DBObject $oObject): array
 	{
 		return $this->oForms->TransitionFields($sClass, $sStimulus, $oObject);
+	}
+
+	/**
+	 * Whether the portal's transition form makes the user write a case log the operator excluded.
+	 *
+	 * @see PortalForms::NeedsExcludedComment()
+	 */
+	public function NeedsExcludedComment(string $sClass, string $sStimulus, DBObject $oObject): bool
+	{
+		return $this->oForms->NeedsExcludedComment($sClass, $sStimulus, $oObject);
 	}
 
 	/**
