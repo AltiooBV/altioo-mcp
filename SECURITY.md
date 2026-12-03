@@ -61,6 +61,8 @@ of the newest one. For the 1.x lines the patch of each supported minor is made o
 `release/1.N` branch ([how](CONTRIBUTING.md#fixing-a-pre-20-line)). The extension follows iTop's own branch policy: a version supported here runs on the iTop branches named in the README, and a
 branch that Combodo has retired is not tested against.
 
+**An exception.** The vulnerabilities in the *Security* section of the 2.2.0 changelog are fixed in 2.2.0 only: no patch of 2.1.x, 2.0.x or 1.x is issued for them. The extension was hardly deployed when they were fixed, and almost no one had installed those versions, so upgrading to 2.2.0 is the fix. Every other fix follows the rule above.
+
 ### Support period
 
 **Five years of security fixes from the release date of a minor version.**
