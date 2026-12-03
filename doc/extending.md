@@ -160,7 +160,8 @@ calls them. Read the tags rather than this table: the tags are what a test enfor
   classes a tool writes, so `ElementContract::Violations()` warns about a tool that writes (annotated not read-only) whose own
   source, and that of its parents outside this module, never calls `WriteSummary::Note()`, `NoteUpdate()` or `NoteDeletion()`,
   and a pack that asserts an empty list in its own suite fails on it. A tool that writes no iTop object at all (a preference
-  of its own) is warned like the others for now: the contract has no way yet to say so.
+  of its own) says so with `WriteSummary::NoteNothing()`, which counts nothing and satisfies the check; a tool that writes an object says what it
+  wrote instead, and `NoteNothing()` is the author's word that it wrote none ([ADR 0019](adr/0019-an-operator-can-cap-committed-writes-per-credential.md), Amendment 2).
 - **The dry run, and the advisory scope.** A write tool calls `DryRun::Simulated($simulate)` first, before anything
   reads `$simulate`, and uses its answer from then on. For a caller that asked to rehearse it answers true; for a token
   scoped `MCP-advisory` it answers true **whatever the caller sent**. An advisory credential is **not served a pack's write-graded

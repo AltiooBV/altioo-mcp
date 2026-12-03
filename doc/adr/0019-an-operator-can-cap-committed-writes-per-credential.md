@@ -5,7 +5,7 @@
 - Status: accepted
 - Reverses in part: the 2026-11-05 implementation brief §9 ("gateway outside, no in-process hook for now"). The gateway
   stays the answer for call volume; this adds a limit it cannot give.
-- Amended: 2026-11-28, a write iTop keeps no history of is counted as the tool says it (Amendment 1); 2026-12-02, every pack write tool says it and the contract checks it (Amendment 2).
+- Amended: 2026-11-28, a write iTop keeps no history of is counted as the tool says it (Amendment 1); 2026-12-02, every pack write tool says it and the contract checks it, and 2026-12-03 a tool that writes no object says so with `NoteNothing()` (Amendment 2).
 
 **Context.** The reviews since 2026-11-05 (H-1, R-6) found that a steered or hostile agent holding a write-grade
 token commits writes as fast as it can call, up to 100 objects per bulk call. A web-server limiter counts requests and
@@ -149,7 +149,11 @@ the same level and shape as its warning about `DryRun::Simulated()` (review 2026
   costs nothing for the common case.
 - Core tools are not affected (their own source is not read), nor read-only tools, nor a subclass that replaces nothing of a parent
   that says it. Necessary, not sufficient: it catches the tool that never says it, not the one that says it wrongly.
-- **Not decided here:** how a write-graded tool that writes no iTop object at all (a preference of its own, as `core_set_obsolete_data`
-  does in core, which `WriteRoutesContractTest` names as an exception) says so. Until then it is warned like the others.
+- **A write tool that writes no iTop object at all** (a preference of its own, as `core_set_obsolete_data` does in core, which
+  `WriteRoutesContractTest` names as an exception) says so with `WriteSummary::NoteNothing()`: one `@api` method, `@since 2.2.0`, that records and
+  counts nothing and that the contract accepts in place of the three others. Decided by Guy Couronne, 2026-12-03 ("Yes, both"), taking the
+  recommendation of session C over annotating such a tool read-only (a lie to the grade: it would be served to a read-only token) and over
+  leaving it warned. A tool that writes an object says what it wrote instead; `NoteNothing()` says it wrote none, and a static check cannot tell
+  whether that is true, as it cannot tell which classes a tool writes: it asks the author to say.
 
-Enforced by: `ElementContractCheckerTest` (unit suite).
+Enforced by: `ElementContractCheckerTest` (unit suite: a tool that never says it is warned, each way of saying it passes, `NoteNothing()` included).

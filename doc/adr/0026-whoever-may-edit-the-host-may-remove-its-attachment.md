@@ -3,7 +3,7 @@
 - Date: 2026-11-24
 - Decided by: Guy Couronne, 2026-11-24 ("for the attachment, won't it be better to check the object associated to and check if the user has right to edit this object linked, then has the right to remove attachment ?"; "Yes, record it")
 - Status: accepted
-- Amended: 2026-11-28, the tools that write objects do not write an attachment (Amendment 1).
+- Amended: 2026-11-28, the tools that write objects do not write an attachment (Amendment 1); 2026-12-03, a removal is refused when the frozen-object check is gone (Amendment 2).
 
 Relates to [0011](0011-portal-mode-reads-and-adds-attachments.md), which stays as it is: **portal mode never deletes an attachment**. This
 record is about the console's tools only.
@@ -98,3 +98,24 @@ letting `att_code` replace a stored file after asking the object it belongs to (
 
 Enforced by: `WriteRoutesContractTest` (unit: every tool that writes either refuses an attachment or asks its object) and
 `AttachmentRoutesTest` (integration).
+
+## Amendment 2 (2026-12-03): a removal is refused when the frozen-object check is gone
+
+- Decided by: Guy Couronne, 2026-12-03 ("Yes, both"), taking the recommendation of session C on review 2026-11-27, R27-CF-1.
+
+**Context.** The removal asks `AttachmentPlugIn::IsReadonlyState()` of the object the file is on, as the console's edit form does, so that a
+closed ticket's files stay (`readonly_states`, closed tickets by default). That method is the module's own public helper, in no catalogue of
+extension points, and the call was guarded with `method_exists()` so that a missing module is not fatal. The guard also meant that a release of
+`itop-attachments` that removed or renamed the method turned the freeze off without a word: every closed ticket's files became removable
+([doc/itop-branch-notes.md](../itop-branch-notes.md), section 13).
+
+**The decision.** `core_object_delete` and `core_object_bulk_delete` (per row) refuse to remove an attachment when `AttachmentPlugIn` exists
+and `IsReadonlyState()` does not. The refusal says, in operator terms, that this iTop's attachments module no longer offers the check that
+freezes the files of a closed object, and to remove the file in the console or update this extension; it names no attribute and nothing the
+account may not read. Where the module is absent there is no attachment to remove and nothing changes. The three other internals that
+section 13 lists are left as they are: a missing history line and a hygiene check on `core_object_attach` are not rights, and a removed event
+fails loudly. Asked in each tool's own source ([0014](0014-a-tool-keeps-its-security-checks-in-its-own-source.md)).
+
+Enforced by: `WriteRoutesContractTest::testTheDeletingToolsAskTheObjectAnAttachmentBelongsTo` (unit: the guard refuses, is ordered before the
+question, and no longer lets the removal through), and `ItopAttachmentsInternalsTest` (integration: the method, the constant and the class are
+there on the iTop the matrix installs).
