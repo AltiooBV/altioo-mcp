@@ -47,10 +47,14 @@ class ClassSchemaRelationsTest extends ItopDataTestCaseAlias
 				$this->assertArrayHasKey('label', $aRelation[$sWay]);
 				$this->assertArrayHasKey('description', $aRelation[$sWay]);
 				$this->assertNotSame([], $aRelation[$sWay]['neighbours'], "{$sRelation} {$sWay} is listed with nothing it reaches");
-				foreach ($aRelation[$sWay]['neighbours'] as $sQuery) {
-					$this->assertIsString($sQuery);
-					$this->assertNotSame('', $sQuery);
+				foreach ($aRelation[$sWay]['neighbours'] as $sNeighbour) {
+					// A class, not iTop's name for a relation query (`Server_hypervisor`): the retest of 2026-12-03.
+					$this->assertIsString($sNeighbour);
+					$this->assertTrue(MetaModel::IsValidClass($sNeighbour), "{$sRelation} {$sWay} names '{$sNeighbour}', which is no class");
 				}
+				$this->assertSame($aRelation[$sWay]['neighbours'], array_values(array_unique($aRelation[$sWay]['neighbours'])), 'a class is named once');
+				$sLabel = $aRelation[$sWay]['label'];
+				$this->assertTrue($sLabel === null || !preg_match('/[.…\s]$/u', $sLabel), "{$sRelation} {$sWay} label '{$sLabel}' keeps iTop's trailing dots");
 			}
 		}
 	}
@@ -68,7 +72,8 @@ class ClassSchemaRelationsTest extends ItopDataTestCaseAlias
 			$this->assertArrayHasKey($sRelation, $aRelations, "{$sRelation} is not listed");
 			$this->assertEqualsCanonicalizing(array_keys($aDirections), array_values(array_intersect(['down', 'up'], array_keys($aRelations[$sRelation]))), "{$sRelation} lists other directions than iTop has");
 			foreach ($aDirections as $sWay => $sLabel) {
-				$this->assertSame($sLabel, $aRelations[$sRelation][$sWay]['label'], "{$sRelation} {$sWay} is not labelled as iTop labels it");
+				// iTop's label less the dots its dictionary pads it with.
+				$this->assertSame(rtrim((string)$sLabel, '. …'), $aRelations[$sRelation][$sWay]['label'], "{$sRelation} {$sWay} is not labelled as iTop labels it");
 			}
 		}
 		$this->assertNotNull($aRelations['impacts']['down']['label'] ?? null, 'impacts has no label downstream');

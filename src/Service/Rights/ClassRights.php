@@ -10,6 +10,7 @@ namespace Altioo\iTop\Extension\MCP\Service\Rights;
 
 use Altioo\iTop\Extension\MCP\Helper\Settings;
 
+use MetaModel;
 use UserRights;
 
 /**
@@ -60,7 +61,9 @@ final class ClassRights
 	 */
 	public static function RightsOf(string $sClass): array
 	{
-		$sCreate = GateGrades::grade(UserRights::IsActionAllowed($sClass, UR_ACTION_CREATE));
+		// An abstract class has no object to create, whatever the profile grants: core_object_create and the bulk
+		// create refuse it before any right is asked, so the block says so rather than "yes" (retest 2026-12-03).
+		$sCreate = MetaModel::IsAbstract($sClass) ? 'no' : GateGrades::grade(UserRights::IsActionAllowed($sClass, UR_ACTION_CREATE));
 		$sBulkModify = GateGrades::grade(UserRights::IsActionAllowed($sClass, UR_ACTION_BULK_MODIFY));
 
 		$aRights = [

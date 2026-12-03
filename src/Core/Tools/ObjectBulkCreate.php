@@ -94,6 +94,7 @@ class ObjectBulkCreate extends AbstractBulkTool
 				'description'          => 'The attributes this row supplied, as the object holds them after the write - so a value a computed attribute changed is the value you see. Unlike the single-object tools, this is not re-read from the database: a hundred rows would be a hundred queries.',
 			],
 			'defaulted'  => WriteOutcome::DefaultedSchemaProperty(),
+			'filled'     => WriteOutcome::FilledSchemaProperty(),
 		]);
 	}
 
@@ -195,7 +196,7 @@ class ObjectBulkCreate extends AbstractBulkTool
 		// Through report() like the other two, rather than a hand-rolled copy
 		// of it: the defaults it applies are what make every entry carry the
 		// keys the schema promises.
-		return ToolOutput::StructuredWrite(self::report($class, $simulate, $aOutcomes, ['changes' => WriteOutcome::Map([]), 'overridden' => WriteOutcome::Map([]), 'applied' => WriteOutcome::Map([]), 'defaulted' => []]));
+		return ToolOutput::StructuredWrite(self::report($class, $simulate, $aOutcomes, ['changes' => WriteOutcome::Map([]), 'overridden' => WriteOutcome::Map([]), 'applied' => WriteOutcome::Map([]), 'defaulted' => [], 'filled' => []]));
 	}
 
 	/**
@@ -240,6 +241,7 @@ class ObjectBulkCreate extends AbstractBulkTool
 		$oObject     = null;
 		$aChanges    = [];
 		$aOverridden = [];
+		$aFilled     = [];
 
 		try {
 			$oObject = MetaModel::NewObject($sClass);
@@ -298,6 +300,7 @@ class ObjectBulkCreate extends AbstractBulkTool
 						'overridden' => WriteOutcome::Map($aOverridden),
 						'applied'    => WriteOutcome::Map(self::suppliedValues($oObject, $sClass, array_keys($aValues))),
 						'defaulted'  => WriteOutcome::Defaulted($aChanges, array_keys($aValues)),
+						'filled'     => WriteOutcome::Filled($aChanges, $aFilled),
 					];
 			}
 
@@ -310,6 +313,7 @@ class ObjectBulkCreate extends AbstractBulkTool
 					'overridden' => WriteOutcome::Map($aOverridden),
 					'applied'    => WriteOutcome::Map(self::suppliedValues($oObject, $sClass, array_keys($aValues))),
 					'defaulted'  => WriteOutcome::Defaulted($aChanges, array_keys($aValues)),
+						'filled'     => WriteOutcome::Filled($aChanges, $aFilled),
 				];
 		} catch (ToolCallException $e) {
 			// One row that cannot be created does not cancel the others.

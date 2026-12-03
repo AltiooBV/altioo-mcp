@@ -86,6 +86,17 @@ entry itself, not left to be inferred from it.
   wherever the resource is, or when the two descriptions do not say what comes back in the same words;
   `ResourceToolTwinParityTest` (integration) compares their answers.
 - **The example pack fills in a reply of Combodo's *Predefined response models*** (`acme_precanned_reply_render`, read grade, console only, absent where the extension's `PrecannedReply` is not installed or the operator excluded it). It applies the extension's own `FilterApplicableReplies()` and its `targets` setting, fills in `$this->…$`, `$current_user->…$` and `$current_contact->…$`, and writes nothing: the agent posts the body with `core_object_update` ([ADR 0006](doc/adr/0006-one-tool-surface-the-portal-is-a-policy.md)). It does not call `MetaModel::ApplyParams()`, which follows any path a reply names and asks neither the operator's exclusions nor an attribute right (with `Person.phone` excluded it pastes the caller's phone number): each step of each placeholder is asked what `core_object_get` asks, and one that fails is left as written, as iTop leaves a placeholder that names nothing. Its integration test, run in iTop's harness against Combodo's `precanned-replies` 1.4.1, holds it to an excluded attribute. Nothing in the base module changes.
+- **Each entry of a deletion plan carries the object's `friendlyname`** (review 2026-11-23, retest of 2026-11-28). A
+  link in the plan of `core_object_delete` or `core_object_bulk_delete` was a class and a number. The name is read under
+  the account's own rights, before anything is deleted, so a dry run and the real deletion name the same objects; an
+  entry whose name the operator excluded keeps its class and id alone. The answer lists those fields under
+  `untrusted_text`. For a tool pack: `DeletionCascade::PlanNames()` and `UntrustedPlan()` are new, and
+  `SerializeDeletionPlan()` takes the names as an optional fourth argument.
+- **A create names what it filled in, in `filled`** (retest of 2026-12-03). `core_object_create` and each row of
+  `core_object_bulk_create` list under `filled` the mandatory attributes that allow a single value and that the call
+  set itself, as the console's form does (a `caller_id` when the organisation has one person), apart from the long
+  `defaulted` list that also holds the datamodel's defaults and computed values. They stay in `defaulted` too; nothing
+  is removed from it. For a tool pack: `WriteOutcome::Filled()` and `FilledSchemaProperty()` are new.
 
 ### Changed
 
@@ -113,6 +124,28 @@ entry itself, not left to be inferred from it.
 
 ### Fixed
 
+- **A deletion whose cascade reached an object the account cannot read was accepted** (review 2026-11-23, retest of
+  2026-11-28). iTop builds a deletion plan with the rights off, and the stock rights add-on does not look at the objects
+  of a set it is asked about, so an account limited to one organisation that deleted a person who is the caller of
+  another organisation's ticket was shown that ticket in the plan, and a real run reset its caller. A plan holding an
+  object that a query under the account does not return is now refused, dry run and real, in the words used for a class
+  the account may not read ("related objects this user may not read"); the attachment bookkeeping rows are still not
+  judged. The console does the same as before.
+- **A count grouped by a field of a kind with no groups said the field did not exist** (retest of 2026-12-03).
+  `core_object_count` with `group_by: ["sla_tto_passed"]` answered "Unknown attribute", though the field works as a
+  filter. A field the account may read whose kind cannot be grouped by now says so and names the kinds that can; one it
+  may not read, or that is excluded, still answers as unknown, in the same words as a field that is not there.
+- **Relation neighbours were iTop's names for relation queries** (retest of 2026-12-03). `core_class_schema` listed
+  `Server_hypervisor` and `FunctionalCI_contact` under a relation; it lists the classes the walk reaches (`Hypervisor`,
+  `Contact`), once each, an excluded class still absent. A direction's `label` loses the dots iTop pads some with
+  ("Depends on......" is "Depends on"). For a tool pack: `ExclusionSearches::RelationNeighbours()` is new.
+- **An abstract class reported `create: "yes"`** (retest of 2026-12-03). `core_class_list` with `may=delete` (or any
+  gate, or `*`) and `core_class_schema` graded `Contact` or `ConnectableCI` as creatable, though a create refuses an
+  abstract class. `create` and `bulkCreate` of its `rights` are `"no"`.
+- **A word on an external key or a number was read as 0** (batch 5 notes, the sibling of B12). `agent_id: "John"` matched
+  every request with no agent, and `time_spent: "abc"` those holding 0. `core_object_search_by_class`,
+  `core_object_count` and a portal list's value tabs now take only a number (or a string that is one) there and refuse
+  anything else without quoting it. OQL is unchanged.
 - <a id="u-create-mandatory"></a>**A create ignored what the first state makes mandatory, and an update could empty it** (retest of 2026-11-28, B13;
   [ADR 0004](doc/adr/0004-writes-follow-the-console-form.md), Amendment 1). A dry run of a `UserRequest` without a
   caller answered `valid: true`. `core_object_create` and `core_object_bulk_create` now refuse, dry run and real, while

@@ -169,9 +169,12 @@ class ObjectBulkDelete extends AbstractBulkTool
 
 		// An entry that never got as far as a plan still reports one, empty:
 		// the schema promises deletionPlan on every entry.
-		return ToolOutput::StructuredWrite(self::report($class, $simulate, $aOutcomes, [
+		$aReport = self::report($class, $simulate, $aOutcomes, [
 			'deletionPlan' => DeletionCascade::SerializeDeletionPlan(null),
-		]));
+		]);
+
+		return ToolOutput::StructuredWrite($aReport
+			+ DeletionCascade::UntrustedPlan(array_column($aReport['objects'], 'deletionPlan'), 'objects[].deletionPlan'));
 	}
 
 	private static function isAttachment(string $sClass): bool
@@ -252,6 +255,9 @@ class ObjectBulkDelete extends AbstractBulkTool
 			return self::outcome($iId, $iRow, false, $e->getMessage());
 		}
 
+		// Before the write: what the deletion removes cannot be read after it.
+		$aPlanNames = DeletionCascade::PlanNames($oPlan);
+
 		if (!$bSimulate) {
 			$sRemovedFile = '';
 			if ($oAttachmentHost !== null) {
@@ -293,7 +299,7 @@ class ObjectBulkDelete extends AbstractBulkTool
 		DeletionCascade::NoteCascade($oPlan, $sClass, $iId, $aCascade);
 
 		$aOutcome = self::outcome($iId, $iRow, true, $bSimulate ? 'Would be deleted.' : 'Deleted.');
-		$aOutcome['deletionPlan'] = DeletionCascade::SerializeDeletionPlan($oPlan, $sClass, $iId);
+		$aOutcome['deletionPlan'] = DeletionCascade::SerializeDeletionPlan($oPlan, $sClass, $iId, $aPlanNames);
 
 		return $aOutcome;
 	}

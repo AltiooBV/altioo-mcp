@@ -326,6 +326,11 @@ class ObjectCount extends AbstractObjectSearch implements PortalAware
 
 		foreach ($aGroupBy as $sAttCode) {
 			if (!self::mayGroupBy($sClass, $sAttCode)) {
+				// One the account may read but whose kind has no groups is not unknown: say so. What it may not read,
+				// or this channel excludes, still answers as unknown (ADR 0012).
+				if (self::mayRead($sClass, $sAttCode)) {
+					throw ToolRefusal::Because(self::cannotGroup($sAttCode, "class '{$sClass}'"));
+				}
 				throw ToolRefusal::Because("Unknown attribute '{$sAttCode}' on class '{$sClass}'.".NameSuggestion::ForAttribute($sClass, $sAttCode, true));
 			}
 		}
@@ -370,6 +375,9 @@ class ObjectCount extends AbstractObjectSearch implements PortalAware
 				continue;
 			}
 			if (!self::mayGroupBy($sClass, $sAttCode)) {
+				if (self::mayRead($sClass, $sAttCode)) {
+					throw ToolRefusal::Because(self::cannotGroup($sAttCode, "list '".trim($sList)."'"));
+				}
 				throw ToolRefusal::Because("Unknown attribute '{$sAttCode}' on list '".trim($sList)."'.");
 			}
 		}
@@ -429,6 +437,12 @@ class ObjectCount extends AbstractObjectSearch implements PortalAware
 	{
 		return self::mayRead($sClass, $sAttCode)
 			&& in_array(get_class(MetaModel::GetAttributeDef($sClass, $sAttCode)), self::groupableClasses(), true);
+	}
+
+	/** The refusal for a readable attribute whose kind cannot be grouped by. */
+	private static function cannotGroup(string $sAttCode, string $sWhere): string
+	{
+		return "Attribute '{$sAttCode}' on {$sWhere} cannot be grouped by. Only attributes of these kinds can be: enum, string, integer, yes/no, external key, date, date and time, final class.";
 	}
 
 	/**

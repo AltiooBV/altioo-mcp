@@ -98,6 +98,7 @@ class ObjectCreate extends AbstractMCPTool implements PortalAware
 				'changes'    => WriteOutcome::ChangesSchemaProperty('Every attribute the new object is given, the ones the portal\'s rules preset included.'),
 				'overridden' => WriteOutcome::OverriddenSchemaProperty(),
 				'defaulted'  => WriteOutcome::DefaultedSchemaProperty(),
+				'filled'     => WriteOutcome::FilledSchemaProperty(),
 			]);
 		}
 
@@ -106,6 +107,7 @@ class ObjectCreate extends AbstractMCPTool implements PortalAware
 			'changes'    => WriteOutcome::ChangesSchemaProperty('Every attribute of the object being created.'),
 			'overridden' => WriteOutcome::OverriddenSchemaProperty(),
 			'defaulted'  => WriteOutcome::DefaultedSchemaProperty(),
+				'filled'     => WriteOutcome::FilledSchemaProperty(),
 		]);
 	}
 
@@ -329,6 +331,7 @@ class ObjectCreate extends AbstractMCPTool implements PortalAware
 					'untrusted_text' => WriteOutcome::Untrusted($class, $aChanges)['untrusted_text'],
 					'overridden' => WriteOutcome::Map($aOverridden),
 					'defaulted'  => WriteOutcome::Defaulted($aChanges, array_keys($aValidatedValues)),
+					'filled'     => WriteOutcome::Filled($aChanges, $aFilled),
 				]);
 		}
 
@@ -361,6 +364,7 @@ class ObjectCreate extends AbstractMCPTool implements PortalAware
 					'untrusted_text' => WriteOutcome::Untrusted($class, $aChanges)['untrusted_text'],
 					'overridden' => WriteOutcome::Map($aOverridden),
 					'defaulted'  => WriteOutcome::Defaulted($aChanges, array_keys($aValidatedValues)),
+					'filled'     => WriteOutcome::Filled($aChanges, $aFilled),
 				]
 				+ self::credentialNote($class));
 		} catch (\Throwable $e) {
@@ -396,6 +400,7 @@ class ObjectCreate extends AbstractMCPTool implements PortalAware
 					'untrusted_text' => WriteOutcome::Untrusted($class, $aChanges)['untrusted_text'],
 					'overridden' => WriteOutcome::Map($aOverridden),
 					'defaulted'  => WriteOutcome::Defaulted($aChanges, array_keys($aValidatedValues)),
+					'filled'     => WriteOutcome::Filled($aChanges, $aFilled),
 					'warning'    => ErrorReport::OpaqueFailure(
 						"The {$class} was created and has id {$iCommittedId}, but the call failed after the write",
 						$e

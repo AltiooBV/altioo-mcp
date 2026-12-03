@@ -76,15 +76,15 @@ class SchemaRelationsExclusionTest extends ItopDataTestCaseAlias
 	public function testAClassReachedThroughARelationIsNotListedAsReached(): void
 	{
 		$aBefore = $this->relationsOfServer();
-		$this->assertContains('Server_hypervisor', self::neighbours($aBefore, 'impacts'), 'the control: a Server reaches a Hypervisor');
+		$this->assertContains('Hypervisor', self::neighbours($aBefore, 'impacts'), 'the control: a Server reaches a Hypervisor');
 
 		$this->exclude(['Hypervisor']);
 		$aAfter = $this->relationsOfServer();
 
-		$this->assertNotContains('Server_hypervisor', self::neighbours($aAfter, 'impacts'), 'a relation that leads to an excluded class is listed');
+		$this->assertNotContains('Hypervisor', self::neighbours($aAfter, 'impacts'), 'a relation that leads to an excluded class is listed');
 		$this->assertStringNotContainsStringIgnoringCase('hypervisor', json_encode($aAfter), 'the excluded class is named by a relation');
 		// What is not about the excluded class is untouched.
-		$this->assertContains('FunctionalCI_contact', self::neighbours($aAfter, 'impacts'), 'a relation to another class was dropped');
+		$this->assertContains('Contact', self::neighbours($aAfter, 'impacts'), 'a relation to another class was dropped');
 	}
 
 	/** An excluded class takes its subclasses with it: excluding the parent drops the query that selects a child. */
@@ -93,12 +93,12 @@ class SchemaRelationsExclusionTest extends ItopDataTestCaseAlias
 		if (!MetaModel::IsValidClass('VirtualHost') || !MetaModel::IsParentClass('VirtualHost', 'Hypervisor')) {
 			$this->markTestSkipped('Needs Hypervisor below VirtualHost.');
 		}
-		$this->assertContains('Server_hypervisor', self::neighbours($this->relationsOfServer(), 'impacts'), 'the control');
+		$this->assertContains('Hypervisor', self::neighbours($this->relationsOfServer(), 'impacts'), 'the control');
 
 		// The query selects a Hypervisor, which is a VirtualHost; a Server is not one, so the schema of Server is still served.
 		$this->exclude(['VirtualHost']);
 
-		$this->assertNotContains('Server_hypervisor', self::neighbours($this->relationsOfServer(), 'impacts'));
+		$this->assertNotContains('Hypervisor', self::neighbours($this->relationsOfServer(), 'impacts'));
 	}
 
 	/**
@@ -111,14 +111,14 @@ class SchemaRelationsExclusionTest extends ItopDataTestCaseAlias
 	{
 		$this->exclude(['Hypervisor']);
 		$aQueries = [
-			'Server_hypervisor' => ['sQueryDown' => $sQuery, 'sDefinedInClass' => 'Server'],
-			'FunctionalCI_contact' => ['sQueryDown' => 'SELECT Contact AS o WHERE o.id = :this->id', 'sDefinedInClass' => 'FunctionalCI'],
+			'Hypervisor' => ['sQueryDown' => $sQuery, 'sDefinedInClass' => 'Server'],
+			'Contact' => ['sQueryDown' => 'SELECT Contact AS o WHERE o.id = :this->id', 'sDefinedInClass' => 'FunctionalCI'],
 		];
 
 		$aKept = ExclusionSearches::FilterRelationQueries($aQueries, true);
 
-		$this->assertArrayNotHasKey('Server_hypervisor', $aKept, 'a query that selects an excluded class is listed: '.$sQuery);
-		$this->assertArrayHasKey('FunctionalCI_contact', $aKept, 'a query that selects another class was dropped');
+		$this->assertArrayNotHasKey('Hypervisor', $aKept, 'a query that selects an excluded class is listed: '.$sQuery);
+		$this->assertArrayHasKey('Contact', $aKept, 'a query that selects another class was dropped');
 	}
 
 	/** @return array<string, array{0: string}> */

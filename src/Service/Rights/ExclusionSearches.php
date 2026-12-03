@@ -101,6 +101,29 @@ final class ExclusionSearches
 	}
 
 	/**
+	 * The classes a relation walk from a class can reach in a direction: what each relation query selects, once, in
+	 * the order iTop lists them. iTop's own names for the queries (`Server_hypervisor`) say who defines the query and
+	 * which neighbour it was written for, which no caller can use; a class the channel excludes is not among them
+	 * ({@see RelationQueries()}).
+	 *
+	 * @return array<int, string>
+	 * @since 2.2.0
+	 */
+	public static function RelationNeighbours(string $sClass, string $sRelation, bool $bDown = true): array
+	{
+		$sKey = $bDown ? 'sQueryDown' : 'sQueryUp';
+		$aClasses = [];
+		foreach (self::RelationQueries($sClass, $sRelation, $bDown) as $aInfo) {
+			$sTarget = isset($aInfo[$sKey]) && is_string($aInfo[$sKey]) ? self::targetOf($aInfo[$sKey]) : '';
+			if ($sTarget !== '' && !ExclusionPolicy::ExcludesClass($sTarget)) {
+				$aClasses[$sTarget] = true;
+			}
+		}
+
+		return array_map('strval', array_keys($aClasses));
+	}
+
+	/**
 	 * The relation queries that do not lead to an excluded class, from what iTop knows of each.
 	 *
 	 * Public for the tests, which feed it queries a datamodel may declare in any form: no promise to a tool pack, whatever

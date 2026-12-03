@@ -74,6 +74,7 @@ class MandatoryFieldsWriteTest extends ItopDataTestCaseAlias
 			$aDone = ToolOutput::Decode(ObjectCreate::execute('UserRequest', $this->aRequest($iOrg), $bSimulate));
 			$aDone = json_decode((string)json_encode($aDone), true);
 			$this->assertContains('caller_id', $aDone['defaulted'], json_encode($aDone));
+			$this->assertSame(['caller_id'], $aDone['filled'], 'the choice made for the caller has a list of its own');
 			$this->assertSame($iPerson, (int)$aDone['changes']['caller_id']);
 		}
 		$this->assertSame($iPerson, (int)MetaModel::GetObject('UserRequest', (int)$aDone['id'])->Get('caller_id'));
@@ -101,6 +102,7 @@ class MandatoryFieldsWriteTest extends ItopDataTestCaseAlias
 			$this->assertStringContainsString('caller_id', $aReport['objects'][0]['message']);
 			$this->assertSame('ok', $aReport['objects'][1]['status'], json_encode($aReport['objects'][1]));
 			$this->assertContains('caller_id', $aReport['objects'][1]['defaulted']);
+			$this->assertSame(['caller_id'], $aReport['objects'][1]['filled']);
 		}
 		$this->assertSame(0, $this->requestsOf($iTwo));
 		$this->assertSame(1, $this->requestsOf($iOne));

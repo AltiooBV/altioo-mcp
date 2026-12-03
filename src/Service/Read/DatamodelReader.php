@@ -496,11 +496,11 @@ final class DatamodelReader
 			$sRelation = (string)$sRelation;
 			$aRelation = [];
 			foreach (['down' => true, 'up' => false] as $sWay => $bDown) {
-				// The neighbours are iTop's names for the queries, not classes; one leading to an excluded class is not named.
-				$aNeighbours = array_map('strval', array_keys(ExclusionSearches::RelationQueries($sClass, $sRelation, $bDown)));
+				// The classes the queries lead to, not iTop's names for the queries; one leading to an excluded class is not named.
+				$aNeighbours = ExclusionSearches::RelationNeighbours($sClass, $sRelation, $bDown);
 				if ($aNeighbours !== []) {
 					$aRelation[$sWay] = [
-						'label'       => self::relationText(MetaModel::GetRelationLabel($sRelation, $bDown)),
+						'label'       => self::relationLabel(MetaModel::GetRelationLabel($sRelation, $bDown)),
 						'description' => self::relationText(MetaModel::GetRelationDescription($sRelation, $bDown)),
 						'neighbours'  => $aNeighbours,
 					];
@@ -515,6 +515,14 @@ final class DatamodelReader
 	}
 
 	/** Dict::S() answers a key it does not have with the key itself, which names nothing for a reader. */
+	/** A label without the trailing dots iTop's dictionary pads some with ("Depends on......"). */
+	private static function relationLabel(string $sText): ?string
+	{
+		$sText = self::relationText($sText);
+
+		return $sText === null ? null : (rtrim($sText, ". \t\n\r\0\x0B…") ?: $sText);
+	}
+
 	private static function relationText(string $sText): ?string
 	{
 		return ($sText === '' || str_starts_with($sText, 'Relation:')) ? null : $sText;
