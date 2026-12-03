@@ -67,7 +67,8 @@ browser; neither `CheckToWrite()` nor REST `core/create` does. So a dry run of a
 - **A create** (`core_object_create`, each row of `core_object_bulk_create`) is refused, dry run and real, when an
   attribute the initial state flags mandatory (`GetInitialStateAttributeFlags()`, hidden ones aside) holds no value once
   the requested values are set and iTop has computed its own. The refusal names the attributes.
-- **A single allowed value is filled in**, as the console's creation form preselects it, and listed in `defaulted`. Only
+- **A single allowed value is filled in**, as the console's creation form preselects it, and listed in `filled`, and in `defaulted` as well (which also holds the
+  datamodel's own defaults and computed values, so a choice made for the caller could not be told from them: retest of 2026-12-03). Only
   where the account may write the attribute and, in portal mode, reach what it points at, and never over a value the
   caller sent: one sent empty is refused.
 - **As on the console, a mandatory attribute is not read-only on a create** (`GetFormAttributeFlags()`).
