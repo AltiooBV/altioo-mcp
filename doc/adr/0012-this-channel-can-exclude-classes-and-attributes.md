@@ -195,7 +195,7 @@ A key that is itself excluded stays absent, as before.
   what the excluded data holds.
 - **A mandatory key of this kind is an excluded mandatory field**: a create of its class, and a state change into a state that
   makes it mandatory, are refused as Amendment 1 and ADR 0004 Amendment 2 refuse them (`RefusalToCreate()`,
-  `RefusalToTransition()`), and the portal does not offer them (`PortalPolicy`). A portal refusal never sends anyone to a
+  `RefusalToTransition()`), and neither mode offers a change that is always refused (`ObjectGrades::StimuliOn()`, `PortalPolicy`). A portal refusal never sends anyone to a
   console.
 - **The refusals of a create and of a state change name both settings**, in one fixed sentence, whether a class or an attribute
   is excluded or the field is a key of this kind: with only `Team` in `mcp_excluded_classes`, no attribute is excluded, and

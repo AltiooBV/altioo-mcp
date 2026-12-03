@@ -113,7 +113,10 @@ held a value in it; in portal mode it did the same for fields the portal's trans
   that can hold an excluded class counts (0012, Amendment 3), and the sentence names that setting there too, as the
   create's does. It is decided by the datamodel and the setting alone (`ExclusionPolicy::RefusalToTransition()`), asked
   once the stimulus is known and allowed and before any value is looked at, so the answer is the same whatever the object
-  holds and whatever the caller sends.
+  holds and whatever the caller sends. **Such a change is not offered, in either mode** (review 2026-12-03, R27-RR-1): `core_object_get` and the
+  searches leave it out of `stimuli.available` and a refused delete does not suggest it (`ObjectGrades::StimuliOn()`), as the portal leaves it out
+  of what it offers (`PortalPolicy`). `core_class_schema`'s lifecycle still describes the class's states and transitions: it says what the
+  datamodel declares, it does not offer them.
 - **In portal mode a transition asks only for what the portal's transition form lets the user set**
   (`ObjectAccess::MandatoryForStimulus()`; the portal adds to the form an empty mandatory field its definition leaves
   out). A field the form hides or shows read only, or the account may not read, is not asked for, so no refusal names it.
