@@ -10,8 +10,11 @@ namespace Altioo\iTop\Extension\MCP\Test\Integration;
 
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectCount;
 use Altioo\iTop\Extension\MCP\Core\Tools\PortalList;
+use Altioo\iTop\Extension\MCP\Api\MCPModule;
 use Altioo\iTop\Extension\MCP\Api\ToolOutput;
 use Altioo\iTop\Extension\MCP\Helper\PortalMode;
+use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
+use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionSettings;
 use Altioo\iTop\Extension\MCP\Service\Server\RequestScope;
 use Altioo\iTop\Extension\MCP\Test\Support\ItopDataTestCaseAlias;
 use DBObjectSearch;
@@ -154,11 +157,59 @@ class ObjectCountTest extends ItopDataTestCaseAlias
 	public static function unreadableAttributeProvider(): array
 	{
 		return [
-			'long text'      => ['UserRequest', 'description'],
 			'a secret'       => ['UserLocal', 'password'],
+		];
+	}
+
+	/**
+	 * An attribute the account may read whose kind has no groups is not "unknown": the retest of 2026-12-03 was told so
+	 * of a field that works as a filter.
+	 *
+	 * @dataProvider ungroupableAttributeProvider
+	 */
+	public function testAReadableAttributeOfAKindThatCannotBeGroupedSaysSo(string $sClass, string $sAttCode): void
+	{
+		try {
+			$this->runCount(['class' => $sClass, 'group_by' => [$sAttCode]]);
+			$this->fail("{$sClass}.{$sAttCode} was grouped by");
+		} catch (ToolCallException $oException) {
+			$this->assertStringStartsWith("Attribute '{$sAttCode}' on class '{$sClass}' cannot be grouped by.", $oException->getMessage());
+			$this->assertStringContainsString('enum, string, integer', $oException->getMessage());
+		}
+	}
+
+	/** @return array<string, array{0: string, 1: string}> */
+	public static function ungroupableAttributeProvider(): array
+	{
+		return [
+			'long text'      => ['UserRequest', 'description'],
 			'a linked set'   => ['UserRequest', 'contacts_list'],
 			'a case log'     => ['UserRequest', 'public_log'],
 		];
+	}
+
+	/** ADR 0012: an excluded attribute that could not be grouped by anyway answers as one that is not there. */
+	public function testAnExcludedUngroupableAttributeIsStillUnknown(): void
+	{
+		$oConfig = MetaModel::GetConfig();
+		$oConfig->SetModuleSetting(MCPModule::MODULE_NAME, ExclusionSettings::SETTING_ATTRIBUTES, ['UserRequest' => ['description']]);
+		ExclusionPolicy::Forget();
+		try {
+			$aMessages = [];
+			foreach (['description', 'no_such_attribute_here'] as $sAttCode) {
+				try {
+					$this->runCount(['class' => 'UserRequest', 'group_by' => [$sAttCode]]);
+					$this->fail("{$sAttCode} was grouped by");
+				} catch (ToolCallException $oException) {
+					$aMessages[] = str_replace($sAttCode, '<code>', $oException->getMessage());
+				}
+			}
+			$this->assertSame($aMessages[1], $aMessages[0]);
+			$this->assertStringStartsWith("Unknown attribute '<code>'", $aMessages[0]);
+		} finally {
+			$oConfig->SetModuleSetting(MCPModule::MODULE_NAME, ExclusionSettings::SETTING_ATTRIBUTES, []);
+			ExclusionPolicy::Forget();
+		}
 	}
 
 	public function testAClassTheCallerMayNotCountIsRefusedAsOneThatDoesNotExist(): void
