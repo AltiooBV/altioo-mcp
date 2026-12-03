@@ -443,6 +443,35 @@ final class WriteOutcome
 	}
 
 	/**
+	 * The `filled` property, for the tools that create.
+	 *
+	 * @return array<string, mixed>
+	 * @since 2.2.0
+	 */
+	public static function FilledSchemaProperty(): array
+	{
+		return [
+			'type'        => 'array',
+			'items'       => ['type' => 'string'],
+			'description' => 'Attribute codes this call filled in because the attribute is mandatory and allows a single value, as the console\'s form does. A choice was made for you: check it. Also listed in `defaulted`, with the datamodel\'s defaults and computed values. Empty when none.',
+		];
+	}
+
+	/**
+	 * Which of the reported changes were filled because the only allowed value was the one choice.
+	 *
+	 * @param array<string, mixed> $aChanges As {@see Changes()} reports them.
+	 * @param array<int, string>   $aFilled  The codes the tool filled in.
+	 *
+	 * @return array<int, string>
+	 * @since 2.2.0
+	 */
+	public static function Filled(array $aChanges, array $aFilled): array
+	{
+		return array_values(array_intersect($aFilled, array_keys($aChanges)));
+	}
+
+	/**
 	 * Which of the reported changes the caller never asked for.
 	 *
 	 * `changes` answers "what this write sets", and on a creation that is every
