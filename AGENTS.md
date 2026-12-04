@@ -93,6 +93,8 @@ Settings agent skills read here.
   Also: in console mode whoever may edit an attachment's host may remove the attachment, and that host check replaces the delete right on
   `Attachment` in `core_object_delete` (per row in the bulk tool, whose own bulk right stays); a frozen host, an unreadable one and a draft with no
   host refuse, and portal mode still never deletes ([0026](doc/adr/0026-whoever-may-edit-the-host-may-remove-its-attachment.md)).
+  Also: the objects an external key accepts are one tool, `core_object_allowed_values`, and a write refused over a key lists the first ten; both ask
+  `AllowedValues::Refusal()` and never answer where an excluded or unreadable field would differ ([0027](doc/adr/0027-the-objects-a-key-accepts-are-a-tool-and-a-refusal-says-them.md)).
   Also: `core_my_activity` is the one thing portal mode serves that the portal has no screen for — an account's own trail, not
   a precedent; add no other ([0010](doc/adr/0010-portal-mode-serves-the-users-own-activity.md)).
   Also: portal attachments are read and add only, gated by the host object and the portal's form, never by UserRights on
@@ -120,6 +122,8 @@ Settings agent skills read here.
   Also: an OQL query may not join or sub-query a class the account may not read: every class the parsed query names is asked like the
   selected one, on every route that takes OQL, in the words of a direct read; each tool asks `UserRights` in its own source
   ([0023](doc/adr/0023-a-query-may-not-join-a-class-the-account-may-not-read.md)).
+  Also: a key's value-set filter, which an administrator wrote, is not caller OQL: `core_object_allowed_values` computes it as iTop does (joins not
+  asked, exclusions absent, `values` checked like a write); [0023](doc/adr/0023-a-query-may-not-join-a-class-the-account-may-not-read.md), Amendment 1.
   Also: an `MCP-advisory` credential is not served a pack's write-graded tools (absent, answered as unknown); core tools rehearse
   through `DryRun::Simulated()`, so decide it in `ServedElements::isHidden()` and add no per-pack exception ([0022](doc/adr/0022-an-advisory-credential-is-not-served-a-packs-write-tools.md)).
   Also: a pack throws `Api\ToolRefusal::Because()` and `Api\ResourceRefusal::Because()`, never the SDK's exception classes (they are `final`, and the SDK moves

@@ -33,3 +33,23 @@ and says so as a direct read does. An account's own joins over classes it reads 
 
 Enforced by: `OqlJoinReadTest` (integration, with a `Support Agent` account: the refused joins and sub-queries on each of the
 three routes, in the words of the direct read; a join over readable classes still answered).
+
+## Amendment 1 — a filter an administrator defined is computed as iTop computes it (2026-12-04)
+
+- Decided by: Guy Couronne, 2026-12-04 ("go for it then"), after the comparison of a caller-written query with a filter an administrator
+  defines, for `core_object_allowed_values` ([0027](0027-the-objects-a-key-accepts-are-a-tool-and-a-refusal-says-them.md)).
+
+This record is unchanged for every route that takes OQL **from the caller**. The value-set filter of an external key (`agent_id`: members of the
+ticket's team; `service_id`: the services of the organisation's contracts) is not the caller's: it is computed the way iTop computes it, intersected
+in portal mode with the portal's scope, with silos ignored where that scope says so, and **a class it only joins that the account may not read does
+not refuse it**. The class the key points at is still read-checked as a search reads it, and what the operator excluded among everything the filter
+names is still absent (ADR 0012).
+
+- **The oracle this record closed needs a caller-chosen condition.** Here the caller controls the object's own values, which are checked as a write
+  checks them before they bind `:this` (writable, allowed, readable, in the portal's form and scope), and `contains` on the target class's name.
+- **The result is the list the portal's form or the console's autocomplete already shows that user.**
+- **The residual:** membership in the administrator's set (whether an object is in it, which the filter's join decides), and `ignore_silos` as the
+  portal does it.
+
+Enforced by: `ObjectAllowedValuesTest` (a foreign `org_id` refused before it binds; a filter over an excluded class gives no list; a filter that joins
+a class the account may not read is still computed).
