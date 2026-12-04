@@ -78,6 +78,14 @@ entry itself, not left to be inferred from it.
 
 ### Fixed
 
+- **The schema of `Change` failed** (profile pass 2026-12-04, PF-1). `core_class_schema {"class":"Change"}` and `itop://core/class/Change`
+  answered "Error while executing tool" on iTop 3.2 and 3.3, for every account, though it is the class every change transition
+  tells a client to read first (`reject_reason`, `start_date` and `title` are described nowhere else). `Change.child_changes_list`
+  is a link set whose value set is `SELECT Change WHERE id != :this->id`, which iTop cannot work out without the object, and nothing
+  caught it. An attribute whose values depend on the object it is for is now described without them (`values: null`, its
+  `targetClass`, and a `valuesHint` that says so), as a key is; the portal's field description skips them likewise. No other class
+  failed, and a test now describes every served class. For a tool pack: `AttributeDescription::ServedValues()` still throws what
+  iTop throws, and now says so in its documentation; catch it where a missing object is not an error.
 - **A deletion whose cascade reached an object the account cannot read was accepted** (review 2026-11-23, retest of
   2026-11-28). iTop builds a deletion plan with the rights off, and the stock rights add-on does not look at the objects
   of a set it is asked about, so an account limited to one organisation that deleted a person who is the caller of

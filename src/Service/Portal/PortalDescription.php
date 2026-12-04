@@ -387,7 +387,11 @@ final class PortalDescription
 		} elseif ($oAttDef->IsLinkSet()) {
 			$aField['linked_class'] = $oAttDef->GetLinkedClass();
 		} elseif ($oAttDef->IsScalar()) {
-			$aValues = AttributeDescription::ServedValues($oAttDef);
+			try {
+				$aValues = AttributeDescription::ServedValues($oAttDef);
+			} catch (\Throwable $e) {
+				$aValues = null; // a list worked out from the object it is for: none here, as in the schema (PF-1)
+			}
 			if (is_array($aValues) && $aValues !== []) {
 				$aField['values'] = (object)array_slice($aValues, 0, AttributeDescription::MAX_ALLOWED_VALUES, true);
 				if (count($aValues) > AttributeDescription::MAX_ALLOWED_VALUES) {
