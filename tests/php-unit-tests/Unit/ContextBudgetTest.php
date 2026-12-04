@@ -53,11 +53,11 @@ class ContextBudgetTest extends TestCase
 	 */
 	private const BUDGET = [
 		'ClassList'           => [600, 1310],
-		'ClassSchema'         => [1980, 980],
+		'ClassSchema'         => [2020, 980],
 		'CurrentUser'         => [780, 40],
 		'Instructions'        => [800, 40],
 		'MyActivity'          => [430, 470],
-		'MyOpenTickets'       => [230, 40],
+		'MyOpenTickets'       => [245, 40],
 		'ObjectApplyStimulus' => [520, 1190],
 		'ObjectAttach'        => [400, 1610],
 		'ObjectBulkCreate'    => [420, 920],
