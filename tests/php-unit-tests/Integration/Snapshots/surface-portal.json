@@ -1,6 +1,6 @@
 {
     "_about": "What a client is served, compared by tests/php-unit-tests/Integration/ToolSurfaceSnapshotTest.php. Regenerate, read the diff, commit: see CONTRIBUTING.md.",
-    "generated": "2026-11-28",
+    "generated": "2026-12-03",
     "sdk": "v0.10.0",
     "surface": {
         "protocolVersion": "2025-06-18",
@@ -578,6 +578,13 @@
                                 "type": "string"
                             },
                             "description": "Attribute codes in `changes` that you did not supply: a default the datamodel applied, a value the class computed, or the only value a mandatory attribute allowed on a create. Empty when every change came from your own call."
+                        },
+                        "filled": {
+                            "type": "array",
+                            "items": {
+                                "type": "string"
+                            },
+                            "description": "Attribute codes this call filled in because the attribute is mandatory and allows a single value, as the console's form does. A choice was made for you: check it. Also listed in `defaulted`, with the datamodel's defaults and computed values. Empty when none."
                         }
                     },
                     "required": [
@@ -591,7 +598,8 @@
                         "after",
                         "changes",
                         "overridden",
-                        "defaulted"
+                        "defaulted",
+                        "filled"
                     ],
                     "additionalProperties": true
                 }

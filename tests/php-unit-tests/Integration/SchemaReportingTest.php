@@ -13,6 +13,7 @@ use Altioo\iTop\Extension\MCP\Api\ToolOutput;
 use Altioo\iTop\Extension\MCP\Core\Tools\ClassList;
 use Altioo\iTop\Extension\MCP\Core\Tools\ClassSchema;
 use Altioo\iTop\Extension\MCP\Service\Read\DatamodelReader;
+use Altioo\iTop\Extension\MCP\Service\Rights\ClassRights;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionSettings;
 use Altioo\iTop\Extension\MCP\Test\Support\ItopDataTestCaseAlias;
@@ -54,6 +55,23 @@ class SchemaReportingTest extends ItopDataTestCaseAlias
 	private function schema(string $sClass, string $sInclude = DatamodelReader::BLOCKS_ALL, string $sAttributes = DatamodelReader::ATTRIBUTES_ALL, bool $bRequiredOnly = false): array
 	{
 		return ToolOutput::Decode(ClassSchema::execute($sClass, $sInclude, $sAttributes, $bRequiredOnly));
+	}
+
+	/** Retest 2026-12-03: `Contact` answered create: "yes" in core_class_list may=delete, and a create refuses it. */
+	public function testAnAbstractClassIsNotGradedAsOneThatMayBeCreated(): void
+	{
+		$this->assertTrue(MetaModel::IsAbstract('Contact'));
+		foreach (['*', 'delete', 'read'] as $sMay) {
+			$aList = ToolOutput::Decode(ClassList::execute(filter: 'Contact', may: $sMay));
+			$aByName = array_column($aList['classes'] ?? $aList, null, 'class');
+			if (!isset($aByName['Contact'])) {
+				continue;
+			}
+			$this->assertSame('no', $aByName['Contact']['rights']['create'], "may={$sMay}");
+			$this->assertSame('no', $aByName['Contact']['rights']['bulkCreate'], "may={$sMay}");
+		}
+		$this->assertSame('no', $this->schema('Contact', 'attributes')['rights']['create'] ?? 'no');
+		$this->assertNotSame('no', ClassRights::RightsOf('Person')['create'], 'a class that can be created keeps the grade iTop gives it');
 	}
 
 	/** C9: an attribute nobody writes said readOnly: true and modify: "yes" together. */

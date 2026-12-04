@@ -176,7 +176,7 @@ tools ("open an incident", "add a work note", "find the caller") are deliberatel
 | `core_object_create` | Create an object. Dry run by default (`simulate: true`). In portal mode it takes one of the portal's create actions (`action`, and `from_id` when it starts from an object) instead of a class, its rules presetting what the portal presets |
 | `core_object_update` | Update an object's attributes. Dry run by default. Served in portal mode too, under the portal's edit form, write scope and reach |
 | `core_object_apply_stimulus` | Apply a lifecycle stimulus (state transition). Dry run by default. Served in portal mode too, for the stimuli the portal offers on the object now |
-| `core_object_delete` | Delete an object, reporting its deletion plan. Dry run by default (`simulate: true`) |
+| `core_object_delete` | Delete an object, reporting its deletion plan: each object’s class, id and, where the caller may read it, name. A deletion whose cascade reaches an object the account cannot read is refused. Dry run by default (`simulate: true`) |
 | `core_object_bulk_create` | Create up to 100 objects of one class. Dry run by default |
 | `core_object_bulk_update` | Set the same attributes on up to 100 objects. Dry run by default |
 | `core_object_bulk_delete` | Delete up to 100 objects, reporting the combined deletion plan. Dry run by default |
@@ -350,7 +350,7 @@ make the change.
 It is also held to what that form makes mandatory (the same record, Amendment 1). A create is
 refused, dry run and real, while a field the first state makes mandatory holds nothing; where
 such a field allows a single value it is filled in, as the console preselects it, and listed in
-`defaulted`. An update may not empty a field the current state makes mandatory; one already
+`filled` (and in `defaulted`, with the datamodel's own defaults). An update may not empty a field the current state makes mandatory; one already
 empty is not asked for. `core_class_schema` marks them `mandatoryOnCreate`, and
 `required_only=true` lists what a create needs. REST `core/create` asks for none of this.
 

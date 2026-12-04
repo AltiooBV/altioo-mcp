@@ -265,19 +265,19 @@
 					+ [
 						'simulated'    => false,
 						'valid'        => true,
-						'deletionPlan' => DeletionCascade::SerializeDeletionPlan($oDeletionPlan, $class, $id),
+						'deletionPlan' => $aPlan,
 						'warning'      => ErrorReport::OpaqueFailure(
 							"The {$class}::{$id} was deleted, but the call failed after the deletion",
 							$e
 						),
-					])]]></code>
+					] + DeletionCascade::UntrustedPlan([$aPlan]))]]></code>
       <code><![CDATA[ToolOutput::StructuredWrite(['class' => $class]
 			+ WriteOutcome::Identity($class, $id)
 			+ [
 				'simulated'    => $simulate,
 				'valid'        => true,
-				'deletionPlan' => DeletionCascade::SerializeDeletionPlan($oDeletionPlan, $class, $id),
-			])]]></code>
+				'deletionPlan' => $aPlan,
+			] + DeletionCascade::UntrustedPlan([$aPlan]))]]></code>
     </InvalidReturnStatement>
     <InvalidReturnType>
       <code><![CDATA[array]]></code>

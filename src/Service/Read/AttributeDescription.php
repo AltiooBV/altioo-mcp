@@ -18,13 +18,16 @@ use AttributeCaseLog;
 use AttributeDate;
 use AttributeDateTime;
 use AttributeClass;
+use AttributeDecimal;
 use AttributeDefinition;
 use AttributeExternalField;
 use AttributeExternalKey;
 use AttributeFinalClass;
+use AttributeInteger;
 use AttributeLinkedSet;
 use AttributeLinkedSetIndirect;
 use MetaModel;
+use Throwable;
 use UserRights;
 use ValueSetObjects;
 
@@ -402,11 +405,47 @@ final class AttributeDescription
 	public static function FilterRefusal(AttributeDefinition $oAttDef, string $sAttCode, mixed $value): ?string
 	{
 		$aValues = self::filterList($oAttDef);
-		if ($aValues === null || $value === null || self::MatchingValue($aValues, $value) !== null) {
+		if ($aValues === null) {
+			return self::NumberRefusal($oAttDef, $sAttCode, $value);
+		}
+		if ($value === null || self::MatchingValue($aValues, $value) !== null) {
 			return null;
 		}
 
 		return "The filter on '{$sAttCode}' takes one of its values, by code or label".self::NamingValues($aValues);
+	}
+
+	/**
+	 * Why a filter on an external key or a number cannot be given this value, or null when it can: the database reads a
+	 * word as 0, so `agent_id: "John"` matched every request with no agent and `time_spent: "abc"` those with none
+	 * (the sibling of B12, noticed in the batch 5 notes). A number, or a string that is one, is the only value; the
+	 * value is not quoted back. Null is left to the search, as it was.
+	 *
+	 * @psalm-suppress RedundantCondition, TypeDoesNotContainType, MixedAssignment iTop's attribute classes are not known to the analysis as related.
+	 */
+	private static function NumberRefusal(AttributeDefinition $oAttDef, string $sAttCode, mixed $value): ?string
+	{
+		if ($value === null) {
+			return null;
+		}
+		if ($oAttDef instanceof AttributeExternalField) {
+			try {
+				$oAttDef = $oAttDef->GetFinalAttDef();
+			} catch (Throwable) {
+				return null;
+			}
+		}
+		$bKey = $oAttDef->IsExternalKey();
+		if (!$bKey && !$oAttDef instanceof AttributeInteger && !$oAttDef instanceof AttributeDecimal) {
+			return null;
+		}
+		if ((is_int($value) || is_float($value) || (is_string($value) && is_numeric($value))) && !(is_float($value) && !is_finite($value))) {
+			return null;
+		}
+
+		return $bKey
+			? "The filter on '{$sAttCode}' takes the id of the object it points to, a number."
+			: "The filter on '{$sAttCode}' takes a number.";
 	}
 
 	/**
