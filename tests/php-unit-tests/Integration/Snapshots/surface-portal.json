@@ -216,6 +216,15 @@
                             "minimum": 1,
                             "maximum": 200,
                             "default": 50
+                        },
+                        "action": {
+                            "type": "string",
+                            "description": "For a new object: a create action id from core_class_list, which decides the class and presets the object as the portal does."
+                        },
+                        "from_id": {
+                            "type": "integer",
+                            "description": "For an action that starts from an object: its id, a row of the action's from_list. 0 (the default) for one that starts from nothing.",
+                            "default": 0
                         }
                     },
                     "required": [
@@ -223,7 +232,7 @@
                         "attribute"
                     ]
                 },
-                "description": "List the objects the console would offer for one external key of one object, to propose to the person: the agents a ticket may be assigned to, the services of its organisation. The datamodel narrows the list by the object's other fields (an agent_id by its team_id), so say which object: id for an existing one, values for the fields of one being created, both for an existing one with changes pending (here the object must exist); stimulus lists what that transition's form would offer, since a field a state locks is often set by one (agent_id by ev_assign). Answers id and friendlyname, the class they are of, and \"more\" when the limit cut the list; contains narrows by name. Only objects this account may read are listed. Pass the id you are given to core_object_update or core_object_apply_stimulus. core_class_schema lists the values of an enum itself.",
+                "description": "List the objects the console would offer for one external key of one object, to propose to the person: the agents a ticket may be assigned to, the services of its organisation. The datamodel narrows the list by the object's other fields (an agent_id by its team_id), so say which object: id for an existing one, values for the fields of one being created, both for an existing one with changes pending (for a new one, the portal's create action: action and from_id, as core_object_create takes them); stimulus lists what that transition's form would offer, since a field a state locks is often set by one (agent_id by ev_assign). Answers id and friendlyname, the class they are of, and \"more\" when the limit cut the list; contains narrows by name. Only objects this account may read are listed. Pass the id you are given to core_object_update or core_object_apply_stimulus. core_class_schema lists the values of an enum itself.",
                 "annotations": {
                     "title": "List Allowed Values of a Key",
                     "readOnlyHint": true,

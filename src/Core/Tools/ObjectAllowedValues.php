@@ -44,8 +44,8 @@ use UserRights;
  * everything the datamodel's filter names (ADR 0012; a joined class the account may not read does not refuse, ADR 0023
  * Amendment 1), the values given, checked as a write checks them before they bind `:this`, and for an existing object the access path of `core_object_get`.
  * In portal mode the list is the portal's own: the value set within the portal's scope, for a field the portal's edit
- * form (or the transition form of `stimulus`) lets the user set; a new object has no portal form until a create action
- * prepares it, so there `id` is required.
+ * form (or the transition form of `stimulus`) lets the user set; a new object is the one a create action prepares
+ * (`action`, `from_id`), asked of the create form.
  *
  * @internal
  * @since 2.2.0
@@ -79,7 +79,7 @@ class ObjectAllowedValues extends AbstractMCPTool implements PortalAware
 	{
 		return 'List the objects the console would offer for one external key of one object, to propose to the person: the agents a ticket may be assigned to, the services of its organisation. '
 			.'The datamodel narrows the list by the object\'s other fields (an agent_id by its team_id), so say which object: id for an existing one, values for the fields of one being created, both for an existing one with changes pending'
-			.(PortalMode::Current() === null ? '' : ' (here the object must exist)')
+			.(PortalMode::Current() === null ? '' : ' (for a new one, the portal\'s create action: action and from_id, as core_object_create takes them)')
 			.'; stimulus lists what that transition\'s form would offer, since a field a state locks is often set by one (agent_id by ev_assign). '
 			.'Answers id and friendlyname, the class they are of, and "more" when the limit cut the list; contains narrows by name. Only objects this account may read are listed. '
 			.'Pass the id you are given to core_object_update or core_object_apply_stimulus. core_class_schema lists the values of an enum itself.';
@@ -99,6 +99,25 @@ class ObjectAllowedValues extends AbstractMCPTool implements PortalAware
 
 	#[\Override]
 	public function getInputSchema(): ?array
+	{
+		$aSchema = $this->consoleInputSchema();
+		if (PortalMode::Current() !== null) {
+			$aSchema['properties']['action'] = [
+				'type'        => 'string',
+				'description' => 'For a new object: a create action id from core_class_list, which decides the class and presets the object as the portal does.',
+			];
+			$aSchema['properties']['from_id'] = [
+				'type'        => 'integer',
+				'description' => 'For an action that starts from an object: its id, a row of the action\'s from_list. 0 (the default) for one that starts from nothing.',
+				'default'     => 0,
+			];
+		}
+
+		return $aSchema;
+	}
+
+	/** @return array<string, mixed> */
+	private function consoleInputSchema(): array
 	{
 		return [
 			'type'       => 'object',
@@ -149,6 +168,8 @@ class ObjectAllowedValues extends AbstractMCPTool implements PortalAware
 	 * @param string               $stimulus  The transition whose form offers the field, for an existing object
 	 * @param string               $contains  Text the names must contain
 	 * @param int                  $limit     Most objects to list
+	 * @param string               $action    In portal mode, for a new object: the portal's create action
+	 * @param int                  $from_id   In portal mode, the object the create action starts from
 	 *
 	 * @return mixed The class of the values, the objects as id and friendlyname, and whether the limit cut the list
 	 * @throws \Mcp\Server\Exception\ToolCallException (see ToolRefusal) if the class or attribute is unknown, the attribute is no external key, access is denied, or the object is not found.
@@ -161,6 +182,8 @@ class ObjectAllowedValues extends AbstractMCPTool implements PortalAware
 		string $stimulus = '',
 		string $contains = '',
 		int    $limit = self::DEFAULT_LIMIT,
+		string $action = '',
+		int    $from_id = 0,
 	): mixed
 	{
 		$class = trim($class);
@@ -191,11 +214,11 @@ class ObjectAllowedValues extends AbstractMCPTool implements PortalAware
 		}
 
 		$oAccess = self::portalRefusal(static fn () => ObjectAccess::Current());
-		if (PortalMode::Current() !== null && $id < 1) {
-			throw ToolRefusal::Because('Pass the id of an existing object: a new one has no form in the portal until one of its create actions prepares it.');
+		if ($id > 0 && (trim($action) !== '' || $from_id !== 0)) {
+			throw ToolRefusal::Because('action and from_id prepare a new object: leave them out when id names one.');
 		}
 
-		$oObject = self::objectInMemory($oAccess, $class, $attribute, $id, $values, $stimulus);
+		$oObject = self::objectInMemory($oAccess, $class, $attribute, $id, $values, $stimulus, trim($action), $from_id);
 
 		$sTarget = (string)MetaModel::GetAttributeDef($class, $attribute)->GetTargetClass();
 		$bNamed = AllowedValues::IsNamed($sTarget);
@@ -236,7 +259,7 @@ class ObjectAllowedValues extends AbstractMCPTool implements PortalAware
 	 *
 	 * @param array<string, mixed> $aValues
 	 */
-	private static function objectInMemory(ObjectAccess $oAccess, string $sClass, string $sAttribute, int $iId, array $aValues, string $sStimulus): DBObject
+	private static function objectInMemory(ObjectAccess $oAccess, string $sClass, string $sAttribute, int $iId, array $aValues, string $sStimulus, string $sAction, int $iFromId): DBObject
 	{
 		if ($iId > 0) {
 			// The access path of core_object_get: the object gate before the object is read, so that a refusal cannot tell that it exists.
@@ -261,11 +284,20 @@ class ObjectAllowedValues extends AbstractMCPTool implements PortalAware
 				}
 			}
 		} else {
-			if (MetaModel::IsAbstract($sClass)) {
+			// A new object as a create would make it: in portal mode one of the portal's create actions decides the class and
+			// presets it (org_id, caller_id, the service), on the console the class named does.
+			$oPrepared = self::portalRefusal(static fn () => $oAccess->Prepared($sAction, $iFromId));
+			if ($oPrepared !== null && !is_a(get_class($oPrepared), $sClass, true)) {
+				throw ToolRefusal::Because('This create action does not create a '.$sClass.'.');
+			}
+			$sFinal = $oPrepared === null ? $sClass : get_class($oPrepared);
+			if (MetaModel::IsAbstract($sFinal)) {
 				throw ToolRefusal::Because("Class '{$sClass}' is abstract: name the class of the object to create.");
 			}
-			$sFinal = $sClass;
-			$oObject = MetaModel::NewObject($sClass);
+			if (ExclusionPolicy::ExcludesAttribute($sFinal, $sAttribute)) {
+				throw ToolRefusal::Because(AllowedValues::UnknownAttribute($sClass, $sAttribute));
+			}
+			$oObject = $oPrepared ?? MetaModel::NewObject($sFinal);
 			$oInstanceSet = null;
 		}
 

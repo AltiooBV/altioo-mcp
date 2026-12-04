@@ -18,7 +18,9 @@ that answered "which agents?". A model could only guess an id and be refused, or
 - **Every row is read again** as a direct read would be, because the datamodel can ask for the list with all data allowed. In portal mode the list
   is the portal's own computation: the datamodel's filter intersected with the portal's scope (`ObjectAccess::Bounded()`, AllowAllData when
   the scope allows it, as `ObjectFormManager` does), for a field the portal's edit form, or the transition form of `stimulus`, lets the user
-  set. A new object has no portal form until a create action prepares it, so portal mode requires `id`.
+  set. A new object is built as a portal create builds it (`action` and `from_id`, as `core_object_create` takes them: the portal's create action decides the
+  class and presets `org_id`, `caller_id` and the service), and asked of the create form. Amended 2026-12-04, at the maintainer's request: the first
+  version of this record required `id` in portal mode.
 - **The exclusions apply unchanged, and the joins of an administrator's filter are not a caller's query.** An excluded class, attribute or key
   target answers as unknown ([0012](0012-this-channel-can-exclude-classes-and-attributes.md), Amendment 3 included: a name made of an excluded
   part is not served, and `contains` is refused then); so does a field whose filter names an excluded class or attribute, or binds an excluded
