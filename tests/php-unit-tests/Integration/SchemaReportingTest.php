@@ -124,6 +124,24 @@ class SchemaReportingTest extends ItopDataTestCaseAlias
 		}
 	}
 
+	/** The lifecycle names each stimulus with the label the iTop console shows, beside the code (additive: transitions are unchanged). */
+	public function testTheLifecycleLabelsItsStimuli(): void
+	{
+		if (!MetaModel::IsValidClass('UserRequest') || !isset(MetaModel::EnumTransitions('UserRequest', 'new')['ev_pending'])) {
+			$this->markTestSkipped('Needs UserRequest with ev_pending.');
+		}
+		$aLifecycle = $this->schema('UserRequest', 'lifecycle')['lifecycle'];
+
+		$this->assertSame(MetaModel::EnumStimuli('UserRequest')['ev_pending']->GetLabel(), $aLifecycle['stimuli']['ev_pending']);
+		$this->assertNotSame('ev_pending', $aLifecycle['stimuli']['ev_pending'], 'a label, not the code again');
+		$this->assertIsString($aLifecycle['states']['new']['transitions']['ev_pending'], 'a transition still maps to its target state');
+		foreach ($aLifecycle['states'] as $aState) {
+			foreach (array_keys((array)$aState['transitions']) as $sCode) {
+				$this->assertArrayHasKey($sCode, (array)$aLifecycle['stimuli']);
+			}
+		}
+	}
+
 	/** C19: nothing said how to write a link set; [{"functionalci_id": 1}] had to be guessed. */
 	public function testALinkSetSaysHowItIsWritten(): void
 	{
