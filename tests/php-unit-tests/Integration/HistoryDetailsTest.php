@@ -130,7 +130,10 @@ class HistoryDetailsTest extends ItopDataTestCaseAlias
 
 		$this->assertNotSame([], $aRows);
 		$this->assertSame(['type' => 'added'], $aRows[0]['link']);
-		$this->assertStringNotContainsString((string)$iServer, json_encode($aRows));
+		// Without the entry's own key and time, which are numbers too: an id that is a substring of a change's key (45 in 245)
+		// or of a minute (16:45) is not the linked object being named.
+		$aShown = array_map(static fn (array $a): array => array_diff_key($a, ['change_id' => true, 'when' => true]), $aRows);
+		$this->assertStringNotContainsString((string)$iServer, json_encode($aShown));
 	}
 
 	/** An excluded class takes the link set typed on it with it (ADR 0012): its rows are not in the history at all. */
