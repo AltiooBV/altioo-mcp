@@ -559,10 +559,14 @@ final class DatamodelReader
 		}
 
 		$aStates = [];
+		$aLabels = [];
+		$aStimuli = MetaModel::EnumStimuli($sClass);
 		foreach (MetaModel::EnumStates($sClass) as $sState => $aStateDef) {
 			$aTransitions = [];
 			foreach (MetaModel::EnumTransitions($sClass, $sState) as $sStimulusCode => $aTransitionDef) {
 				$aTransitions[$sStimulusCode] = $aTransitionDef['target_state'];
+				// iTop's own label (Class:<Class>/Stimulus:<code>), once per stimulus: the console shows it, a person names it.
+				$aLabels[$sStimulusCode] ??= isset($aStimuli[$sStimulusCode]) ? $aStimuli[$sStimulusCode]->GetLabel() : $sStimulusCode;
 			}
 			$aStates[$sState] = [
 				'label'       => MetaModel::GetStateLabel($sClass, $sState),
@@ -574,6 +578,7 @@ final class DatamodelReader
 		return [
 			'stateAttribute' => $sStateAttCode,
 			'states'         => $aStates,
+			'stimuli'        => self::map($aLabels),
 		];
 	}
 }
