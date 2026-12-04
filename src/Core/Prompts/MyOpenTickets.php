@@ -66,13 +66,19 @@ class MyOpenTickets extends AbstractMCPPrompt implements PortalAware
 	 * What this is a recipe for, in the words its tool twin uses too, so the two descriptions cannot say
 	 * different things about one answer (ADR 0025, amended for prompts).
 	 */
-	public const RETURNS = 'the open tickets assigned to the current user or submitted by them';
+	public const RETURNS = 'the open tickets the current user is the caller of, not those assigned to them';
 
 	/** The same, in portal mode. */
 	public const PORTAL_RETURNS = 'the current user\'s requests and where each one stands, from their portal';
 
-	/** The two ways a ticket belongs to someone, either of which will do. */
-	private const CONTACT_ATTRIBUTES = ['agent_id', 'caller_id'];
+	/**
+	 * Whose ticket it is: the caller. A ticket assigned to the user is a different question (their queue), and the
+	 * recipe no longer answers it (decided 2026-12-04).
+	 */
+	private const CALLER_ATTRIBUTE = 'caller_id';
+
+	/** Shown beside each ticket when the user may read it, as who is handling it. */
+	private const AGENT_ATTRIBUTE = 'agent_id';
 
 	public function getNamespace(): string
 	{
@@ -104,8 +110,8 @@ class MyOpenTickets extends AbstractMCPPrompt implements PortalAware
 	 *
 	 * Three conditions, and each one has an instance behind it: no ticketing
 	 * module means no Ticket class; a CMDB-only profile means a user who cannot
-	 * read one; and a datamodel that has renamed both contact attributes means
-	 * there is no way left to ask whose ticket it is. A prompt is advertised in
+	 * read one; and a datamodel that has renamed or hidden the caller attribute
+	 * means there is no way left to ask whose ticket it is. A prompt is advertised in
 	 * a list the model chooses from, so an unusable one is worse than an absent
 	 * one - it gets picked.
 	 */
@@ -145,7 +151,7 @@ class MyOpenTickets extends AbstractMCPPrompt implements PortalAware
 			return false;
 		}
 
-		return !empty(self::availableContactAttributes());
+		return self::usable(self::CALLER_ATTRIBUTE);
 	}
 
 	/**
@@ -178,31 +184,17 @@ class MyOpenTickets extends AbstractMCPPrompt implements PortalAware
 	}
 
 	/**
-	 * The contact attributes this instance still declares, of the two asked for.
+	 * Whether this instance still declares the attribute and the caller may read and filter on it.
 	 *
 	 * Read rights count as much as existence: an attribute the caller may not
 	 * read is one the query may not filter on, since filtering on it reports
 	 * its values just as surely as selecting it would.
-	 *
-	 * @return array<int, string>
 	 */
-	private static function availableContactAttributes(): array
+	private static function usable(string $sAttCode): bool
 	{
-		$aFound = [];
-
-		foreach (self::CONTACT_ATTRIBUTES as $sAttCode) {
-			if (!MetaModel::IsValidAttCode(self::TICKET_CLASS, $sAttCode)) {
-				continue;
-			}
-			if (UserRights::IsActionAllowedOnAttribute(self::TICKET_CLASS, $sAttCode, UR_ACTION_READ) === UR_ALLOWED_NO
-				|| ExclusionPolicy::ExcludesAttribute(self::TICKET_CLASS, $sAttCode)) {
-				continue;
-			}
-
-			$aFound[] = $sAttCode;
-		}
-
-		return $aFound;
+		return MetaModel::IsValidAttCode(self::TICKET_CLASS, $sAttCode)
+			&& UserRights::IsActionAllowedOnAttribute(self::TICKET_CLASS, $sAttCode, UR_ACTION_READ) !== UR_ALLOWED_NO
+			&& !ExclusionPolicy::ExcludesAttribute(self::TICKET_CLASS, $sAttCode);
 	}
 
 	/** Whether "open" can be expressed in OQL on this instance. */
@@ -265,12 +257,7 @@ class MyOpenTickets extends AbstractMCPPrompt implements PortalAware
 			return self::portalInstruction();
 		}
 
-		$aWhose = array_map(
-			static fn (string $sAttCode): string => "{$sAttCode} = :current_contact_id",
-			self::availableContactAttributes()
-		);
-
-		$aConditions = ['('.implode(' OR ', $aWhose).')'];
+		$aConditions = [self::CALLER_ATTRIBUTE.' = :current_contact_id'];
 		$bOpenInOql  = self::hasOperationalStatus();
 
 		if ($bOpenInOql) {
@@ -293,7 +280,8 @@ class MyOpenTickets extends AbstractMCPPrompt implements PortalAware
 
 		return $sText
 			.' Ask for output_fields covering at least the title, the status, the priority and the dates you need.'
-			.' Present the results as a clear list showing for each ticket: its class and ID, title, requester,'
+			.' Present the results as a clear list showing for each ticket: its class and ID, title,'
+			.(self::usable(self::AGENT_ATTRIBUTE) ? ' who it is assigned to,' : '')
 			.' priority, and how long it has been open. If no tickets are found, say so clearly.'
 			.' Respond in the same language as the ticket titles.';
 	}
