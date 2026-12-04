@@ -97,6 +97,13 @@ entry itself, not left to be inferred from it.
   when an external key it depends on holds nothing (named only where the caller may be told of it anywhere: not excluded,
   readable, in portal mode a field the form lets the user set), and otherwise `none matches its filter` (an organisation whose
   contract has no service).
+- **Creating an abstract class named no class to create** (profile pass 2026-12-04, PF-5). `core_object_create {"class":"Contact"}`
+  (or `FunctionalCI`, the console's "New contact" and "New CI") answered only "Cannot create an instance of abstract class
+  'Contact'." It now adds `Name one of its subclasses: Person, Team.`: the classes under it that are instantiable, served and that
+  this account may read and create, by name, ten at most and then "and N more (core_class_list with may=create lists them)". The
+  list is information, never a grant: the class named in the next call is asked everything again, and nothing excluded, unreadable
+  or reserved is named. `core_object_bulk_create` says the same; the bulk update and delete keep their own words. For a tool pack:
+  `ClassCatalog::AbstractCreateRefusal()` is new.
 - **Names in a refusal were HTML-escaped, and a cut list had a stray comma** (profile pass 2026-12-04, PF-6). A refusal is plain
   text, and `"39 (System &amp; application support)"` was iTop's HTML name; it is now `39 (System & application support)`, and so
   is the `friendlyname` of `core_object_allowed_values`, which matches what `contains` searches. `'changemanager_id' accepts, among
