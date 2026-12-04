@@ -82,6 +82,21 @@ class NoWriteToolServedTest extends TestCase
 		$this->assertStringNotContainsString('OAuth', $sText);
 	}
 
+	/** ADR 0028: an account whose profiles grant no write is told so, and not blamed on a scope it could widen to no avail. */
+	public function testTheAccountsOwnProfilesAreNamedWhenTheyAreWhy(): void
+	{
+		$this->withheld(ServedAccess::WRITES_BY_RIGHTS);
+		$sText = ServerInstructions::Text(AccessPolicy::Unrestricted(), 'Y-m-d H:i:s', 'Y-m-d');
+
+		$this->assertSame(0, strpos($sText, 'Security'));
+		$this->assertStringContainsString("Access\n- No tool that creates or changes an object is served on this connection: the iTop profiles of", $sText);
+		$this->assertStringContainsString('grant it no write on any class', (string)preg_replace('/\s+/', ' ', $sText));
+		$this->assertStringContainsString('administrator', $sText);
+		$this->assertStringNotContainsString('MCP-write', $sText, 'a wider scope cannot give an account a right it does not hold');
+		$this->assertStringNotContainsString('OAuth', $sText);
+		$this->assertStringNotContainsString("server's settings", $sText);
+	}
+
 	public function testAnUnexplainedAbsenceIsNotBlamedOnTheScope(): void
 	{
 		$this->withheld(ServedAccess::WRITES_BY_OTHER);
@@ -137,7 +152,7 @@ class NoWriteToolServedTest extends TestCase
 
 	public function testTheWarningStillSurvivesTheCutWithTheAccessBlock(): void
 	{
-		foreach ([ServedAccess::WRITES_BY_SCOPE, ServedAccess::WRITES_BY_SETTINGS, ServedAccess::WRITES_BY_OTHER] as $sWhy) {
+		foreach ([ServedAccess::WRITES_BY_SCOPE, ServedAccess::WRITES_BY_SETTINGS, ServedAccess::WRITES_BY_RIGHTS, ServedAccess::WRITES_BY_OTHER] as $sWhy) {
 			$this->withheld($sWhy);
 			foreach (['console' => ServerInstructions::Text(AccessPolicy::Unrestricted(), 'Y-m-d H:i:s', 'Y-m-d', ['core_my_open_tickets'], 5, ['Person', 'Team'], true), 'portal' => ServerInstructions::PortalText('a-portal-with-a-longer-id')] as $sMode => $sText) {
 				$this->assertSame(0, strpos($sText, ServerInstructions::SECURITY));
