@@ -86,6 +86,21 @@ entry itself, not left to be inferred from it.
   `targetClass`, and a `valuesHint` that says so), as a key is; the portal's field description skips them likewise. No other class
   failed, and a test now describes every served class. For a tool pack: `AttributeDescription::ServedValues()` still throws what
   iTop throws, and now says so in its documentation; catch it where a missing object is not an error.
+- **A key the datamodel limits was sent to its whole class, and "accepts no object" did not say why** (profile pass 2026-12-04,
+  PF-4; the lists of [ADR 0027](doc/adr/0027-the-objects-a-key-accepts-are-a-tool-and-a-refusal-says-them.md), not yet released).
+  `core_class_schema` told `UserRequest.agent_id` "Search the target class for the object you want", though only the members of the
+  ticket's team are accepted. For a key whose filter is more than its whole class, where `core_object_allowed_values` is served and
+  would answer for that very field (not one whose filter names something the operator excluded, which it answers as unknown), the
+  `valuesHint` now points at that tool, in the tool and in the resource; a key of the whole class (`org_id`), or a caller not served
+  the tool, keeps the old hint. For a tool pack: `AllowedValues::PointKeys()` is new, and `DatamodelReader::Describe()` itself still
+  says "search the target class". A refusal that lists nothing now says why: `'agent_id' accepts no object for this one: it depends on team_id, not set yet.`
+  when an external key it depends on holds nothing (named only where the caller may be told of it anywhere: not excluded,
+  readable, in portal mode a field the form lets the user set), and otherwise `none matches its filter` (an organisation whose
+  contract has no service).
+- **Names in a refusal were HTML-escaped, and a cut list had a stray comma** (profile pass 2026-12-04, PF-6). A refusal is plain
+  text, and `"39 (System &amp; application support)"` was iTop's HTML name; it is now `39 (System & application support)`, and so
+  is the `friendlyname` of `core_object_allowed_values`, which matches what `contains` searches. `'changemanager_id' accepts, among
+  others,: 15 (...)` is `accepts, among others: 15 (...)`.
 - **A deletion whose cascade reached an object the account cannot read was accepted** (review 2026-11-23, retest of
   2026-11-28). iTop builds a deletion plan with the rights off, and the stock rights add-on does not look at the objects
   of a set it is asked about, so an account limited to one organisation that deleted a person who is the caller of

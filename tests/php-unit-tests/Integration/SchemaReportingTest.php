@@ -16,6 +16,7 @@ use Altioo\iTop\Extension\MCP\Service\Read\DatamodelReader;
 use Altioo\iTop\Extension\MCP\Service\Rights\ClassRights;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionSettings;
+use Altioo\iTop\Extension\MCP\Service\Rights\ServedAccess;
 use Altioo\iTop\Extension\MCP\Test\Support\ItopDataTestCaseAlias;
 use MetaModel;
 
@@ -38,6 +39,7 @@ class SchemaReportingTest extends ItopDataTestCaseAlias
 	protected function tearDown(): void
 	{
 		$this->exclude([]);
+		ServedAccess::Forget();
 		parent::tearDown();
 	}
 
@@ -148,5 +150,57 @@ class SchemaReportingTest extends ItopDataTestCaseAlias
 		$sSchema = json_encode($this->schema('UserRequest'));
 
 		$this->assertStringNotContainsStringIgnoringCase('functionalci', $sSchema);
+	}
+
+	/** PF-4: the schema sent a key the datamodel limits (the agents of the ticket's team) to the whole class it points at. */
+	public function testAKeyTheDatamodelLimitsPointsAtTheToolThatAppliesTheLimit(): void
+	{
+		$aAttributes = $this->schema('UserRequest')['attributes'];
+
+		$this->assertSame(['team_id'], $aAttributes['agent_id']['dependsOn']);
+		$this->assertStringContainsString('core_object_allowed_values', $aAttributes['agent_id']['valuesHint']);
+		$this->assertStringNotContainsString('Search the target class', $aAttributes['agent_id']['valuesHint']);
+		$this->assertStringContainsString('core_object_allowed_values', $aAttributes['service_id']['valuesHint'], 'limited by a filter, whatever it depends on');
+	}
+
+	public function testAKeyOfTheWholeClassIsStillToldToSearchIt(): void
+	{
+		$aAttributes = $this->schema('UserRequest')['attributes'];
+
+		$this->assertSame('Organization', $aAttributes['org_id']['targetClass']);
+		$this->assertSame('Search the target class for the object you want, then pass its id.', $aAttributes['org_id']['valuesHint']);
+	}
+
+	/** A text that names a tool the caller was not given sends it nowhere (review 2026-11-23, C7). */
+	public function testTheKeyIsNotSentToAToolThatIsNotServed(): void
+	{
+		ServedAccess::Remember(
+			static fn (): array => ['toolsets' => ['objects'], 'tools' => ['core_class_schema', 'core_object_search_by_oql'], 'capabilities' => ['read'], 'prompts' => []],
+			static fn (): array => []
+		);
+
+		$sHint = $this->schema('UserRequest')['attributes']['agent_id']['valuesHint'];
+
+		$this->assertSame('Search the target class for the object you want, then pass its id.', $sHint);
+	}
+
+	/** ADR 0012: where the tool answers a key as unknown (its filter names a class the operator excluded), the schema does not send it there. */
+	public function testAKeyTheToolWouldAnswerAsUnknownIsNotSentToIt(): void
+	{
+		$this->exclude(['lnkPersonToTeam']);
+
+		$aAttributes = $this->schema('UserRequest')['attributes'];
+
+		$this->assertSame('Search the target class for the object you want, then pass its id.', $aAttributes['agent_id']['valuesHint']);
+		$this->assertStringContainsString('core_object_allowed_values', $aAttributes['service_id']['valuesHint'], 'a key the tool still answers is');
+		$this->assertStringNotContainsString('lnkPersonToTeam', json_encode($aAttributes));
+	}
+
+	/** The tool and its resource twin are the same answer, hints included. */
+	public function testTheResourceSendsAKeyToTheToolToo(): void
+	{
+		$aResource = json_decode((new \Altioo\iTop\Extension\MCP\Core\ResourceTemplates\ClassDetail())->read('itop://core/class/UserRequest', 'UserRequest'), true, 512, JSON_THROW_ON_ERROR);
+
+		$this->assertStringContainsString('core_object_allowed_values', $aResource['attributes']['agent_id']['valuesHint']);
 	}
 }

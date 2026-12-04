@@ -16,6 +16,7 @@ use Altioo\iTop\Extension\MCP\Service\Portal\PortalAware;
 use Altioo\iTop\Extension\MCP\Service\Portal\PortalDescription;
 use Altioo\iTop\Extension\MCP\Service\Rights\ServedAccess;
 use Altioo\iTop\Extension\MCP\Service\Portal\PortalPolicy;
+use Altioo\iTop\Extension\MCP\Service\Access\AllowedValues;
 use Altioo\iTop\Extension\MCP\Service\Read\DatamodelReader;
 use Mcp\Schema\ToolAnnotations;
 use Altioo\iTop\Extension\MCP\Api\ToolRefusal;
@@ -172,6 +173,6 @@ class ClassSchema extends AbstractMCPTool implements PortalAware
 			throw ToolRefusal::Because(ClassRefusal::Unreadable($class));
 		}
 
-		return ToolOutput::Json(DatamodelReader::Describe($class, $include, $attributes, $required_only));
+		return ToolOutput::Json(AllowedValues::PointKeys($class, DatamodelReader::Describe($class, $include, $attributes, $required_only)));
 	}
 }
