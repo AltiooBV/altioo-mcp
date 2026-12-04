@@ -55,6 +55,23 @@ entry itself, not left to be inferred from it.
 
 ### Changed
 
+- **An account is served fewer tools: a tool that writes an object is served only when some class would let the account use it** (profile pass 2026-12-04, PF-9; decided by Guy Couronne, [ADR 0028](doc/adr/0028-a-write-tool-is-served-only-where-some-class-lets-the-account-use-it.md)).
+  In console mode, `core_object_create`, `_bulk_create`, `_update`, `_bulk_update`, `_delete`, `_bulk_delete`,
+  `core_object_apply_stimulus` and `core_object_attach` are each left out of `tools/list` (and answered as an unknown tool
+  if called by name) for an account that no class lets past the rights that tool asks of a class, every profile it holds
+  counted together; `core_object_bulk_delete` already was, and the rule is the same. iTop 3.3's *Configuration ReadOnly*,
+  *Ticket ReadOnly* and *Service Catalog ReadOnly* are now served none of them; *Configuration Manager*, *Document author* and
+  *Service Manager* (no transition on a stock iTop) are not served `core_object_apply_stimulus`; an account with no bulk right
+  is not served the bulk tools. The rule names no profile, class or transition, so another iTop's profiles, or an iTop with no
+  lifecycle, are judged by their own grants. `core_set_obsolete_data`, portal mode and a pack's tools are as before, a
+  read-only database serves as before (the tools refuse on each call), and every tool still asks iTop per call. The
+  instructions of an account served no tool that changes an object now say that its profiles grant no write
+  (`ServedAccess::WRITES_BY_RIGHTS`). **What an operator sees:** an account that used to be offered these tools and was refused
+  every call is no longer offered them; `core_current_user` stops listing them. **The list is fixed when the client connects**,
+  so a profile granted to an account reaches a session that is already open only when it reconnects. New, for a tool pack: one
+  public constant on an `@api` class, `ServedAccess::WRITES_BY_RIGHTS`, which `ServedAccess::WritesWithheldBy()` can now
+  return (additive; a `match` over the constants with no default should add it); `Service\Server\WriteReach` is `@internal`.
+  The pinned surface snapshots do not move (the integration suite's account is an administrator).
 - **`core_class_schema` says what each relation means, per direction, and lists a direction a class has only upstream.**
   A relation code was listed with the names of its neighbour queries, downstream only, so an agent could not tell what a
   code from a module or a custom datamodel was for (iTop 3.3's `itop-flow-map` adds `dataflows`: outbound flows down,
