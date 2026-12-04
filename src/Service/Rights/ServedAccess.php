@@ -110,7 +110,10 @@ final class ServedAccess
 	/** The instance's settings (mcp_read_only, mcp_capabilities, mcp_enabled_toolsets) serve no write tool to anyone. */
 	public const WRITES_BY_SETTINGS = 'settings';
 
-	/** No write tool is served and neither of the above says why (a tool turned off, a portal that offers none). */
+	/** The account's own iTop profiles grant no class a write that a tool of this module could use (ADR 0028). */
+	public const WRITES_BY_RIGHTS = 'rights';
+
+	/** No write tool is served and none of the above says why (a tool turned off, a portal that offers none). */
 	public const WRITES_BY_OTHER = 'other';
 
 	/**
