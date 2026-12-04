@@ -16,6 +16,7 @@ use Altioo\iTop\Extension\MCP\Helper\ErrorReport;
 use Altioo\iTop\Extension\MCP\Helper\JsonPayload;
 use Altioo\iTop\Extension\MCP\Helper\PortalMode;
 use Altioo\iTop\Extension\MCP\Service\Access\ObjectAccess;
+use Altioo\iTop\Extension\MCP\Service\Access\AllowedValues;
 use Altioo\iTop\Extension\MCP\Service\Portal\PortalAware;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessGrants;
 use Altioo\iTop\Extension\MCP\Service\Rights\WriteCap;
@@ -270,7 +271,7 @@ class ObjectCreate extends AbstractMCPTool implements PortalAware
 		$aIssues = EditPolicy::RefusalsForExternalKeys($oObject, array_keys($aValidatedValues))
 			+ $oAccess->RefusalsForReach($oObject, array_keys($aValidatedValues));
 		if (!empty($aIssues)) {
-			throw ToolRefusal::Because("Failed to create due to fields : ".implode(', ', $aIssues));
+			throw ToolRefusal::Because("Failed to create due to fields : ".implode(', ', $aIssues).AllowedValues::ChoicesFor($oAccess, $oObject, array_keys($aIssues)));
 		}
 
 		// Before the check, because the check is what moves them: CheckToWrite()
@@ -281,12 +282,12 @@ class ObjectCreate extends AbstractMCPTool implements PortalAware
 		// iTop's own pre-write check: mandatory attributes, DoCheckToWrite() on
 		// the class and on every extension hooked into it. Without it the
 		// first thing that fails is DBInsert(), from inside the ORM.
-		DryRun::Check($oObject, "A {$class}");
+		DryRun::Check($oObject, "A {$class}", static fn (): string => AllowedValues::ChoicesFor($oAccess, $oObject, AllowedValues::EmptyKeys($oAccess, $oObject)));
 
 		// iTop's check does not ask what the lifecycle's first state makes mandatory; the form does.
 		$sMissing = EditPolicy::RefusalForMissingMandatory($oObject, $aMandatory);
 		if ($sMissing !== null) {
-			throw ToolRefusal::Because($sMissing);
+			throw ToolRefusal::Because($sMissing.AllowedValues::ChoicesFor($oAccess, $oObject, AllowedValues::EmptyKeys($oAccess, $oObject)));
 		}
 
 		// What the check threw away. On a creation every attribute is in

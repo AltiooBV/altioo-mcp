@@ -1,6 +1,6 @@
 {
     "_about": "What a client is served, compared by tests/php-unit-tests/Integration/ToolSurfaceSnapshotTest.php. Regenerate, read the diff, commit: see CONTRIBUTING.md.",
-    "generated": "2026-12-03",
+    "generated": "2026-12-04",
     "sdk": "v0.10.0",
     "surface": {
         "protocolVersion": "2025-06-18",
@@ -169,6 +169,63 @@
                 "description": "List what this account's credentials did through this endpoint, newest first: when, which tool, whether it was a dry run or failed, the objects it changed or read that you may still see, how many it wrote (written: above 0 beside an empty changed means objects you can no longer see; 0 on rows before 2.0.0), and the reason given. Only your own calls, never anyone else's. Read \"coverage\" for what the record cannot show.",
                 "annotations": {
                     "title": "My Activity",
+                    "readOnlyHint": true,
+                    "destructiveHint": false,
+                    "idempotentHint": true,
+                    "openWorldHint": false
+                }
+            },
+            {
+                "name": "core_object_allowed_values",
+                "title": "List Allowed Values of a Key",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "class": {
+                            "type": "string",
+                            "description": "Class of the object, e.g. UserRequest."
+                        },
+                        "attribute": {
+                            "type": "string",
+                            "description": "An external key of the class, e.g. agent_id. core_class_schema says which attributes are keys and what they point at."
+                        },
+                        "id": {
+                            "type": "integer",
+                            "description": "An existing object, whose own fields narrow the list. Leave out for one being created.",
+                            "minimum": 1
+                        },
+                        "values": {
+                            "type": [
+                                "object",
+                                "array"
+                            ],
+                            "description": "Attribute code => value for the fields that narrow the list, e.g. {\"team_id\": 7}: on top of the existing object, or all of the new one. Nothing is saved.",
+                            "additionalProperties": true
+                        },
+                        "stimulus": {
+                            "type": "string",
+                            "description": "With id: the stimulus whose form is offering the field, e.g. ev_assign."
+                        },
+                        "contains": {
+                            "type": "string",
+                            "description": "Only objects whose name contains this text."
+                        },
+                        "limit": {
+                            "type": "integer",
+                            "description": "Most objects to list.",
+                            "minimum": 1,
+                            "maximum": 200,
+                            "default": 50
+                        }
+                    },
+                    "required": [
+                        "class",
+                        "attribute"
+                    ]
+                },
+                "description": "List the objects the console would offer for one external key of one object, to propose to the person: the agents a ticket may be assigned to, the services of its organisation. The datamodel narrows the list by the object's other fields (an agent_id by its team_id), so say which object: id for an existing one, values for the fields of one being created, both for an existing one with changes pending (here the object must exist); stimulus lists what that transition's form would offer, since a field a state locks is often set by one (agent_id by ev_assign). Answers id and friendlyname, the class they are of, and \"more\" when the limit cut the list; contains narrows by name. Only objects this account may read are listed. Pass the id you are given to core_object_update or core_object_apply_stimulus. core_class_schema lists the values of an enum itself.",
+                "annotations": {
+                    "title": "List Allowed Values of a Key",
                     "readOnlyHint": true,
                     "destructiveHint": false,
                     "idempotentHint": true,

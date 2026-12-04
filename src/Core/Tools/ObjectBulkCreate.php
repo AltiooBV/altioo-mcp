@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Altioo\iTop\Extension\MCP\Core\Tools;
 
 use Altioo\iTop\Extension\MCP\Service\Access\ObjectAccess;
+use Altioo\iTop\Extension\MCP\Service\Access\AllowedValues;
 use Altioo\iTop\Extension\MCP\Api\AbstractBulkTool;
 use Altioo\iTop\Extension\MCP\Api\ChangeTracking;
 use Altioo\iTop\Extension\MCP\Api\ToolOutput;
@@ -253,7 +254,7 @@ class ObjectBulkCreate extends AbstractBulkTool
 			// object and this row may have moved what it reads. See EditPolicy.
 			$aBadKeys = EditPolicy::RefusalsForExternalKeys($oObject, array_keys($aValues));
 			if (!empty($aBadKeys)) {
-				throw ToolRefusal::Because(implode(' ', $aBadKeys));
+				throw ToolRefusal::Because(implode(' ', $aBadKeys).AllowedValues::ChoicesFor($oAccess, $oObject, array_keys($aBadKeys)));
 			}
 
 			// Before the check, because the check is what moves them:
@@ -265,10 +266,10 @@ class ObjectBulkCreate extends AbstractBulkTool
 			// The check that catches a missing mandatory attribute before the
 			// row is inserted, and so the whole reason a dry run here is worth
 			// running.
-			DryRun::Check($oObject, "Row {$iRow}");
+			DryRun::Check($oObject, "Row {$iRow}", static fn (): string => AllowedValues::ChoicesFor($oAccess, $oObject, AllowedValues::EmptyKeys($oAccess, $oObject)));
 			$sMissing = EditPolicy::RefusalForMissingMandatory($oObject, $aMandatory);
 			if ($sMissing !== null) {
-				throw ToolRefusal::Because($sMissing);
+				throw ToolRefusal::Because($sMissing.AllowedValues::ChoicesFor($oAccess, $oObject, AllowedValues::EmptyKeys($oAccess, $oObject)));
 			}
 
 			$aOverridden = WritePlan::Overridden($oObject, $sClass, $aRequested);

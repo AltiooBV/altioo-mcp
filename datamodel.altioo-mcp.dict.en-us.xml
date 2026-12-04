@@ -147,6 +147,7 @@
         <entry id="MCP:tool:core_object_delete:title" _delta="force"><![CDATA[Delete Object]]></entry>
         <entry id="MCP:tool:core_object_find_by_name:title" _delta="force"><![CDATA[Find Objects by Name]]></entry>
         <entry id="MCP:tool:core_object_get:title" _delta="force"><![CDATA[Get Object]]></entry>
+        <entry id="MCP:tool:core_object_allowed_values:title" _delta="force"><![CDATA[List Allowed Values of a Key]]></entry>
         <entry id="MCP:tool:core_object_get_document:title" _delta="force"><![CDATA[Get Document]]></entry>
         <entry id="MCP:tool:core_object_get_related:title" _delta="force"><![CDATA[Get Related Objects]]></entry>
         <entry id="MCP:tool:core_object_history:title" _delta="force"><![CDATA[Get Object History]]></entry>

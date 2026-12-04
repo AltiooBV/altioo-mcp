@@ -45,6 +45,7 @@ class CoreExtensions implements iMCPServiceProvider
 		MCPRegistry::RegisterTool(new Tools\ObjectCount());
 		MCPRegistry::RegisterTool(new Tools\ObjectFindByName());
 		MCPRegistry::RegisterTool(new Tools\ObjectGet());
+		MCPRegistry::RegisterTool(new Tools\ObjectAllowedValues());
 		MCPRegistry::RegisterTool(new Tools\ObjectGetDocument());
 		MCPRegistry::RegisterTool(new Tools\ObjectAttach());
 		MCPRegistry::RegisterTool(new Tools\ObjectCreate());

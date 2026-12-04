@@ -148,6 +148,7 @@
         <entry id="MCP:tool:core_object_find_by_name:title" _delta="force"><![CDATA[Rechercher des objets par nom]]></entry>
         <entry id="MCP:tool:core_object_get:title" _delta="force"><![CDATA[Obtenir un objet]]></entry>
         <entry id="MCP:tool:core_object_get_document:title" _delta="force"><![CDATA[Obtenir un document]]></entry>
+        <entry id="MCP:tool:core_object_allowed_values:title" _delta="force"><![CDATA[Lister les valeurs autorisées d'une clé]]></entry>
         <entry id="MCP:tool:core_object_get_related:title" _delta="force"><![CDATA[Obtenir les objets liés]]></entry>
         <entry id="MCP:tool:core_object_history:title" _delta="force"><![CDATA[Historique d'un objet]]></entry>
         <entry id="MCP:tool:core_portal_list:title" _delta="force"><![CDATA[Lister depuis le portail]]></entry>

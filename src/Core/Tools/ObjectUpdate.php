@@ -16,6 +16,7 @@ use Altioo\iTop\Extension\MCP\Helper\ErrorReport;
 use Altioo\iTop\Extension\MCP\Helper\JsonPayload;
 use Altioo\iTop\Extension\MCP\Helper\PortalMode;
 use Altioo\iTop\Extension\MCP\Service\Access\ObjectAccess;
+use Altioo\iTop\Extension\MCP\Service\Access\AllowedValues;
 use Altioo\iTop\Extension\MCP\Service\Portal\PortalAware;
 use Altioo\iTop\Extension\MCP\Service\Read\ObjectQuery;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessGrants;
@@ -266,7 +267,7 @@ class ObjectUpdate extends AbstractMCPTool implements PortalAware
 		$aIssues = EditPolicy::RefusalsForExternalKeys($oObject, array_keys($aValidatedValues))
 			+ $oAccess->RefusalsForReach($oObject, array_keys($aValidatedValues));
 		if (!empty($aIssues)) {
-			throw ToolRefusal::Because("Failed to update due to fields : ".implode(', ', $aIssues));
+			throw ToolRefusal::Because("Failed to update due to fields : ".implode(', ', $aIssues).AllowedValues::ChoicesFor($oAccess, $oObject, array_keys($aIssues)));
 		}
 
 		// Before the check, because the check is what moves them: CheckToWrite()
@@ -277,12 +278,12 @@ class ObjectUpdate extends AbstractMCPTool implements PortalAware
 
 		// iTop's own pre-write check, run before anything is written rather
 		// than discovered by DBUpdate() throwing from inside the ORM.
-		DryRun::Check($oObject, "{$class}::{$id}");
+		DryRun::Check($oObject, "{$class}::{$id}", static fn (): string => AllowedValues::ChoicesFor($oAccess, $oObject, AllowedValues::EmptyKeys($oAccess, $oObject)));
 
 		// iTop's check lets a field its state makes mandatory be emptied; the form does not.
 		$sEmptied = EditPolicy::RefusalForEmptied($oObject, $aHeld);
 		if ($sEmptied !== null) {
-			throw ToolRefusal::Because($sEmptied);
+			throw ToolRefusal::Because($sEmptied.AllowedValues::ChoicesFor($oAccess, $oObject, AllowedValues::EmptyKeys($oAccess, $oObject)));
 		}
 
 		// What the check threw away, and - for those attributes only - whether
