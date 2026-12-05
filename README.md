@@ -797,6 +797,23 @@ anything. See [Start read-only](#start-read-only).
 object-level rights, per-attribute read and write rights, and stimulus rights. Sensitive
 attributes (those whose type implements `iAttributeNoGroupBy`) are masked in output.
 
+**What an account is served follows what it can use.** In console mode a tool that writes an
+object is served only when at least one class would let the account past the rights that tool
+asks of a class: create, modify, delete, the bulk right (for the bulk tools), a transition iTop
+lets it apply (for `core_object_apply_stimulus`), or what attaching a file needs. Every profile the
+account holds counts together, as in iTop. An account whose profiles grant no write at all (iTop
+3.3's *Configuration ReadOnly*, *Ticket ReadOnly* and *Service Catalog ReadOnly*) is served none of
+them, and its instructions say why; one that may write but apply no transition (*Configuration
+Manager*, *Document author*, *Service Manager* on a stock iTop) is not served
+`core_object_apply_stimulus`. Nothing here names a profile, a class or a transition: it asks iTop,
+so an instance with other profiles or no lifecycle at all is judged by its own grants.
+`core_set_obsolete_data`, your own preference, is always served. **The list is built when the
+client connects**, so a change to an account's profiles reaches a session only when it
+reconnects. Each tool still asks iTop on every call, so this only withholds what no class could
+pass; portal mode is not narrowed by it (the portal's own rules decide there), and a database in
+read-only mode withholds nothing (the tools say so on each call).
+[ADR 0028](doc/adr/0028-a-write-tool-is-served-only-where-some-class-lets-the-account-use-it.md)
+
 On top of those four, `mcp_disabled_tools` lets you turn individual tools, prompts and
 resources off outright, by name or by class, whichever extension registered them.
 

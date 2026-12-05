@@ -189,6 +189,10 @@ final class ServerInstructions
 			ServedAccess::WRITES_BY_SETTINGS => "Access\n"
 				.'- No tool that creates or changes an object is served here: the server\'s settings allow none'
 				."\n".'to anyone. Only an administrator can change that. Tell the user so rather than trying.',
+			ServedAccess::WRITES_BY_RIGHTS => "Access\n"
+				.'- No tool that creates or changes an object is served on this connection: the iTop profiles of'
+				."\n".'this account grant it no write on any class. Only an iTop administrator can change that.'
+				."\n".'Tell the user so rather than trying.',
 			default => "Access\n"
 				.'- No tool that creates or changes an object is served on this connection. Tell the user so'
 				."\n".'rather than looking for another way.',
