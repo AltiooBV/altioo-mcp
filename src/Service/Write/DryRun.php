@@ -217,10 +217,12 @@ final class DryRun
 	 * with sentences meant for a person - "Attribute X is mandatory" - which
 	 * are exactly what a model needs to fix the call and try again.
 	 *
+	 * @param \Closure|null $fExplain Called when it refuses, for a sentence to add: what the keys it refused accept.
+	 *
 	 * @throws \Mcp\Server\Exception\ToolCallException (see ToolRefusal) When the object cannot be written as described.
 	 * @since 1.0.0
 	 */
-	public static function Check(DBObject $oObject, string $sWhat): void
+	public static function Check(DBObject $oObject, string $sWhat, ?\Closure $fExplain = null): void
 	{
 		try {
 			[$bOk, $aIssues] = $oObject->CheckToWrite();
@@ -241,9 +243,20 @@ final class DryRun
 		// are not repeated, and the call says only that it cannot be written as described.
 		$aIssues = ExclusionPolicy::WithoutExcluded(get_class($oObject), $aIssues);
 
-		throw ToolRefusal::Because(empty($aIssues)
+		// What the caller can choose from, when the refusal is about a key: asked of the tool that called, which holds the
+		// access (doc/adr/0027). A list that cannot be had leaves the refusal as it was.
+		$sExplained = '';
+		if ($fExplain !== null) {
+			try {
+				$sExplained = (string)$fExplain();
+			} catch (Throwable $e) {
+				$sExplained = '';
+			}
+		}
+
+		throw ToolRefusal::Because((empty($aIssues)
 			? "{$sWhat} cannot be written as described."
-			: "{$sWhat} cannot be written as described: ".implode(' ', $aIssues));
+			: "{$sWhat} cannot be written as described: ".implode(' ', $aIssues)).$sExplained);
 	}
 
 	/**

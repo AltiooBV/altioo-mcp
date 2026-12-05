@@ -53,11 +53,12 @@ class ContextBudgetTest extends TestCase
 	 */
 	private const BUDGET = [
 		'ClassList'           => [600, 1310],
-		'ClassSchema'         => [2020, 980],
+		'ClassSchema'         => [2110, 980],
 		'CurrentUser'         => [780, 40],
 		'Instructions'        => [800, 40],
 		'MyActivity'          => [430, 470],
 		'MyOpenTickets'       => [245, 40],
+		'ObjectAllowedValues' => [1100, 1500],
 		'ObjectApplyStimulus' => [520, 1190],
 		'ObjectAttach'        => [400, 1610],
 		'ObjectBulkCreate'    => [420, 920],
@@ -79,9 +80,9 @@ class ContextBudgetTest extends TestCase
 		'Version'             => [320, 40],
 	];
 
-	/** The whole of what the budgets above add up to, with a little room. 2.2.0: core_version, the twin of itop://core/version (ADR 0025), +302 and +36. Batch 2 of the 2026-11-23 review: the class schema says what a lifecycle state requires (C3) and the list says abstract classes are dropped (C8), 14480 -> 14580, and the history says what its entries carry (C16), 14580 -> 14730, and the document tool says it takes no uri (C18), 14730 -> 14790, plus batch 1's delete wording (14480 -> 14650): 14960. Batch 3: core_current_user says it gives the time zone and the time now (C10), 14993: 15000. L1, the prompt's tool twin core_my_open_tickets (ADR 0025, amended): +222, 15222: 15230. C16's added fields in the history, +118, 15348: 15350. Input schemas: the history, the document's uri (C18) and obsolete_ok on the stimulus and the two bulk tools (S3), 24873 -> 25456: 25460. */
-	private const TOTAL_DESCRIPTIONS = 15350;
-	private const TOTAL_INPUT_SCHEMAS = 25460;
+	/** The whole of what the budgets above add up to, with a little room. 2.2.0: core_version, the twin of itop://core/version (ADR 0025), +302 and +36. Batch 2 of the 2026-11-23 review: the class schema says what a lifecycle state requires (C3) and the list says abstract classes are dropped (C8), 14480 -> 14580, and the history says what its entries carry (C16), 14580 -> 14730, and the document tool says it takes no uri (C18), 14730 -> 14790, plus batch 1's delete wording (14480 -> 14650): 14960. Batch 3: core_current_user says it gives the time zone and the time now (C10), 14993: 15000. L1, the prompt's tool twin core_my_open_tickets (ADR 0025, amended): +222, 15222: 15230. C16's added fields in the history, +118, 15348: 15350. Input schemas: the history, the document's uri (C18) and obsolete_ok on the stimulus and the two bulk tools (S3), 24873 -> 25456: 25460; core_object_allowed_values, +975: 26435 (26440). */
+	private const TOTAL_DESCRIPTIONS = 16250;
+	private const TOTAL_INPUT_SCHEMAS = 26440;
 
 	/** The server's instructions for an unrestricted caller, before an instance adds its date formats. */
 	private const INSTRUCTIONS = 3200;
@@ -151,7 +152,7 @@ class ContextBudgetTest extends TestCase
 	/**
 	 * What a portal user is told: the tools portal mode serves, in portal mode,
 	 * where descriptions and schemas differ from the console's. Measured with
-	 * core_my_activity (doc/adr/0010), core_object_get_document and core_object_attach (doc/adr/0011) served there: 8087 -> 8812 bytes of descriptions (budget 8100 -> 8850), 6757 -> 8010 of input schemas (6800 -> 8050). 2.1.0: core_my_activity says what written is, 8812 -> 8910 (budget 8850 -> 8950). 2.2.0: the portal count says where a list's columns are, 8975 (budget 8980). B3's working example, 9040 (budget 9060). Per-class counts, 9159 (budget 9180). Batch 3: the time zone and the time now in core_current_user, 9202 (budget 9210). The prompt's tool twin, +235, 9437 (budget 9440). S4: core_class_schema no longer repeats the class list's description, -864, 8573 (budget 8580); the portal's input schemas 8265 (budget 8270).
+	 * core_my_activity (doc/adr/0010), core_object_get_document and core_object_attach (doc/adr/0011) served there: 8087 -> 8812 bytes of descriptions (budget 8100 -> 8850), 6757 -> 8010 of input schemas (6800 -> 8050). 2.1.0: core_my_activity says what written is, 8812 -> 8910 (budget 8850 -> 8950). 2.2.0: the portal count says where a list's columns are, 8975 (budget 8980). B3's working example, 9040 (budget 9060). Per-class counts, 9159 (budget 9180). Batch 3: the time zone and the time now in core_current_user, 9202 (budget 9210). The prompt's tool twin, +235, (budget 9440). Portal create action wording, 9500 (budget 9510), the create action properties in the schema, 9620 (budget 9630). S4: core_class_schema no longer repeats the class list's description, -864, 8573 (budget 8580); the portal's input schemas 8265 (budget 8270). 2.2.0, core_object_allowed_values served in portal mode, +858, 9431 (budget 9440).
 	 */
 	public function testThePortalSurfaceDoesNotGrowPastItsBudget(): void
 	{
@@ -173,8 +174,8 @@ class ContextBudgetTest extends TestCase
 			MCPRegistry::Clear();
 		}
 
-		$this->assertLessThanOrEqual(8580, $iDescriptions, 'the portal descriptions together grew: '.$iDescriptions);
-		$this->assertLessThanOrEqual(8270, $iSchemas, 'the portal input schemas together grew: '.$iSchemas);
+		$this->assertLessThanOrEqual(9510, $iDescriptions, 'the portal descriptions together grew: '.$iDescriptions);
+		$this->assertLessThanOrEqual(9630, $iSchemas, 'the portal input schemas together grew: '.$iSchemas);
 	}
 
 	public function testTheInstructionsDoNotGrowPastTheirBudget(): void

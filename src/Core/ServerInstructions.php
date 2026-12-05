@@ -314,7 +314,10 @@ final class ServerInstructions
 		}
 
 		$aBullets[] = '- An external key is the id of another object. core_class_schema names its class;'
-			."\n".'search that class for the id.';
+			."\n".'search that class for the id'
+			.($oPolicy->allowsToolset(self::TOOLSET_OBJECTS) && ServedAccess::Serves('core_object_allowed_values')
+				? ', or ask core_object_allowed_values for the ones this object may have.'
+				: '.');
 
 		return "Datamodel\n".implode("\n", $aBullets);
 	}

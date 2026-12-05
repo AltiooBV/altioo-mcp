@@ -16,6 +16,7 @@ use Altioo\iTop\Extension\MCP\Helper\ErrorReport;
 use Altioo\iTop\Extension\MCP\Helper\JsonPayload;
 use Altioo\iTop\Extension\MCP\Helper\PortalMode;
 use Altioo\iTop\Extension\MCP\Service\Access\ObjectAccess;
+use Altioo\iTop\Extension\MCP\Service\Access\AllowedValues;
 use Altioo\iTop\Extension\MCP\Service\Portal\PortalAware;
 use Altioo\iTop\Extension\MCP\Service\Read\ObjectQuery;
 use Altioo\iTop\Extension\MCP\Service\Read\ObjectSerializer;
@@ -322,7 +323,7 @@ class ObjectApplyStimulus extends AbstractMCPTool implements PortalAware
 		$aIssues = EditPolicy::RefusalsForExternalKeys($oObject, array_keys($aValidatedValues))
 			+ $oAccess->RefusalsForReach($oObject, array_keys($aValidatedValues));
 		if (!empty($aIssues)) {
-			throw ToolRefusal::Because("Failed to apply stimulus due to fields : ".implode(', ', $aIssues));
+			throw ToolRefusal::Because("Failed to apply stimulus due to fields : ".implode(', ', $aIssues).AllowedValues::ChoicesFor($oAccess, $oObject, array_keys($aIssues), $stimulus));
 		}
 
 		// Check for missing mandatory attributes before applying the stimulus, to provide a more helpful error message in this common case
@@ -365,7 +366,7 @@ class ObjectApplyStimulus extends AbstractMCPTool implements PortalAware
 		// for a transition it was never going to be allowed to complete, and
 		// learns that on a second round trip.
 		if (!empty($aMissingFillable) || !empty($aMissingBlocked)) {
-			throw ToolRefusal::Because(self::missingMandatoryMessage($stimulus, $aMissingFillable, $aMissingBlocked));
+			throw ToolRefusal::Because(self::missingMandatoryMessage($stimulus, $aMissingFillable, $aMissingBlocked).AllowedValues::ChoicesFor($oAccess, $oObject, $aMissingFillable, $stimulus));
 		}
 
 		// Before the check, because the check is what moves them: CheckToWrite()
@@ -376,7 +377,7 @@ class ObjectApplyStimulus extends AbstractMCPTool implements PortalAware
 		// iTop's own pre-write check, on top of the target-state check above:
 		// that one knows what the transition requires, this one knows what the
 		// class and its extensions require of any write.
-		DryRun::Check($oObject, "{$class}::{$id}");
+		DryRun::Check($oObject, "{$class}::{$id}", static fn (): string => AllowedValues::ChoicesFor($oAccess, $oObject, AllowedValues::EmptyKeys($oAccess, $oObject), $stimulus));
 
 		// What the check threw away, and whether it was legal in the first
 		// place. DoCheckToWrite() never asked - by the time it looked, the

@@ -63,6 +63,7 @@ class PublicSurfaceTest extends TestCase
 		'src/Helper/PortalMode.php',
 		'src/Helper/SettingNames.php',
 		'src/Helper/Settings.php',
+		'src/Service/Access/AllowedValues.php',
 		'src/Service/Access/DocumentFetch.php',
 		'src/Service/Access/ObjectAccess.php',
 		'src/Service/Audit/ReadSummary.php',

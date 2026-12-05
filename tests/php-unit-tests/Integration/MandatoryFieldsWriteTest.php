@@ -128,7 +128,7 @@ class MandatoryFieldsWriteTest extends ItopDataTestCaseAlias
 
 		foreach ([true, false] as $bSimulate) {
 			$sRefusal = $this->refusal(fn () => ObjectUpdate::execute('UserRequest', $iId, ['caller_id' => 0], $bSimulate));
-			$this->assertSame("caller_id is mandatory on this UserRequest in state 'new', so it cannot be emptied: send another value, or leave it out.", $sRefusal);
+			$this->assertStringStartsWith("caller_id is mandatory on this UserRequest in state 'new', so it cannot be emptied: send another value, or leave it out.", $sRefusal);
 
 			$aReport = json_decode((string)json_encode(ToolOutput::Decode(ObjectBulkUpdate::execute('UserRequest', [$iId], ['caller_id' => 0], $bSimulate))), true);
 			$this->assertSame('error', $aReport['objects'][0]['status']);
