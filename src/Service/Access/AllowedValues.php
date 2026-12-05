@@ -10,10 +10,12 @@ namespace Altioo\iTop\Extension\MCP\Service\Access;
 
 use Altioo\iTop\Extension\MCP\Helper\ClassRefusal;
 use Altioo\iTop\Extension\MCP\Helper\PortalMode;
+use Altioo\iTop\Extension\MCP\Service\Read\AttributeDescription;
 use Altioo\iTop\Extension\MCP\Service\Read\NameSuggestion;
 use Altioo\iTop\Extension\MCP\Service\Rights\ChangeLogReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionSearches;
+use Altioo\iTop\Extension\MCP\Service\Rights\ServedAccess;
 use AttributeExternalKey;
 use BinaryExpression;
 use DBObject;
@@ -24,6 +26,7 @@ use MetaModel;
 use ScalarExpression;
 use Throwable;
 use UserRights;
+use ValueSetObjects;
 
 /**
  * The objects iTop offers for an external key of one object (doc/adr/0027): the datamodel's own value set, bound to the
@@ -55,6 +58,9 @@ final class AllowedValues
 
 	/** How many a refusal lists before it names the tool for the rest. */
 	public const IN_A_REFUSAL = 10;
+
+	/** What the schema says of a key the datamodel limits, where this tool is served. */
+	public const HINT_LIMITED = 'The datamodel limits this key to some of the target class, for the object it is on: core_object_allowed_values lists the ones this object may have, then pass the id.';
 
 	/** How many refusals of one request carry a list: a bulk call refuses a row at a time, and a hundred lists would bury the answer. */
 	public const REFUSALS_LISTED = 3;
@@ -147,6 +153,58 @@ final class AllowedValues
 		return null;
 	}
 
+	/**
+	 * A class as `DatamodelReader::Describe()` describes it, with each key the datamodel limits to some objects of its class
+	 * (the agents of the ticket's team, the services of the organisation's contracts) pointed at `core_object_allowed_values`
+	 * where it says "search the target class" (profile pass 2026-12-04, PF-4).
+	 *
+	 * Said only where the tool is served and would answer for that very field ({@see Refusal()}): a schema that names a tool
+	 * the caller was not given sends it nowhere (review 2026-11-23, C7), and one that sends it to a field the tool answers
+	 * as unknown shows that something about the key was excluded (ADR 0012). A key of the whole class keeps its hint.
+	 *
+	 * @param array<string, mixed> $aDescribed
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function PointKeys(string $sClass, array $aDescribed): array
+	{
+		if (!ServedAccess::Serves('core_object_allowed_values')) {
+			return $aDescribed;
+		}
+
+		foreach (['attributes', 'derived'] as $sBlock) {
+			if (!is_array($aDescribed[$sBlock] ?? null)) {
+				continue; // not asked for, or an empty object
+			}
+			foreach ($aDescribed[$sBlock] as $sAttCode => $aAttribute) {
+				if (($aAttribute['valuesHint'] ?? null) === AttributeDescription::HINT_SEARCH
+					&& self::isLimited($sClass, (string)$sAttCode)
+					&& self::Refusal($sClass, (string)$sAttCode) === null) {
+					$aDescribed[$sBlock][$sAttCode]['valuesHint'] = self::HINT_LIMITED;
+				}
+			}
+		}
+
+		return $aDescribed;
+	}
+
+	/** Whether the datamodel limits an external key to some objects of its class: its filter is more than the whole class. */
+	private static function isLimited(string $sClass, string $sAttCode): bool
+	{
+		try {
+			$oAttDef = MetaModel::GetAttributeDef($sClass, $sAttCode);
+			$oValues = $oAttDef->GetValuesDef();
+			if (!$oAttDef instanceof AttributeExternalKey || !$oValues instanceof ValueSetObjects) {
+				return false;
+			}
+			$sFilter = strtolower(trim((string)preg_replace('/\s+/', ' ', (string)$oValues->GetFilterExpression())));
+
+			return $sFilter !== strtolower('SELECT '.$oAttDef->GetTargetClass());
+		} catch (Throwable $e) {
+			return false;
+		}
+	}
+
 	/** Whether the objects of a class are given a name here: not when it is made of what the operator excluded. */
 	public static function IsNamed(string $sTarget): bool
 	{
@@ -205,7 +263,7 @@ final class AllowedValues
 				return [$aRows, true];
 			}
 			$aRows[] = $bNamed
-				? ['id' => (int)$oReadable->GetKey(), 'friendlyname' => $oReadable->GetName()]
+				? ['id' => (int)$oReadable->GetKey(), 'friendlyname' => $oReadable->GetRawName()]
 				: ['id' => (int)$oReadable->GetKey()];
 		}
 
@@ -244,10 +302,10 @@ final class AllowedValues
 				continue; // a refusal is not made worse by a list that could not be had
 			}
 			if ($aRows === []) {
-				$aSentences[] = "'{$sAttCode}' accepts no object for this one.";
+				$aSentences[] = "'{$sAttCode}' accepts no object for this one: ".self::whyNone($oAccess, $oObject, $sAttCode, $sStimulus).'.';
 				continue;
 			}
-			$aSentences[] = "'{$sAttCode}' accepts".($bMore ? ', among others,' : '').': '
+			$aSentences[] = "'{$sAttCode}' accepts".($bMore ? ', among others' : '').': '
 				.implode(', ', array_map(static fn (array $aRow): string => isset($aRow['friendlyname']) ? $aRow['id'].' ('.self::oneLine($aRow['friendlyname']).')' : (string)$aRow['id'], $aRows)).'.';
 		}
 		if ($aSentences === []) {
@@ -258,6 +316,40 @@ final class AllowedValues
 		}
 
 		return ' '.implode(' ', $aSentences).' core_object_allowed_values lists them all and narrows by name.';
+	}
+
+	/**
+	 * Why a key accepts no object for this one, in the words that end "accepts no object for this one: ": a key it is
+	 * limited by that holds nothing yet (the agents are those of the team, and there is no team), or else that nothing
+	 * matches the datamodel's filter (the services are those of the organisation's contracts, and it has none).
+	 *
+	 * A key is named only where the caller could be told of it anywhere: not excluded, readable, and in portal mode one
+	 * of the fields the portal's form lets the user set (doc/adr/0012, doc/adr/0004). Only an external key is: another
+	 * empty field the datamodel declares is not known to be why, and a wrong reason is worse than the general one.
+	 */
+	private static function whyNone(ObjectAccess $oAccess, DBObject $oObject, string $sAttCode, string $sStimulus): string
+	{
+		$sGeneral = 'none matches its filter';
+		$sClass = get_class($oObject);
+		$aUnset = [];
+		try {
+			foreach (MetaModel::GetAttributeDef($sClass, $sAttCode)->GetPrerequisiteAttributes($sClass) as $sDependency) {
+				if (!is_string($sDependency)
+					|| !MetaModel::IsValidAttCode($sClass, $sDependency)
+					|| !MetaModel::GetAttributeDef($sClass, $sDependency)->IsExternalKey()
+					|| $oObject->HasAValue($sDependency)
+					|| ExclusionPolicy::ExcludesAttribute($sClass, $sDependency)
+					|| UserRights::IsActionAllowedOnAttribute($sClass, $sDependency, UR_ACTION_READ) === UR_ALLOWED_NO
+					|| (PortalMode::Current() !== null && $oAccess->RefusalToSet($oObject, [$sDependency => null], $sStimulus) !== null)) {
+					continue;
+				}
+				$aUnset[] = $sDependency;
+			}
+		} catch (Throwable $e) {
+			return $sGeneral;
+		}
+
+		return $aUnset === [] ? $sGeneral : 'it depends on '.implode(' and ', $aUnset).', not set yet';
 	}
 
 	/**

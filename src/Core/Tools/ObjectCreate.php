@@ -18,6 +18,7 @@ use Altioo\iTop\Extension\MCP\Helper\PortalMode;
 use Altioo\iTop\Extension\MCP\Service\Access\ObjectAccess;
 use Altioo\iTop\Extension\MCP\Service\Access\AllowedValues;
 use Altioo\iTop\Extension\MCP\Service\Portal\PortalAware;
+use Altioo\iTop\Extension\MCP\Service\Read\ClassCatalog;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessGrants;
 use Altioo\iTop\Extension\MCP\Service\Rights\WriteCap;
 use Altioo\iTop\Extension\MCP\Service\Rights\ChangeLogReservation;
@@ -218,7 +219,7 @@ class ObjectCreate extends AbstractMCPTool implements PortalAware
 		}
 
 		if (MetaModel::IsAbstract($class)) {
-			throw ToolRefusal::Because("Cannot create an instance of abstract class '{$class}'.");
+			throw ToolRefusal::Because(ClassCatalog::AbstractCreateRefusal($class));
 		}
 		if (!UserRights::IsActionAllowed($class, UR_ACTION_CREATE)) {
 			throw ToolRefusal::Because("Access denied: cannot create objects of class '{$class}'.");

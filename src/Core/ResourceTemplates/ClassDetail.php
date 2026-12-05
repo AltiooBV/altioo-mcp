@@ -12,6 +12,7 @@ use Altioo\iTop\Extension\MCP\Api\AbstractMCPResourceTemplate;
 use Altioo\iTop\Extension\MCP\Api\ResourceOutput;
 use Altioo\iTop\Extension\MCP\Core\Tools\ClassSchema as ClassSchemaTool;
 use Altioo\iTop\Extension\MCP\Helper\ClassRefusal;
+use Altioo\iTop\Extension\MCP\Service\Access\AllowedValues;
 use Altioo\iTop\Extension\MCP\Service\Read\DatamodelReader;
 use Mcp\Schema\Annotations;
 use Mcp\Schema\Enum\Role;
@@ -79,6 +80,6 @@ class ClassDetail extends AbstractMCPResourceTemplate
 			throw ResourceRefusal::Because(ClassRefusal::Unreadable($sClass));
 		}
 
-		return ResourceOutput::Json(DatamodelReader::Describe($sClass));
+		return ResourceOutput::Json(AllowedValues::PointKeys($sClass, DatamodelReader::Describe($sClass)));
 	}
 }
