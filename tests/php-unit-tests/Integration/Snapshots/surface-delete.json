@@ -1,6 +1,6 @@
 {
     "_about": "What a client is served, compared by tests/php-unit-tests/Integration/ToolSurfaceSnapshotTest.php. Regenerate, read the diff, commit: see CONTRIBUTING.md.",
-    "generated": "2026-12-03",
+    "generated": "2026-12-04",
     "sdk": "v0.10.0",
     "surface": {
         "protocolVersion": "2025-06-18",
@@ -427,7 +427,7 @@
             {
                 "name": "core_my_open_tickets",
                 "title": "My Open Tickets",
-                "description": "List the open tickets assigned to the current user or submitted by them.",
+                "description": "List the open tickets the current user is the caller of, not those assigned to them.",
                 "arguments": []
             }
         ]
