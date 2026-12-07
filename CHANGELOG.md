@@ -57,6 +57,26 @@ entry itself, not left to be inferred from it.
 
 ### Changed
 
+- **The server instructions are 2,000 characters at most, and what concerns one tool is in that tool's description**
+  (profile pass of 2026-12-04, PF-8: the Claude desktop app keeps about 2,050, so the date format, the "Writing"
+  section, history and the prompts were lost). Console text for an unrestricted caller: about 3,800 → 1,460; portal:
+  about 3,900 → 1,840; the longest case (portal, advisory) 1,970. The security paragraphs still open the text. What
+  moved, and where:
+  - the date format and the RFC 3339 conversion → `core_object_create`, `core_object_update`, the two bulk writes,
+    `core_object_apply_stimulus`, the two searches and `core_object_count`;
+  - the @mention format and its limits → `core_object_update` and `core_object_bulk_update` (a mention class the
+    operator excluded is no longer named);
+  - the deletion plan → `core_object_delete` and `core_object_bulk_delete`;
+  - history and "created by" → `core_object_history` and `core_object_get`, which already said it;
+  - OQL's missing ORDER BY, output fields and counting → the search tools; external keys → `core_class_schema`;
+  - in portal mode, the lists → `core_portal_list`, and the create action and "search the answers first" →
+    `core_object_create`.
+
+  Tool descriptions are shorter overall (console: 16.2 KB → 12 KB), and no description or input schema names a
+  transition, a profile or a stock ticket class as an example any more. `core_object_search_by_class` and
+  `core_object_search_by_oql` now say they **list** objects, anyone's: a search for "all open requests" brought only
+  `core_my_open_tickets` (PF-3), which now says it is the user's own. Pinned surface hashes move.
+
 - **`core_my_open_tickets` means the tickets where you are the caller** (client review of 2026-12-04, decided the same day). **A behaviour change: tickets assigned to you no longer appear.** The console recipe (the prompt and its tool twin) searches `caller_id = :current_contact_id` and `operational_status = 'ongoing'`, no longer `agent_id` or `caller_id`; its description says so, and it presents who each ticket is assigned to (when `agent_id` is readable and not excluded) instead of the requester, who is you. It is now offered only when `caller_id` is declared, readable and not excluded: an instance that hides `caller_id` and serves `agent_id` loses it. For your own queue, `core_object_search_by_oql` with `agent_id = :current_contact_id` is the call, as before. Portal mode is unchanged (it is already your own requests, from the portal's lists).
 - **An account is served fewer tools: a tool that writes an object is served only when some class would let the account use it** (profile pass 2026-12-04, PF-9; decided by Guy Couronne, [ADR 0028](doc/adr/0028-a-write-tool-is-served-only-where-some-class-lets-the-account-use-it.md)).
   In console mode, `core_object_create`, `_bulk_create`, `_update`, `_bulk_update`, `_delete`, `_bulk_delete`,

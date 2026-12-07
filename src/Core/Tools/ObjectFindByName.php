@@ -94,8 +94,8 @@ class ObjectFindByName extends AbstractMCPTool
 
 	public function getDescription(): ?string
 	{
-		return 'Find iTop objects by free text, the way the console\'s global search does: the words are matched against every searchable attribute of every class the user may read, and the matching objects are returned with the class they belong to. This is the tool to start from when you know what something is called but not which class holds it - take the class from the result and pass it to core_object_get or core_class_schema. Several words are matched as AND. Wrap the text in double quotes to match it as one phrase. Narrow with class when you already know it, which is faster and searches that class and its subclasses only. '
-			.'The limit is filled class by class in datamodel order, not by relevance - iTop\'s full-text search has no ranking - so a common word can fill the page from the first classes searched and never reach the rest. Check truncated, which says so along with how many classes were reached.';
+		return 'Free-text search, as the console\'s global search: the words (AND; double-quote a phrase) are matched against every searchable attribute of every class the user may read. Start here when you know what something is called but not its class. class narrows to a class and its subclasses, which is faster. '
+			.'The limit is filled class by class, not by relevance, so a common word can fill it from the first classes: check truncated.';
 	}
 
 	public function getAnnotations(): ?ToolAnnotations
@@ -120,7 +120,7 @@ class ObjectFindByName extends AbstractMCPTool
 				],
 				'class'         => [
 					'type'        => 'string',
-					'description' => 'Restrict the search to this class and its subclasses, e.g. "Server". Empty (the default) searches every searchable class, which is slower. Call core_class_list to find a class name.',
+					'description' => 'Restrict the search to this class and its subclasses. Empty (the default) searches every searchable class, which is slower. Call core_class_list to find a class name.',
 					'default'     => '',
 				],
 				'limit'         => [

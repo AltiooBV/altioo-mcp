@@ -58,9 +58,10 @@ if the user is allowed into two portals, give each its own entry with `?portal_i
 4,096 characters of a server's instructions and says so in its docs and its log. The Claude desktop app's
 Code tab was seen on 2026-11-23 to keep about 2,050, ending mid-word. Neither figure is a constant: they
 are the clients' and can change with their versions. The extension is written for the smaller one: the
-security paragraph comes first and whole inside the first 2,000 characters, and the whole block stays under
-4,096 for every combination of toolsets in both modes (`ServerInstructionsTest`). A client that cuts earlier
-still loses the tail, so `core_instructions` returns the block in full on request.
+security paragraphs come first, and the whole block is 2,000 characters at most for every combination of
+toolsets in both modes (`ServerInstructionsTest`); a pack's own paragraph comes after and is not counted.
+What concerns one tool is in that tool's description. A client that cuts earlier still loses the tail, so
+`core_instructions` returns the block in full on request.
 
 **Prompts and resources are the user's, not the model's.** The extension's prompts (for example
 `core_my_open_tickets`) are listed by Claude Code as slash commands, `/mcp__<server>__<prompt>`, where

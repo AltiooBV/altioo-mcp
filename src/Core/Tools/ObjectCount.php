@@ -115,10 +115,11 @@ class ObjectCount extends AbstractObjectSearch implements PortalAware
 	public function getDescription(): ?string
 	{
 		if (PortalMode::Current() !== null) {
-			return 'Count the rows of one of the portal\'s lists, and optionally per value of one or two of the columns it shows. A number without paging every row: list "ongoing-tickets-for-portal-user" with group_by ["status"] is open requests per status. A column only some kinds of row have (a ticket list\'s status or priority) is counted kind by kind: each group names its class, and the total is of the kinds counted. Call core_class_list for the lists; core_portal_list rows show their columns.';
+			return 'Count the rows of one of the portal\'s lists, and optionally per value of one or two of the columns it shows. A number without paging every row: list "ongoing-tickets-for-portal-user" with group_by ["status"] is open requests per status. A column only some kinds of row have is counted kind by kind: each group names its class, and the total is of the kinds counted. Call core_class_list for the lists; core_portal_list rows show their columns.';
 		}
 
-		return 'Count the objects of a class that match, and optionally per value of one or two attributes: "open tickets per team" without paging every ticket. Give class and filters, or an OQL query. Only attributes you may read, of simple types, can be grouped by.';
+		return 'Count the objects of a class that match, optionally per value of one or two attributes, without paging them. Give class and filters, or an OQL query. Only attributes you may read, of simple types, can be grouped by. '
+			.FilterDate::InstanceHint(true);
 	}
 
 	#[\Override]

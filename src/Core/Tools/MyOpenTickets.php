@@ -53,7 +53,7 @@ class MyOpenTickets extends AbstractMCPTool implements PortalAware
 	{
 		return 'Give the recipe for listing '
 			.(PortalMode::Current() !== null ? MyOpenTicketsPrompt::PORTAL_RETURNS : MyOpenTicketsPrompt::RETURNS)
-			.': the call to make, worded for this instance. The prompt of this name, for a client that offers no prompts. Runs nothing. No arguments.';
+			.': the call to make, for this instance. Only the user\'s own: for anyone else\'s, search. The prompt of this name, as a tool; runs nothing.';
 	}
 
 	#[\Override]

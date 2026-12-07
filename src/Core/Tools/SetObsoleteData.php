@@ -69,9 +69,9 @@ class SetObsoleteData extends AbstractMCPTool
 	public function getDescription(): ?string
 	{
 		return 'Turn the calling user\'s "Show obsolete data" preference on or off. '
-			.'Obsolete objects are left out of search results while it is off, which is the default; a read by id returns one either way. '
-			.'This is a stored preference on the account, not a per-call switch: it persists, and it is the same setting the console reads, so turning it on changes what that user sees there too. '
-			.'core_current_user reports the current value. To include archived objects instead - a different notion - use the archived argument of the search tools.';
+			.'While off, the default, searches leave obsolete objects out; a read by id returns one either way. '
+			.'It is a stored preference of the account, the console\'s too: it persists and changes what the user sees there. '
+			.'core_current_user reports it. Archived objects are another notion: the archived argument of the search tools.';
 	}
 
 	public function getAnnotations(): ?ToolAnnotations

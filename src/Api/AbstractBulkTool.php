@@ -90,7 +90,7 @@ abstract class AbstractBulkTool extends AbstractMCPTool
 		return [
 			'class' => [
 				'type'        => 'string',
-				'description' => 'iTop class name (e.g. UserRequest, Server). Call core_class_list to find the class name. Every id must be an object of this exact class.',
+				'description' => 'iTop class name, from core_class_list. Every id must be an object of this exact class.',
 			],
 			'ids'   => [
 				'type'        => 'array',

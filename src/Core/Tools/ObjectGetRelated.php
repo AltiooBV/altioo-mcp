@@ -71,11 +71,9 @@ class ObjectGetRelated extends AbstractMCPTool
 
 	public function getDescription(): ?string
 	{
-		return 'Walk a relation from one iTop object, e.g. impact analysis on CIs. The codes depend on the datamodel: core_class_schema lists the class\'s codes, their directions ("down", "up") and what each means; '
-			.'others are refused with the valid ones. '
-			.'The answer is a graph: "objects" maps keys like Server::12 to class, id and friendlyname, "relations" is a list of {from, to} over those keys and the source, "summary" counts per class ("Server=2"). '
-			.'Each hop is one level of depth. The source is not in objects or summary, an object reached twice appears once, and an edge back to the source is a loop. '
-			.'"truncated" is true when a class was held back for want of bulk read on it, and "withheld" then names it: what came back is what you may see, not what exists. Do not report an impact analysis as complete while truncated is true.';
+		return 'Walk a relation from one object, e.g. for impact analysis. core_class_schema lists the class\'s relation codes, directions ("down", "up") and meaning; others are refused with the valid ones. '
+			.'Answers a graph: "objects" maps Class::id keys to class, id and friendlyname, "relations" lists {from, to} over those keys and the source, "summary" counts per class. Each hop is one level of depth; the source is not in objects or summary. '
+			.'"truncated" means a class was held back for want of bulk read, named in "withheld": do not report the analysis as complete then.';
 	}
 
 	public function getAnnotations(): ?ToolAnnotations
@@ -96,7 +94,7 @@ class ObjectGetRelated extends AbstractMCPTool
 			'properties' => [
 				'class'     => [
 					'type'        => 'string',
-					'description' => 'iTop class of the source object (e.g. Server, ApplicationSolution).',
+					'description' => 'iTop class of the source object.',
 				],
 				'id'        => [
 					'type'        => 'integer',
