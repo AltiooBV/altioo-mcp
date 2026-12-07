@@ -89,10 +89,9 @@ class ServedToolNamesTest extends TestCase
 		$this->assertStringContainsString('core_portal_list rows show their columns', $oSource);
 	}
 
-	public function testTheInstructionsNameHistoryOnlyWhenItIsServed(): void
+	public function testTheConsoleReadNamesHistoryOnlyWhenItIsServed(): void
 	{
-		$oPolicy = \Altioo\iTop\Extension\MCP\Service\Rights\AccessPolicy::Unrestricted();
-		$fText = static fn (): string => \Altioo\iTop\Extension\MCP\Core\ServerInstructions::Text($oPolicy, 'Y-m-d H:i:s', 'Y-m-d');
+		$fText = static fn (): string => (string)(new \Altioo\iTop\Extension\MCP\Core\Tools\ObjectGet())->getDescription();
 
 		$this->serve(['core_object_get']);
 		$this->assertStringNotContainsString('core_object_history', $fText());
