@@ -78,7 +78,7 @@ class ObjectHistory extends AbstractMCPTool implements PortalAware
 			return self::PORTAL_DESCRIPTION;
 		}
 
-		return 'Report what iTop recorded happening to one object: each change with its date, the user who made it, the attribute affected and the values before and after. This is the only place creation and update attribution exists - iTop keeps no "created by" or "last updated" field on an object - so read it to answer when something was opened, who last touched it, or why a value is what it is. Newest first. Narrow to one attribute with att_code, using the codes core_class_schema reports. Case-log entries are included, which the console shows separately rather than in its history panel. A text field gives its previous text as \'from\' and no \'to\'; a link set change names the object in "link", an attachment its file and id in "attachment". An entry has change_id and origin; one made by your own MCP call also has tool and comment. has_more and next_offset page on. Only what iTop tracked is here: an attribute excluded from tracking, and anything written outside iTop, leaves no record.';
+		return 'What iTop recorded happening to one object, newest first: each change\'s date, user, attribute and values before and after. This is the only place "created by" and "last updated" exist, so read it for when something was opened, who last touched it or why a value is what it is. att_code narrows to one attribute. Case-log entries are included. A text field gives its previous text as \'from\' and no \'to\'; a link set change names the object in "link", an attachment its file and id in "attachment". An entry has change_id and origin; one made by your own MCP call also has tool and comment. has_more and next_offset page on. Untracked attributes and writes outside iTop leave no record, so an empty history proves nothing.';
 	}
 
 	/** What this tool is to a portal-mode connection, which has no class schema. */
@@ -102,7 +102,7 @@ class ObjectHistory extends AbstractMCPTool implements PortalAware
 			'properties' => [
 				'class'    => [
 					'type'        => 'string',
-					'description' => 'iTop class name (e.g. UserRequest, Server). Call core_class_list to find the class name.',
+					'description' => 'iTop class name, from core_class_list.',
 				],
 				'id'       => [
 					'type'        => 'integer',

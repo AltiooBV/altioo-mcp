@@ -141,7 +141,7 @@ final class OutputFields
 	{
 		return [
 			'type'        => 'string',
-			'description' => 'Comma-separated attribute codes to return, e.g. "title, status, agent_id". "'.self::ALL_FIELDS.'" returns every readable attribute, which is large - ask for what you need. Call core_class_schema for the codes. Always returned whatever you ask for: the id, and whether the object is archived or obsolete - a row described by the fields you named would otherwise look the same whether it is live or soft-deleted.',
+			'description' => 'Comma-separated attribute codes to return, e.g. "title, status". "'.self::ALL_FIELDS.'" returns every readable attribute, which is large; long texts, case logs and link sets are cut unless named. Call core_class_schema for the codes. Always returned whatever you ask for: the id, and whether the object is archived or obsolete - a row described by the fields you named would otherwise look the same whether it is live or soft-deleted.',
 			'default'     => $sDefault,
 		];
 	}

@@ -64,17 +64,17 @@ class ObjectGet extends AbstractMCPTool implements PortalAware
 				.(ServedAccess::Serves('core_object_history') ? ' core_object_history gives what changed, where the portal shows history.' : '');
 		}
 
-		return 'Retrieve a single iTop object by its class and ID. Returns all readable attributes, plus an audit block saying when the object was created and when it was last changed, with the user behind each: iTop keeps no such field on the object itself. It also reports what may be done to this object now - the update and delete gates answered for this object rather than for its class'
-			.(ServedAccess::ServesWrites() ? ', and the stimuli its current state accepts, which is what core_object_apply_stimulus will take.' : '.')
-			.(ServedAccess::Serves('core_object_history') ? ' Call core_object_history for the full record of what changed.' : '')
-			.' Files attached to an object are not attributes of it: they are Attachment objects pointing back at it, so core_object_search_by_class on Attachment with item_class and item_id lists them.';
+		return 'Read one object by class and id: every readable attribute, an audit block saying when it was created and last changed and by whom (iTop keeps no such field on the object), and what may be done to this object now - update and delete'
+			.(ServedAccess::ServesWrites() ? ', and the stimuli its state accepts for core_object_apply_stimulus.' : '.')
+			.(ServedAccess::Serves('core_object_history') ? ' core_object_history has the full record.' : '')
+			.' Attached files are Attachment objects: core_object_search_by_class on Attachment with item_class and item_id lists them.';
 	}
 
 	/** What this tool is to a portal-mode connection, which has no class schema yet and no attachment search. */
-	private const PORTAL_DESCRIPTION = 'Read one object this user\'s portal shows them: the fields of its view form for the object as it is now (output_fields narrows them), the attachments listed beside it, and what they may do to it now - its rights, the stimuli its current state accepts (for core_object_apply_stimulus), and the fields its edit form lets them set (settable_fields, for core_object_update). class and id come from a row of core_portal_list; a parent class such as Ticket is fine, and the answer names the class the object is.';
+	private const PORTAL_DESCRIPTION = 'Read one object this user\'s portal shows them: the fields of its view form for the object as it is now (output_fields narrows them), the attachments listed beside it, and what they may do to it now - its rights, the stimuli its current state accepts (for core_object_apply_stimulus), and the fields its edit form lets them set (settable_fields, for core_object_update). class and id come from a row of core_portal_list; a parent class is fine, and the answer names the class the object is.';
 
 	/** The same, for a connection served no tool that changes an object: no state change, no settable field (review 2026-11-23, C5). */
-	private const PORTAL_DESCRIPTION_READ_ONLY = 'Read one object this user\'s portal shows them: the fields of its view form for the object as it is now (output_fields narrows them) and the attachments listed beside it. class and id come from a row of core_portal_list; a parent class such as Ticket is fine, and the answer names the class the object is.';
+	private const PORTAL_DESCRIPTION_READ_ONLY = 'Read one object this user\'s portal shows them: the fields of its view form for the object as it is now (output_fields narrows them) and the attachments listed beside it. class and id come from a row of core_portal_list; a parent class is fine, and the answer names the class the object is.';
 
 	public function getAnnotations(): ?ToolAnnotations
 	{
@@ -94,7 +94,7 @@ class ObjectGet extends AbstractMCPTool implements PortalAware
 			'properties' => [
 				'class'   => [
 					'type'        => 'string',
-					'description' => 'iTop class name (e.g. UserRequest, Server). Call core_class_list to find the class name.',
+					'description' => 'iTop class name, from core_class_list.',
 				],
 				'id'  => [
 					'type'        => 'integer',

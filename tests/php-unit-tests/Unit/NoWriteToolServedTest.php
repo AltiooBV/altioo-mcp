@@ -52,7 +52,7 @@ class NoWriteToolServedTest extends TestCase
 	{
 		$this->withheld(ServedAccess::WRITES_BY_SCOPE);
 
-		foreach (['console' => ServerInstructions::Text(AccessPolicy::Unrestricted(), 'Y-m-d H:i:s', 'Y-m-d'), 'portal' => ServerInstructions::PortalText('itop-portal')] as $sMode => $sText) {
+		foreach (['console' => ServerInstructions::Text(AccessPolicy::Unrestricted()), 'portal' => ServerInstructions::PortalText('itop-portal')] as $sMode => $sText) {
 			$iSecurity = strpos($sText, 'Security');
 			$iAccess = strpos($sText, "Access\n- No tool that creates or changes an object");
 			$this->assertSame(0, $iSecurity, $sMode);
@@ -86,7 +86,7 @@ class NoWriteToolServedTest extends TestCase
 	public function testTheAccountsOwnProfilesAreNamedWhenTheyAreWhy(): void
 	{
 		$this->withheld(ServedAccess::WRITES_BY_RIGHTS);
-		$sText = ServerInstructions::Text(AccessPolicy::Unrestricted(), 'Y-m-d H:i:s', 'Y-m-d');
+		$sText = ServerInstructions::Text(AccessPolicy::Unrestricted());
 
 		$this->assertSame(0, strpos($sText, 'Security'));
 		$this->assertStringContainsString("Access\n- No tool that creates or changes an object is served on this connection: the iTop profiles of", $sText);
@@ -127,16 +127,12 @@ class NoWriteToolServedTest extends TestCase
 		$this->withheld(ServedAccess::WRITES_BY_SCOPE);
 		$sText = (string)preg_replace('/\s+/', ' ', ServerInstructions::PortalText('itop-portal'));
 
-		$this->assertStringContainsString('the classes and lists this user\'s portal offers. core_class_schema', $sText);
-		$this->assertStringContainsString('A list with a parent is one level under that list. There is no other navigation.', $sText);
-		$this->assertStringContainsString('(FAQ, knowledge base), search it and offer what it holds.', $sText);
+		$this->assertStringContainsString('its classes and lists. Start there', $sText);
 
 		$this->withheld(null);
 		$sText = (string)preg_replace('/\s+/', ' ', ServerInstructions::PortalText('itop-portal'));
 
-		$this->assertStringContainsString('the classes and lists this user\'s portal offers, with its create actions and state changes (and the states they apply in).', $sText);
-		$this->assertStringContainsString('one level under that list; a create action with a from_list starts from a row of that list. There is no other navigation.', $sText);
-		$this->assertStringContainsString('search it before creating a request and offer what it holds; create one only if the user still wants it.', $sText);
+		$this->assertStringContainsString('its classes and lists, create actions and state changes. Start there', $sText);
 	}
 
 	public function testTheControlIsUnchangedWhenAWriteToolIsServed(): void
@@ -154,10 +150,9 @@ class NoWriteToolServedTest extends TestCase
 	{
 		foreach ([ServedAccess::WRITES_BY_SCOPE, ServedAccess::WRITES_BY_SETTINGS, ServedAccess::WRITES_BY_RIGHTS, ServedAccess::WRITES_BY_OTHER] as $sWhy) {
 			$this->withheld($sWhy);
-			foreach (['console' => ServerInstructions::Text(AccessPolicy::Unrestricted(), 'Y-m-d H:i:s', 'Y-m-d', ['core_my_open_tickets'], 5, ['Person', 'Team'], true), 'portal' => ServerInstructions::PortalText('a-portal-with-a-longer-id')] as $sMode => $sText) {
+			foreach (['console' => ServerInstructions::Text(AccessPolicy::Unrestricted(), ['core_my_open_tickets'], true), 'portal' => ServerInstructions::PortalText('a-portal-with-a-longer-id')] as $sMode => $sText) {
 				$this->assertSame(0, strpos($sText, ServerInstructions::SECURITY));
-				$this->assertLessThan(4096, strlen($sText), $sMode.' '.$sWhy);
-				$this->assertLessThan(2000, strpos($sText, 'Access') + 600, $sMode.' '.$sWhy.': the block is too far in to survive the 2,050 cut');
+				$this->assertLessThanOrEqual(2000, strlen($sText), $sMode.' '.$sWhy);
 			}
 		}
 	}

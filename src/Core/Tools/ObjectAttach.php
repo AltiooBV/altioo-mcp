@@ -144,7 +144,7 @@ class ObjectAttach extends AbstractMCPTool implements PortalAware
 			// The portal attaches files as attachments only, and its client reads the
 			// descriptions of every tool each time: said once, short.
 			unset($aSchema['properties']['att_code']);
-			$aSchema['properties']['class']['description'] = 'Class of the object, e.g. UserRequest.';
+			$aSchema['properties']['class']['description'] = 'Class of the object.';
 			$aSchema['properties']['id']['description'] = 'Its ID.';
 			$aSchema['properties']['filename']['description'] = 'Name the file is stored under, e.g. invoice.pdf.';
 			$aSchema['properties']['content_base64']['description'] = 'The file, base64-encoded; content you already hold.';
@@ -162,7 +162,7 @@ class ObjectAttach extends AbstractMCPTool implements PortalAware
 			'properties' => [
 				'class'          => [
 					'type'        => 'string',
-					'description' => 'iTop class of the object to attach the file to, e.g. UserRequest.',
+					'description' => 'iTop class of the object to attach the file to.',
 				],
 				'id'             => [
 					'type'        => 'integer',
@@ -183,7 +183,7 @@ class ObjectAttach extends AbstractMCPTool implements PortalAware
 				],
 				'att_code'       => [
 					'type'        => 'string',
-					'description' => 'Blob attribute to set on the object itself, replacing what it holds. Leave it out to add an Attachment instead, which is what the console\'s Attachments tab does and what a ticket usually wants.',
+					'description' => 'Blob attribute to set on the object itself, replacing what it holds. Leave it out to add an Attachment instead, which is what the console\'s Attachments tab does.',
 				],
 				'simulate'       => DryRun::SimulateSchemaProperty('store the file'),
 				'comment'        => ChangeTracking::CommentSchemaProperty('the file is being attached'),

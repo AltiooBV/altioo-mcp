@@ -66,7 +66,7 @@ class CurrentUser extends AbstractMCPTool implements PortalAware
 			return self::PORTAL_DESCRIPTION;
 		}
 
-		return 'Report '.self::RETURNS.'. Read this before answering anything phrased as "me", "my tickets" or "assigned to me", rather than asking the user who they are. The contact id it returns is what ties the caller to objects: pass it as the value of a person or team attribute in core_object_search_by_class, or in a core_object_search_by_oql query. Every other tool here already runs as this user, so this also reports whose rights an "access denied" was about. It also reports the toolsets this session is served: if something you expected is not in your tool list, check that before concluding this server does not have it.';
+		return 'Report '.self::RETURNS.'. Read this before answering anything about "me" or "mine" rather than asking who they are: the contact id is what ties them to objects, as a filter value in core_object_search_by_class, or in a core_object_search_by_oql query. It also tells whose rights an "access denied" was about, and the toolsets served: check them before concluding something is missing.';
 	}
 
 	/** What this tool is to a portal-mode connection, which has no OQL and no console search. */

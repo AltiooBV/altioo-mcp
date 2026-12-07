@@ -77,12 +77,12 @@ class ObjectAllowedValues extends AbstractMCPTool implements PortalAware
 	#[\Override]
 	public function getDescription(): ?string
 	{
-		return 'List the objects the console would offer for one external key of one object, to propose to the person: the agents a ticket may be assigned to, the services of its organisation. '
-			.'The datamodel narrows the list by the object\'s other fields (an agent_id by its team_id), so say which object: id for an existing one, values for the fields of one being created, both for an existing one with changes pending'
+		return 'List the objects the console would offer for one external key of one object, to propose to the person. '
+			.'The list depends on the object\'s other fields, so say which object: id for an existing one, values for one being created, both for pending changes'
 			.(PortalMode::Current() === null ? '' : ' (for a new one, the portal\'s create action: action and from_id, as core_object_create takes them)')
-			.'; stimulus lists what that transition\'s form would offer, since a field a state locks is often set by one (agent_id by ev_assign). '
-			.'Answers id and friendlyname, the class they are of, and "more" when the limit cut the list; contains narrows by name. Only objects this account may read are listed. '
-			.'Pass the id you are given to core_object_update or core_object_apply_stimulus. core_class_schema lists the values of an enum itself.';
+			.'; stimulus gives what that transition\'s form would offer, as a field a state locks is often set by one. '
+			.'Answers id and friendlyname, their class, and "more" when the limit cut the list. Only objects this account may read. '
+			.'core_class_schema lists the values of an enum.';
 	}
 
 	#[\Override]
@@ -124,11 +124,11 @@ class ObjectAllowedValues extends AbstractMCPTool implements PortalAware
 			'properties' => [
 				'class'     => [
 					'type'        => 'string',
-					'description' => 'Class of the object, e.g. UserRequest.',
+					'description' => 'Class of the object.',
 				],
 				'attribute' => [
 					'type'        => 'string',
-					'description' => 'An external key of the class, e.g. agent_id. core_class_schema says which attributes are keys and what they point at.',
+					'description' => 'An external key of the class. core_class_schema says which attributes are keys and what they point at.',
 				],
 				'id'        => [
 					'type'        => 'integer',
@@ -137,12 +137,12 @@ class ObjectAllowedValues extends AbstractMCPTool implements PortalAware
 				],
 				'values'    => [
 					'type'                 => JsonPayload::MAP_TYPE,
-					'description'          => 'Attribute code => value for the fields that narrow the list, e.g. {"team_id": 7}: on top of the existing object, or all of the new one. Nothing is saved.',
+					'description'          => 'Attribute code => value for the fields that narrow the list, on top of the existing object, or all of the new one. Nothing is saved.',
 					'additionalProperties' => true,
 				],
 				'stimulus'  => [
 					'type'        => 'string',
-					'description' => 'With id: the stimulus whose form is offering the field, e.g. ev_assign.',
+					'description' => 'With id: the stimulus whose form is offering the field.',
 				],
 				'contains'  => [
 					'type'        => 'string',

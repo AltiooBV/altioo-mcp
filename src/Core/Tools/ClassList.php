@@ -64,9 +64,9 @@ class ClassList extends AbstractMCPTool implements PortalAware
 		}
 
 		return 'List '.self::RETURNS.'. '
-			.'A full datamodel holds several hundred, so narrow it: category "bizmodel" keeps the business objects and drops the technical ones, filter matches name, label or description, and may keeps the classes this user may act on - may="create" answers "what can I create here" in one call. '
-			.'A class returned under may carries all eight rights grades, not only the one asked for; may="*" reports that block on every class and drops none. '
-			.'Call core_class_schema next for the attributes of one class.';
+			.'A datamodel holds hundreds, so narrow it: category "bizmodel" keeps the business objects, filter matches name, label or description, and may keeps the classes this user may act on (may="create" answers "what can I create here"). '
+			.'A class returned under may carries all eight rights grades; may="*" reports them on every class and drops none. '
+			.'core_class_schema next, for one class.';
 	}
 
 	/** What this tool is to a portal-mode connection: the portal's overview. */
@@ -104,7 +104,7 @@ class ClassList extends AbstractMCPTool implements PortalAware
 				],
 				'filter'   => [
 					'type'        => 'string',
-					'description' => 'Case-insensitive text kept only if it appears in the class name, its label or its description, e.g. "ticket" or "server".',
+					'description' => 'Case-insensitive text kept only if it appears in the class name, its label or its description.',
 					'default'     => '',
 				],
 				'may'      => [

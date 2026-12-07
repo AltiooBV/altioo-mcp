@@ -69,10 +69,9 @@ class ObjectGetDocument extends AbstractMCPTool implements PortalAware
 		}
 
 		return 'Read '.self::RETURNS.' - and return its content. '
-			.'core_object_get reports each such attribute as filename, mimetype, size and a uri, itop://core/document/{class}/{id}/{att_code}: pass that uri, or its class, id and att_code. '
-			.'An image comes back as an image; anything else as an embedded file. Ask for one document at a time, and only when its content is the question: '
-			.'a file arrives in full, and a large one fills the context window it arrives in. '
-			.'The files attached to a ticket are not attributes of it: they are Attachment objects pointing back at it, so core_object_search_by_class on Attachment with item_class and item_id lists them, each with its uri.';
+			.'core_object_get reports a uri for it, itop://core/document/{class}/{id}/{att_code}: pass that uri, or its class, id and att_code. '
+			.'An image comes back as an image, anything else as an embedded file, in full: ask for one at a time, only when its content is the question. '
+			.'Files attached to an object are Attachment objects: core_object_search_by_class on Attachment with item_class and item_id lists them with their uri.';
 	}
 
 	public function getAnnotations(): ?ToolAnnotations
@@ -114,7 +113,7 @@ class ObjectGetDocument extends AbstractMCPTool implements PortalAware
 				],
 				'class'    => [
 					'type'        => 'string',
-					'description' => 'iTop class of the object holding the document, e.g. Attachment for a file attached to a ticket.',
+					'description' => 'iTop class of the object holding the document, e.g. Attachment for an attached file.',
 				],
 				'id'       => [
 					'type'        => 'integer',

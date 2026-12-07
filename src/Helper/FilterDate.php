@@ -44,6 +44,63 @@ final class FilterDate
 	private const LOCAL = '/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}):(\d{2}))?$/';
 
 	/**
+	 * The instant the worked examples are rendered at. Arbitrary and fixed, with every field different, so the
+	 * order the format puts them in is unambiguous.
+	 */
+	private const EXAMPLE_INSTANT = 1789569000; // 2026-09-16 14:30:00 UTC
+
+	/**
+	 * What a tool that takes or filters dates says about them, with the formats this iTop stores.
+	 */
+	public static function InstanceHint(bool $bFilter): string
+	{
+		return self::Hint($bFilter, self::internalFormatOf(AttributeDateTime::class), self::internalFormatOf(AttributeDate::class));
+	}
+
+	/**
+	 * The same with the formats given. Each is claimed only where it was read: a wrong one has the model send a value
+	 * iTop refuses. A date format equal to the date-time one is the inherited accessor, not a date's, and is not said.
+	 *
+	 * @param bool $bFilter A filter also converts RFC 3339 with an offset; a write or an OQL literal does not.
+	 */
+	public static function Hint(bool $bFilter, ?string $sDateTimeFormat, ?string $sDateFormat): string
+	{
+		$aExamples = [];
+		if ($sDateTimeFormat !== null) {
+			$aExamples[] = 'date-time '.gmdate($sDateTimeFormat, self::EXAMPLE_INSTANT);
+		}
+		if ($sDateFormat !== null && $sDateFormat !== $sDateTimeFormat) {
+			$aExamples[] = 'date '.gmdate($sDateFormat, self::EXAMPLE_INSTANT);
+		}
+
+		return 'Dates use iTop\'s format, not RFC 3339'.($aExamples === [] ? '' : ' ('.implode(', ', $aExamples).')')
+			.($bFilter ? '; in a filter, RFC 3339 with an offset is converted.' : '.');
+	}
+
+	/**
+	 * One attribute class's internal format. Guarded: this runs while the surface is listed, so a class that is not
+	 * loaded must lose an example and not take the request down.
+	 *
+	 * @param class-string $sAttributeClass
+	 */
+	private static function internalFormatOf(string $sAttributeClass): ?string
+	{
+		if (!class_exists($sAttributeClass) || !method_exists($sAttributeClass, 'GetInternalFormat')) {
+			return null;
+		}
+
+		try {
+			$sFormat = $sAttributeClass::GetInternalFormat();
+		} catch (\Throwable $oException) {
+			ErrorReport::Log(sprintf('Could not read the internal format of %s: %s', $sAttributeClass, $oException->getMessage()));
+
+			return null;
+		}
+
+		return is_string($sFormat) && $sFormat !== '' ? $sFormat : null;
+	}
+
+	/**
 	 * @param mixed $value The filter value as sent.
 	 *
 	 * @return mixed The value to filter on.

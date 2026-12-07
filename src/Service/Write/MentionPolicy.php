@@ -13,6 +13,7 @@ use MetaModel;
 use Throwable;
 use utils;
 use Altioo\iTop\Extension\MCP\Helper\Settings;
+use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 
 /**
  * Which @mentions a case-log entry written through this endpoint may carry.
@@ -95,6 +96,38 @@ final class MentionPolicy
 				}
 			}
 		);
+	}
+
+	/**
+	 * How to mention someone, for the description of a tool that writes a case log: iTop's pattern wants
+	 * data-object-class before data-object-key, on an <a>, and nothing else says so. With this instance's own classes
+	 * and number, so the limits are not learned one refusal at a time. Starts with a space, or is empty.
+	 */
+	public static function Hint(): string
+	{
+		try {
+			$iMax = Settings::GetMaxMentions();
+			$aClasses = array_values(array_filter(self::AllowedClasses(), static fn (string $sClass): bool => ExclusionPolicy::Serves($sClass)));
+		} catch (Throwable $e) {
+			return '';
+		}
+
+		return self::HintFor($iMax, $aClasses);
+	}
+
+	/**
+	 * @param int                $iMax     mcp_max_mentions.
+	 * @param array<int, string> $aClasses mentions.allowed_classes, the served ones.
+	 */
+	public static function HintFor(int $iMax, array $aClasses): string
+	{
+		if ($iMax === 0 || $aClasses === []) {
+			return ' @mentions are off: name people in plain words in a case log.';
+		}
+
+		return ' To @mention in a case log, send {"add_item": {"message": "...", "format": "html"}} with'
+			.' <a data-object-class="'.$aClasses[0].'" data-object-key="12">@Name</a> in the message (class before key, key = id).'
+			.' Each notifies. Only '.implode(', ', $aClasses).' objects you can see, at most '.$iMax.' per call.';
 	}
 
 	/**

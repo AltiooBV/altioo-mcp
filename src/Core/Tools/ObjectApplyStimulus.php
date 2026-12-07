@@ -34,6 +34,7 @@ use MetaModel;
 use UserRights;
 use DBObjectSet;
 use Altioo\iTop\Extension\MCP\Api\ToolRefusal;
+use Altioo\iTop\Extension\MCP\Helper\FilterDate;
 
 /**
  * Apply a lifecycle stimulus on an iTop object.
@@ -73,12 +74,13 @@ class ObjectApplyStimulus extends AbstractMCPTool implements PortalAware
 	public function getDescription(): ?string
 	{
 		if (PortalMode::Current() !== null) {
-			return self::PORTAL_DESCRIPTION;
+			return self::PORTAL_DESCRIPTION.' '.FilterDate::InstanceHint(false);
 		}
 
-		return 'Apply a lifecycle stimulus (state transition) on an iTop object. Call core_class_schema first: it reports the states, the stimuli, and what each state requires. '
-			.'The dry run checks the transition against the current state and reports anything mandatory that is missing. '
-			.'Read `overridden` on the answer as carefully as `changes`: a derived attribute is recomputed from the ones it derives from on every write, so supplying it directly changes nothing and is reported there rather than in `changes`.';
+		return 'Apply a lifecycle stimulus (state transition) to an object. core_class_schema first: it reports the states, the stimuli and what each state requires. '
+			.'The dry run checks the transition against the current state and reports what is missing. '
+			.'Read `overridden` as carefully as `changes`: a derived attribute is recomputed, so setting it changes nothing.'
+			.' '.FilterDate::InstanceHint(false);
 	}
 
 	public function getOutputSchema(): ?array
@@ -110,7 +112,7 @@ class ObjectApplyStimulus extends AbstractMCPTool implements PortalAware
 			'properties' => [
 				'class'    => [
 					'type'        => 'string',
-					'description' => 'iTop class name (e.g. UserRequest, Incident).',
+					'description' => 'iTop class name.',
 				],
 				'id'       => [
 					'type'        => 'integer',
@@ -119,11 +121,11 @@ class ObjectApplyStimulus extends AbstractMCPTool implements PortalAware
 				],
 				'stimulus' => [
 					'type'        => 'string',
-					'description' => 'Stimulus code to apply (e.g. ev_assign, ev_resolve, ev_close). Call core_class_schema for the stimuli valid in the current state.',
+					'description' => 'Stimulus code to apply. core_object_get lists those the current state accepts.',
 				],
 				'fields'   => [
 					'type'                 => JsonPayload::MAP_TYPE,
-					'description'          => 'Optional attribute values to set before applying the stimulus (e.g. agent_id, team_id for ev_assign).',
+					'description'          => 'Optional attribute values to set before applying the stimulus.',
 					'additionalProperties' => true,
 				],
 				'simulate' => DryRun::SimulateSchemaProperty('apply the stimulus'),
@@ -135,7 +137,7 @@ class ObjectApplyStimulus extends AbstractMCPTool implements PortalAware
 	}
 
 	/** What this tool is to a portal-mode connection, which has no class schema yet. */
-	private const PORTAL_DESCRIPTION = 'Apply a state change the portal offers this user on an object now (in iTop\'s stock portal, closing a resolved request or reopening it). '
+	private const PORTAL_DESCRIPTION = 'Apply a state change the portal offers this user on an object now. '
 			.'core_object_get lists the stimuli the object\'s current state accepts; any other is refused. '
 			.'fields may set what the transition asks for (the target state\'s mandatory or prompted fields) and what the edit form leaves writable. '
 			.'Dry run by default (simulate): it reports the state the object would move to and anything mandatory still missing.';

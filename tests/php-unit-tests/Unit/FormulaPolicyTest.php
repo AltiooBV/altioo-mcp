@@ -140,9 +140,9 @@ class FormulaPolicyTest extends TestCase
 
 	public function testAWriterIsToldTheRuleBeforeBeingRefused(): void
 	{
-		$sOn = ServerInstructions::Text(AccessPolicy::FromScopes(['MCP-write']), null, null, [], null, [], true);
-		$sOff = ServerInstructions::Text(AccessPolicy::FromScopes(['MCP-write']), null, null, [], null, [], false);
-		$sReader = ServerInstructions::Text(AccessPolicy::FromScopes(['MCP-read']), null, null, [], null, [], true);
+		$sOn = ServerInstructions::Text(AccessPolicy::FromScopes(['MCP-write']), [], true);
+		$sOff = ServerInstructions::Text(AccessPolicy::FromScopes(['MCP-write']), [], false);
+		$sReader = ServerInstructions::Text(AccessPolicy::FromScopes(['MCP-read']), [], true);
 
 		$this->assertStringContainsString('starting with =, +, -, @, tab or CR is refused', $sOn);
 		$this->assertStringNotContainsString('is refused unless numeric', $sOff);

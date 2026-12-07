@@ -28,6 +28,7 @@ use Mcp\Server\Exception\ToolCallException;
 use Mcp\Schema\ToolAnnotations;
 use MetaModel;
 use Altioo\iTop\Extension\MCP\Api\ToolRefusal;
+use Altioo\iTop\Extension\MCP\Helper\FilterDate;
 
 /**
  * Create several objects of one class in one call.
@@ -60,9 +61,10 @@ class ObjectBulkCreate extends AbstractBulkTool
 
 	public function getDescription(): ?string
 	{
-		return 'Create several iTop objects of one class at once, each with its own attribute values. '
-			.'The dry run validates every row without creating anything. A new object starts in its initial state: the state, and fields that state locks, are set afterwards with core_object_apply_stimulus. '
-			.'Rows are independent, so a call can partly succeed; the response reports every row separately, with the id of each object that was created.';
+		return 'Create several objects of one class, each with its own values. '
+			.'Each starts in its initial state; the state, and fields that state locks, are set afterwards with core_object_apply_stimulus. '
+			.'Rows are independent, so a call can partly succeed; each row is reported with its id.'
+			.' '.FilterDate::InstanceHint(false);
 	}
 
 	public function getAnnotations(): ?ToolAnnotations
@@ -83,7 +85,7 @@ class ObjectBulkCreate extends AbstractBulkTool
 				'type'                 => 'object',
 				'additionalProperties' => true,
 				'description'          => 'Attribute code => the value this write set, or would set. '
-					.'Read before the write, because the write clears it - so an attribute the write itself fills is empty here rather than wrong: a ticket answers "" for ref and friendlyname, which are assigned as the row is inserted. '
+					.'Read before the write, because the write clears it - so an attribute the write itself fills is empty here rather than wrong: an object may answer "" for a reference and friendlyname, which are assigned as the row is inserted. '
 					.'These tools report no `after` block per row - a hundred rows would be a hundred reads - so take the id this entry reports and call core_object_get for what the object ended up with.',
 			],
 			'overridden' => WriteOutcome::OverriddenSchemaProperty(),
@@ -104,7 +106,7 @@ class ObjectBulkCreate extends AbstractBulkTool
 			'properties' => [
 				'class'   => [
 					'type'        => 'string',
-					'description' => 'iTop class name (e.g. UserRequest, Server). Call core_class_list to find the class name.',
+					'description' => 'iTop class name, from core_class_list.',
 				],
 				'objects' => [
 					'type'        => 'array',

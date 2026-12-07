@@ -26,6 +26,8 @@ use DBObjectSet;
 use Mcp\Server\Exception\ToolCallException;
 use Mcp\Schema\ToolAnnotations;
 use Altioo\iTop\Extension\MCP\Api\ToolRefusal;
+use Altioo\iTop\Extension\MCP\Helper\FilterDate;
+use Altioo\iTop\Extension\MCP\Service\Write\MentionPolicy;
 
 /**
  * Set the same attributes on a list of objects.
@@ -57,9 +59,10 @@ class ObjectBulkUpdate extends AbstractBulkTool
 
 	public function getDescription(): ?string
 	{
-		return 'Set the same attributes on several iTop objects of one class at once. '
-			.'The dry run reports what would change and which objects this user may not touch. Only what the console form offers in the current state can be set: the state itself, and fields the state locks, change with core_object_apply_stimulus. '
-			.'Each object is checked on its own, so a call can partly succeed; the response reports every object separately.';
+		return 'Set the same attributes on several objects of one class. '
+			.'Only what the console form offers in the current state can be set: the state, and fields it locks, change with core_object_apply_stimulus. '
+			.'Each object is checked on its own, so a call can partly succeed.'
+			.' '.FilterDate::InstanceHint(false).MentionPolicy::Hint();
 	}
 
 	public function getAnnotations(): ?ToolAnnotations

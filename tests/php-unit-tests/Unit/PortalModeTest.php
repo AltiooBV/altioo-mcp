@@ -306,7 +306,7 @@ class PortalModeTest extends TestCase
 
 		$this->assertFalse($this->isHidden($oTool, 'core_instructions'));
 		$this->assertFalse($this->isHidden($oResource, 'itop://core/instructions'));
-		$this->assertStringContainsString('OQL', $sConsoleDescription);
+		$this->assertStringContainsString('codes must be looked up', $sConsoleDescription);
 		$this->assertStringNotContainsString('OQL', (string)$oTool->getDescription());
 		$this->assertStringNotContainsString('OQL', (string)$oResource->getDescription());
 		$this->assertStringContainsString('portal', (string)$oTool->getDescription());
