@@ -81,6 +81,13 @@ iTop's constraint rather than this module's: 3.2 accepts PHP 8.1 and 3.3 refuses
 8.2. This extension needs 8.2 either way, so the combination to avoid is an existing 3.2
 instance still on 8.1 — raise PHP first, then install.
 
+**Run PHP 8.3 or later. 8.2 is still accepted, and upstream stops patching it on 31 December
+2026** ([php.net supported versions](https://www.php.net/supported-versions.php), read 2026-12-08;
+8.3 is patched until 31 December 2027). 2.2.0 keeps the floor at 8.2 because iTop 3.2 runs on it
+and instances do. A distribution may backport fixes to its own 8.2 build; that is its promise, not
+upstream's. The floor moves to 8.3 when this extension drops iTop 3.2, not before, and the
+[CHANGELOG.md](CHANGELOG.md) entry of the release that does it says so.
+
 **Which PHP goes with which iTop is iTop's decision, not this module's**, and it moves within a
 branch: 3.2 gained 8.4 at 3.2.3-1, having had known issues with it before. You cannot get this
 combination wrong silently — iTop's own setup warns about a PHP it has not validated, and the

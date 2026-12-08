@@ -23,6 +23,7 @@ entry itself, not left to be inferred from it.
 
 ### Changed
 
+- **PHP 8.2 is still the floor, and you should run 8.3 or later.** Upstream's security support of PHP 8.2 ends on 31 December 2026. Nothing changes in what the module accepts; [README.md](README.md#requirements) says why and when the floor moves.
 - **The profile and the two menus now carry the Altioo prefix**, so that another extension cannot collide with them. The profile `MCP Services User` is **`Altioo MCP Services User`**; the menus `MCPActivity` and `MCPServiceCalls` are **`AltiooMCPActivity`** and **`AltiooMCPServiceCalls`**, shown as *Altioo MCP activity* and *Altioo MCP service calls*.
 
   **Run the setup as for any upgrade; nothing else is needed for the instance itself.** Every account keeps the profile (the setup renames the same row, id 2100). The setup rewrites the old name in `mcp_allowed_profiles`, `mcp_exclusion_exempt_profiles` and authent-token's `personal_tokens_allowed_profiles`, and moves a customised dashboard and the columns chosen for the list of calls to the new menu ids.
