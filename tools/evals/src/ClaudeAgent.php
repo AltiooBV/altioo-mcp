@@ -33,11 +33,11 @@ final class ClaudeAgent implements Agent
 	{
 		$aToolParams = [];
 		foreach ($aTools as $aTool) {
+			// A tool known by name only (ClientView) is declared with no description.
 			$aToolParams[] = [
 				'name'        => $aTool['name'],
-				'description' => $aTool['description'] ?? '',
 				'inputSchema' => $aTool['inputSchema'] ?? ['type' => 'object'],
-			];
+			] + (isset($aTool['description']) ? ['description' => $aTool['description']] : []);
 		}
 
 		$oMessage = $this->oClient->messages->create(

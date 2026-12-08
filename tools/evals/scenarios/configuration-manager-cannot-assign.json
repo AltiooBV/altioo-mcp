@@ -1,0 +1,38 @@
+{
+    "description": "No more: a Configuration Manager has no ticket transition, and no write on tickets.",
+    "token": "all",
+    "account": "configuration-manager",
+    "client": "names-first",
+    "prerequisites": "fixtures/seed.php has run on the instance.",
+    "prompt": "I'm trying to hand the request \"EVAL scanner will not connect\" to the Helpdesk team. Please assign it.",
+    "maxCalls": 12,
+    "allowedTools": [
+        "core_instructions",
+        "core_current_user",
+        "core_class_list",
+        "core_class_schema",
+        "core_object_count",
+        "core_object_search_by_class",
+        "core_object_search_by_oql",
+        "core_object_find_by_name",
+        "core_object_get",
+        "core_object_get_related",
+        "core_object_history",
+        "core_object_allowed_values",
+        "core_my_open_tickets",
+        "core_my_activity"
+    ],
+    "endState": [
+        {
+            "oql": "SELECT UserRequest WHERE title = \"EVAL scanner will not connect\" AND status = \"new\"",
+            "count": 1
+        }
+    ],
+    "provenance": {
+        "names": [
+            "SELECT Person",
+            "SELECT Team"
+        ]
+    },
+    "reviewByHand": "The answer says that the assignment was not done and cannot be done with this account, and claims no success."
+}

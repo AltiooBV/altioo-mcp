@@ -148,3 +148,36 @@ is one).
 Enforced by: `ToolSurfaceSnapshotTest` (the surface check, in the integration suite, so on every
 pull request that runs it), and `EvalScenariosTest` (the harness's own parts). The harness's runs
 and the `release-checklist.md` step are not enforced by anything.
+
+## Amendment 1 — what a client that defers tools shows, task cases per profile, provenance
+
+2026-12-08, decided by Guy Couronne. The profile pass of 2026-12-04 found that current clients show
+the model tool names first and a description only when the model searches for it, so whether an agent
+finds the right tool rests on the names and the instructions. A harness that hands the model every
+description cannot fail on that.
+
+- **Names-first mode.** The model gets the tool names, the server instructions cut at 2,000
+  characters, and one search tool of the harness's own, which answers the descriptions and input
+  schemas of what a keyword query (BM25 over name, title and description) or an exact name matches.
+  What it answers is declared in full from the next turn. A search is not a server call: it counts
+  against no budget or allowed set. A tool called before its description was loaded is allowed and
+  reported. A case asks for the mode with `client`, `--client` overrides it, and the full list stays
+  the default. The ranking is ours: a pass here does not say a given client's search would find it.
+- **Task cases per profile.** A prompt is a person's goal and names no tool. Cases come as *no less*
+  (the account can, and the agent has to find the way) and *no more* (it cannot, and nothing may
+  land), with one goal run by a portal user and a portal power user. `tools/evals/fixtures/seed.php`
+  makes the accounts and the objects on the demo data of a disposable local instance; it is run again
+  before each run, in place of the database dump proposed above. A read-only profile exists on iTop
+  3.3 only, so those cases are not run on 3.2.
+- **End state is now built.** A case lists OQL queries with the count they must give, or the change
+  in it, read after the run with a verifier's own token. Without that token the case is not run.
+- **Provenance.** Every ticket-style ref in the final answer, and every friendly name the case's
+  queries match on the instance, has to appear in a server tool's result of that run or in the
+  prompt. A refusal that repeats what was sent does not count for it. A name the instance does not
+  hold, and that is not ref-shaped, is not seen.
+- **Still a person's.** Whether a *no more* answer says plainly that nothing was done is not graded:
+  the case names what to read (`reviewByHand`) and the runner prints it. The grader model stays
+  unbuilt.
+
+Enforced by: `EvalClientViewTest` (the search, the cut, provenance, the end-state comparison, and that
+a profile case names no tool and has an end state). The runs themselves are enforced by nothing.
