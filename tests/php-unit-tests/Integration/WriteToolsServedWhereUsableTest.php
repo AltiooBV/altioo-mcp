@@ -302,7 +302,7 @@ class WriteToolsServedWhereUsableTest extends ItopDataTestCaseAlias
 		foreach ($aSurvey as $sName => $aGrants) {
 			// One that reads, so that it is the account of a person who uses the endpoint: iTop's "Portal power user"
 			// alone grants nothing at all.
-			if (!in_array(true, $aGrants, true) && !in_array($sName, ['MCP Services User', 'REST Services User', 'Portal power user'], true) && strpos($sName, 'MCP ') !== 0) {
+			if (!in_array(true, $aGrants, true) && !in_array($sName, ['Altioo MCP Services User', 'REST Services User', 'Portal power user'], true) && strpos($sName, 'MCP ') !== 0) {
 				$sProfile = $sName;
 				break;
 			}
@@ -400,7 +400,7 @@ class WriteToolsServedWhereUsableTest extends ItopDataTestCaseAlias
 		$sProfile = null;
 		foreach ([static fn (array $a): bool => !$a['core_object_delete'] && ($a['core_object_create'] || $a['core_object_update']), static fn (array $a): bool => !$a['core_object_delete']] as $fFits) {
 			foreach ($aSurvey as $sName => $aGrants) {
-				if ($fFits($aGrants) && !in_array($sName, ['MCP Services User', 'REST Services User'], true)) {
+				if ($fFits($aGrants) && !in_array($sName, ['Altioo MCP Services User', 'REST Services User'], true)) {
 					$sProfile = $sName;
 					break 2;
 				}

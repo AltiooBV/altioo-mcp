@@ -201,7 +201,7 @@ carries it too, at `priority: 1`, for a client that reads resources. A `tools/ca
 optional and the call is served without it.
 
 - **`401` on step 1** — the credential did not get through. Check the token's scope, check that
-  the user holds `MCP Services User` or `Administrator`, and check that `Authorization` reaches
+  the user holds `Altioo MCP Services User` or `Administrator`, and check that `Authorization` reaches
   PHP.
 - **`400` on step 2** — a header that does not match the body, or a body that is not one JSON-RPC request (a batch is refused, whatever the revision).
 - **`-32020` on the one-call form** — a required mirror header is missing. The message names

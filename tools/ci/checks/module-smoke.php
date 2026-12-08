@@ -68,8 +68,8 @@ check('PersonalToken carries the MCP scope', in_array('MCP', $aScopes, true));
 
 // The profile the module ships, which is what an administrator grants.
 $oProfileSearch = new DBObjectSearch('URP_Profiles');
-$oProfileSearch->AddCondition('name', 'MCP Services User', '=');
-check('the MCP Services User profile was created', (new DBObjectSet($oProfileSearch))->Count() === 1);
+$oProfileSearch->AddCondition('name', 'Altioo MCP Services User', '=');
+check('the Altioo MCP Services User profile was created', (new DBObjectSet($oProfileSearch))->Count() === 1);
 
 if (count($aFailures) > 0) {
 	return;
@@ -89,7 +89,7 @@ CMDBObject::SetTrackInfo('CI smoke test');
 // this is asked after logging in as one. A menu that did not compile is a dashboard nobody can open,
 // and nothing else says so.
 ApplicationMenu::LoadAdditionalMenus();
-foreach (['MCPActivity', 'MCPServiceCalls'] as $sMenuId) {
+foreach (['AltiooMCPActivity', 'AltiooMCPServiceCalls'] as $sMenuId) {
 	check('the '.$sMenuId.' menu exists', ApplicationMenu::GetMenuIndexById($sMenuId) >= 0);
 }
 
@@ -228,7 +228,7 @@ $oExemptProfile->Set('name', $sExemptProfile);
 $oExemptProfile->Set('description', 'CI exemption smoke');
 $oExemptProfile->DBInsert();
 
-foreach (['Portal user', 'MCP Services User'] as $sProfile) {
+foreach (['Portal user', 'Altioo MCP Services User'] as $sProfile) {
 	$oProfile = MetaModel::GetObjectFromOQL('SELECT URP_Profiles WHERE name = :name', ['name' => $sProfile]);
 	$oLink = MetaModel::NewObject('URP_UserProfile');
 	$oLink->Set('profileid', $oProfile->GetKey());
@@ -250,7 +250,7 @@ $oPortalUser->DBInsert();
 $oConfig = MetaModel::GetConfig();
 $sConfigFile = $oConfig->GetLoadedFile();
 @chmod($sConfigFile, 0770);
-$oConfig->SetModuleSetting('authent-token', 'personal_tokens_allowed_profiles', ['Administrator', 'MCP Services User']);
+$oConfig->SetModuleSetting('authent-token', 'personal_tokens_allowed_profiles', ['Administrator', 'Altioo MCP Services User']);
 $oConfig->WriteToFile();
 @chmod($sConfigFile, 0440);
 
@@ -280,7 +280,7 @@ if ($sPortalSecret === null || $sPortalSecret === '') {
 // Prefix-keyed like http-smoke-token, for the same reason: taken by its prefix, never as the last line.
 // The service account the exemption is given to: Administrator, the exempt profile, and its own token.
 $oExemptProfiles = DBObjectSet::FromScratch('URP_UserProfile');
-foreach (['Administrator', 'MCP Services User', $sExemptProfile] as $sProfile) {
+foreach (['Administrator', 'Altioo MCP Services User', $sExemptProfile] as $sProfile) {
 	$oProfile = MetaModel::GetObjectFromOQL('SELECT URP_Profiles WHERE name = :name', ['name' => $sProfile]);
 	$oLink = MetaModel::NewObject('URP_UserProfile');
 	$oLink->Set('profileid', $oProfile->GetKey());

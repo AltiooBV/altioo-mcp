@@ -21,6 +21,15 @@ entry itself, not left to be inferred from it.
 
 ## [Unreleased]
 
+### Changed
+
+- **PHP 8.2 is still the floor, and you should run 8.3 or later.** Upstream's security support of PHP 8.2 ends on 31 December 2026. Nothing changes in what the module accepts; [README.md](README.md#requirements) says why and when the floor moves.
+- **The profile and the two menus now carry the Altioo prefix**, so that another extension cannot collide with them. The profile `MCP Services User` is **`Altioo MCP Services User`**; the menus `MCPActivity` and `MCPServiceCalls` are **`AltiooMCPActivity`** and **`AltiooMCPServiceCalls`**, shown as *Altioo MCP activity* and *Altioo MCP service calls*.
+
+  **Run the setup as for any upgrade; nothing else is needed for the instance itself.** Every account keeps the profile (the setup renames the same row, id 2100). The setup rewrites the old name in `mcp_allowed_profiles`, `mcp_exclusion_exempt_profiles` and authent-token's `personal_tokens_allowed_profiles`, and moves a customised dashboard and the columns chosen for the list of calls to the new menu ids.
+
+  **What you change yourself, wherever you wrote the old name:** a configuration tool or template that writes `config-itop.php` (written back with the old name, `personal_tokens_allowed_profiles` no longer lets those users create a token, with no error; this module's own two settings and a pack's `requiredProfiles()` still read it as the new one, until 3.0); user provisioning that assigns profiles by name (LDAP, SSO, data synchro, scripts); saved queries and OQL that name it; another extension's settings that list it (`altioo-oauth-server`'s `required_profiles`, if you set it yourself); bookmarks to the two menus.
+
 ### Added
 
 - **`core_class_schema` labels the lifecycle's stimuli** (client review of 2026-12-04). The lifecycle block gains `stimuli`, a map from each stimulus code to the label the iTop console shows for it (`Class:<Class>/Stimulus:<code>`; `ev_pending` is "Pending" on a UserRequest), beside the `transitions` that name the codes; `core_object_get` and the portal's schema already gave it. New key only: `states`, `transitions` and `stateAttribute` are unchanged, and the stimuli listed are those some transition uses. One sentence longer in the console description of `core_class_schema`; the pinned hash and the budget move.

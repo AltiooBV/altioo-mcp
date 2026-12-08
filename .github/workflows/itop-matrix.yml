@@ -339,16 +339,19 @@ jobs:
       # The pack is placed the way its README says - copied under extensions/,
       # module file renamed, `composer package` - and the setup's own records
       # are asked whether it was installed, as for the module.
+      # The pack's predefined-reply tool needs a class Combodo ships apart from iTop.
+      - name: Combodo's precanned-replies, pinned
+        run: tools/ci/fetch-precanned.sh "$RUNNER_TEMP/precanned"
+
       - name: Unattended install with the module and the example pack
         env:
           ITOP_ZIP_URL: ${{ matrix.zip_url }}
           ITOP_TAG: ${{ matrix.itop_tag }}
           PACK_SRC: doc/example-pack
-        run: tools/ci/install-itop.sh
+        run: EXTRA_EXTENSIONS_DIR="$RUNNER_TEMP/precanned" tools/ci/install-itop.sh
 
-      # Combodo's precanned-replies is not installed here, so
-      # PrecannedReplyRenderTest skips every case: a green step that ran none of
-      # them. Said in the run, rather than left to read as coverage. The
+      # A skip fails the step: PrecannedReplyRenderTest skips every case where
+      # precanned-replies is missing, which is a green step that ran nothing. The
       # harness's own vendor/ is installed here: in the install job,
       # module-validation.sh does it, and this job does not run that.
       - name: The pack's integration suite, against this iTop
@@ -362,7 +365,8 @@ jobs:
             --testdox \
             "${ITOP_DIR}/env-production/acme-servicedesk/tests/php-unit-tests/Integration" | tee "$RUNNER_TEMP/pack-integration.log"
           if grep -q 'Skipped:' "$RUNNER_TEMP/pack-integration.log"; then
-            echo "::notice::PrecannedReplyRenderTest skipped: Combodo's precanned-replies is not installed on this instance, so the pack's integration suite ran no case here"
+            echo "::error::the pack's integration suite skipped a case"
+            exit 1
           fi
 
       - name: Every element of the pack, over HTTP

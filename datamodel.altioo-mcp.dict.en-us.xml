@@ -65,10 +65,10 @@
         <entry id="Class:AltiooEventMCPService/Attribute:change_comment+" _delta="force"><![CDATA[The reason the caller gave for the change, if it gave one. Free text written by the caller: it may name people. Kept here, not in the change's own line, so that the personal data anonymizer can find the person's entries]]></entry>
         <entry id="Class:AltiooEventMCPService/Attribute:changed_objects" _delta="force"><![CDATA[Objects changed]]></entry>
         <entry id="Class:AltiooEventMCPService/Attribute:changed_objects+" _delta="force"><![CDATA[What the change touched, one line per object, kept here so it survives a retention purge of the change itself]]></entry>
-        <entry id="Menu:MCPActivity" _delta="force"><![CDATA[MCP activity]]></entry>
-        <entry id="Menu:MCPActivity+" _delta="force"><![CDATA[Calls made through the MCP endpoint in the last 7 days: who, which tool, what it wrote, what failed, how much it sent back]]></entry>
-        <entry id="Menu:MCPServiceCalls" _delta="force"><![CDATA[MCP service calls]]></entry>
-        <entry id="Menu:MCPServiceCalls+" _delta="force"><![CDATA[Every call recorded by the MCP endpoint (the audit trail)]]></entry>
+        <entry id="Menu:AltiooMCPActivity" _delta="force"><![CDATA[Altioo MCP activity]]></entry>
+        <entry id="Menu:AltiooMCPActivity+" _delta="force"><![CDATA[Calls made through the MCP endpoint in the last 7 days: who, which tool, what it wrote, what failed, how much it sent back]]></entry>
+        <entry id="Menu:AltiooMCPServiceCalls" _delta="force"><![CDATA[Altioo MCP service calls]]></entry>
+        <entry id="Menu:AltiooMCPServiceCalls+" _delta="force"><![CDATA[Every call recorded by the MCP endpoint (the audit trail)]]></entry>
         <entry id="MCP:Dashboard:Title" _delta="force"><![CDATA[MCP activity, last 7 days]]></entry>
         <entry id="MCP:Dashboard:Calls" _delta="force"><![CDATA[Calls by outcome]]></entry>
         <entry id="MCP:Dashboard:WritesByTool" _delta="force"><![CDATA[Writes by tool (not dry runs)]]></entry>
@@ -85,8 +85,8 @@
         <entry id="fieldset:AltiooEventMCPService:outcome" _delta="force"><![CDATA[Outcome]]></entry>
         <entry id="fieldset:AltiooEventMCPService:changed" _delta="force"><![CDATA[What changed]]></entry>
         <entry id="fieldset:AltiooEventMCPService:diagnostics" _delta="force"><![CDATA[Diagnostics]]></entry>
-        <entry id="Profile:MCP Services User" _delta="force"><![CDATA[MCP Services User]]></entry>
-        <entry id="Profile:MCP Services User+" _delta="force"><![CDATA[Only users having this profile are allowed to use the MCP services (unless 'secure_mcp_services' is set to false in the module configuration).]]></entry>
+        <entry id="Profile:Altioo MCP Services User" _delta="force"><![CDATA[Altioo MCP Services User]]></entry>
+        <entry id="Profile:Altioo MCP Services User+" _delta="force"><![CDATA[Only users having this profile are allowed to use the MCP services (unless 'secure_mcp_services' is set to false in the module configuration).]]></entry>
         <entry id="Class:PersonalToken/Attribute:scope/Value:MCP" _delta="force"><![CDATA[MCP]]></entry>
         <entry id="Class:PersonalToken/Attribute:scope/Value:MCP+" _delta="force"><![CDATA[Allow this token to call the MCP endpoint, with no restriction]]></entry>
         <entry id="Class:PersonalToken/Attribute:scope/Value:MCP-read" _delta="force"><![CDATA[MCP: read]]></entry>

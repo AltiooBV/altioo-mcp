@@ -30,9 +30,9 @@ Three steps; each links to the section that holds the detail.
    setup and tick the extension — [Installation](#installation). Optionally install
    [altioo-oauth-server](https://github.com/AltiooBV/altioo-oauth-server) too, and set it up
    first — [why and how](#endpoint) ("Or install altioo-oauth-server").
-2. **Give the profiles.** The account needs `MCP Services User` *plus* a functional profile
-   (for example `Support Agent`; never `MCP Services User` alone) *plus* a console profile.
-   Add `MCP Services User` to authent-token's `personal_tokens_allowed_profiles` (default
+2. **Give the profiles.** The account needs `Altioo MCP Services User` *plus* a functional profile
+   (for example `Support Agent`; never `Altioo MCP Services User` alone) *plus* a console profile.
+   Add `Altioo MCP Services User` to authent-token's `personal_tokens_allowed_profiles` (default
    `array('Administrator')`): iTop refuses a personal token whose owner is neither an
    Administrator nor holds a listed profile, as an invalid login — including a token
    altioo-oauth-server issues — [Granting access](#granting-access). A portal-only user goes
@@ -80,6 +80,13 @@ One consequence of supporting both is worth knowing before you pick a branch, be
 iTop's constraint rather than this module's: 3.2 accepts PHP 8.1 and 3.3 refuses anything below
 8.2. This extension needs 8.2 either way, so the combination to avoid is an existing 3.2
 instance still on 8.1 — raise PHP first, then install.
+
+**Run PHP 8.3 or later. 8.2 is still accepted, and upstream stops patching it on 31 December
+2026** ([php.net supported versions](https://www.php.net/supported-versions.php), read 2026-12-08;
+8.3 is patched until 31 December 2027). 2.2.0 keeps the floor at 8.2 because iTop 3.2 runs on it
+and instances do. A distribution may backport fixes to its own 8.2 build; that is its promise, not
+upstream's. The floor moves to 8.3 when this extension drops iTop 3.2, not before, and the
+[CHANGELOG.md](CHANGELOG.md) entry of the release that does it says so.
 
 **Which PHP goes with which iTop is iTop's decision, not this module's**, and it moves within a
 branch: 3.2 gained 8.4 at 3.2.3-1, having had known issues with it before. You cannot get this
@@ -494,11 +501,11 @@ the allowed profiles *and* presents a credential. See [Granting access](#grantin
 
 Four checks. Each one fails in a way that is much harder to diagnose later than now:
 
-1. **The audit class exists.** In the console, an administrator should find **MCP activity** and
-   **MCP service calls** in the **Administration** menu (the first is the dashboard, the second the
+1. **The audit class exists.** In the console, an administrator should find **Altioo MCP activity** and
+   **Altioo MCP service calls** in the **Administration** menu (the first is the dashboard, the second the
    list of **MCP Service Call** objects, class `AltiooEventMCPService`). iTop has no "event log"
    menu to look in. If they are absent, the datamodel did not compile and nothing below will work.
-2. **The profile exists.** Administration → Profiles should list **MCP Services User**. That is
+2. **The profile exists.** Administration → Profiles should list **Altioo MCP Services User**. That is
    the profile named in `mcp_allowed_profiles`, and it is what the endpoint checks for. A
    profile list without it means the same compilation problem as above — and note that the
    endpoint matches on the profile *name*, so a profile renamed in the console stops matching
@@ -522,12 +529,12 @@ again afterwards:
 | | |
 |---|---|
 | **One table** | `AltiooEventMCPService`, the audit trail — one row per audited MCP call. It inherits `Event`, so it lives in iTop's event log alongside the others. The setup adds its columns to the table on upgrade, and every column added since 1.0.0 is nullable or has a default: a row that predates one holds nothing there (`client`, `read_objects`, `change_comment`, `refusal_text`, …), or its default (`exempt` is `no`, `written_objects` is `0`) |
-| **One profile** | `MCP Services User`. It grants no data rights of its own; it marks a user as allowed through the endpoint, exactly as `REST Services User` does for REST/JSON |
+| **One profile** | `Altioo MCP Services User`. It grants no data rights of its own; it marks a user as allowed through the endpoint, exactly as `REST Services User` does for REST/JSON |
 | **Enum values** | The `MCP*` values on the `scope` field of `PersonalToken` and `UserToken` — the four grades, the `MCP-advisory` modifier and one per toolset, eleven in all (`_delta="if_exists"`, so no core class is redefined) |
 | **One file** | `index.php`. Clients are given it as `env-production/altioo-mcp/index.php`, in the compiled environment. The module's `.htaccess` / `web.config` are copied beside it and deny everything under it but that one file — and the same pair ships under `extensions/`, where it re-grants that directory's `index.php` through iTop's deny. So the file answers at both paths, on identical terms: same code, same authentication, one of the two published |
 | **Module parameters** | The `altioo-mcp` block in `conf/<env>/config-itop.php`, written by the setup with the defaults in [Configuration](#configuration) |
 | **One background process** | `AuditHousekeeping`, run hourly by iTop's own cron (`iBackgroundProcess`): it deletes audit rows past `mcp_audit_retention_days` (off by default) and brings the rows of an anonymised person in step with iTop's history. It opens no connection and does nothing at all on an instance where cron does not run |
-| **Two menu entries** | **MCP activity** (a dashboard) and **MCP service calls** (the audit list), in the **Administration** menu beside altioo-oauth-server's, both administrator-only. No core menu is replaced |
+| **Two menu entries** | **Altioo MCP activity** (a dashboard) and **Altioo MCP service calls** (the audit list), in the **Administration** menu beside altioo-oauth-server's, both administrator-only. No core menu is replaced |
 | **Nothing else** | Beyond the enum values above, no core class is touched — and no outbound connection |
 
 **Removing it.** Back up first, for the same reason as installing: this is another setup run.
@@ -541,7 +548,7 @@ survive on purpose and have to be removed by hand:
 | The module settings | The **`'altioo-mcp' => array(...)`** entry in `$MyModuleSettings` in `conf/<env>/config-itop.php` | Delete the block. It is inert once the module is gone, but it is also the thing that quietly reapplies your old settings if the extension is ever reinstalled |
 
 Tokens keep their `MCP*` scope values as stored strings; those scopes simply stop meaning
-anything, and no token gains access to anything else as a result. The `MCP Services User`
+anything, and no token gains access to anything else as a result. The `Altioo MCP Services User`
 profile disappears with the datamodel; users who held it keep their other profiles untouched.
 
 **Upgrading to a later version of this extension.** Back up, take a maintenance window,
@@ -555,6 +562,11 @@ uninstalled — makes the setting malformed, and **the endpoint then serves noth
 quietly shrinking exclusion is the failure the setting exists to prevent. You will see it in `log/error.log`, at every request:
 "Itop configuration parameter for exclusions: … Nothing is served to anyone until it is corrected", naming what is wrong. A client
 sees no error: it authenticates and is served no tools, resources or prompts, so it looks as if the server has nothing.
+
+**Upgrading from 2.1 or earlier renames the profile and the two menus.** `MCP Services User` becomes
+`Altioo MCP Services User`; the setup keeps every grant and rewrites the settings that named it. Change the old name
+yourself wherever you wrote it outside the instance: a template that writes `config-itop.php`, user provisioning, saved
+queries. [CHANGELOG.md](CHANGELOG.md) lists them.
 
 **After an iTop core upgrade, recompile.** Upgrading iTop itself does not touch this
 extension's files, but it does rewrite the compiled datamodel — and until the setup is re-run,
@@ -574,8 +586,8 @@ took before installing — which is why the backup is listed first rather than a
 Access is gated by a profile, by a credential, by the instance's capability grading, and by
 iTop's own permissions. Four gates, and every one that applies must pass.
 
-**1. A profile.** By default only users holding **Administrator** or **MCP Services User**
-may reach the endpoint. `MCP Services User` is created by this extension; like iTop's own
+**1. A profile.** By default only users holding **Administrator** or **Altioo MCP Services User**
+may reach the endpoint. `Altioo MCP Services User` is created by this extension; like iTop's own
 `REST Services User`, it grants no data rights of its own — it only marks a user as allowed
 through. What the client can actually read or write still comes from the user's other
 profiles, so grant it alongside a functional profile, never on its own.
@@ -585,7 +597,7 @@ Change the allowed list with the `mcp_allowed_profiles` module parameter (below)
 
 Whichever profiles you allow, **the account also needs one that grants access to the console**.
 The MCP services serve what the console serves, so a portal-only user is refused even holding
-`MCP Services User` and a correctly scoped token — the endpoint answers that the user has no
+`Altioo MCP Services User` and a correctly scoped token — the endpoint answers that the user has no
 console access, and `log/error.log` names the account. Neither `mcp_allowed_profiles` nor
 `secure_mcp_services` lifts this: it is iTop's login deciding the user has no interface to be
 sent to, before any of this extension's gates are reached. Portal mode, below, is what lets
@@ -613,7 +625,7 @@ hold, and refused otherwise, with `log/error.log` naming the account and the con
   a connection is served, and every audit row records it (`portal`, empty for a console call).
   A console user is never in portal mode, and `portal_id` changes nothing for them.
 
-So by default the profile is the switch: a portal-only user holding `MCP Services User` (or
+So by default the profile is the switch: a portal-only user holding `Altioo MCP Services User` (or
 another profile in `mcp_allowed_profiles`), with a token, is served. Giving the profile is the
 decision, per person, as it is for console users.
 
@@ -624,7 +636,7 @@ decision, per person, as it is for console users.
   off across an **upgrade** from a version before portal mode, set that before upgrading: the
   default, `array('*')`, serves every portal.
 - For one portal: list the others' ids instead of `'*'`.
-- For one person: remove `MCP Services User` (or the profile in `mcp_allowed_profiles`) from
+- For one person: remove `Altioo MCP Services User` (or the profile in `mcp_allowed_profiles`) from
   them, and delete their personal tokens under **User management → Personal tokens**. A deleted
   token stops working on the next request. Connections made through
   [altioo-oauth-server](https://github.com/AltiooBV/altioo-oauth-server) are ended there, by the
@@ -656,7 +668,7 @@ revoke it: ask an administrator (*User management → Personal tokens*). Two thi
 
 - A personal token logs in only if its owner holds a profile listed in authent-token's
   `personal_tokens_allowed_profiles`, which is `array('Administrator')` by default. Add the
-  profile your portal users hold for this — `MCP Services User`, which they need anyway — or
+  profile your portal users hold for this — `Altioo MCP Services User`, which they need anyway — or
   every token minted for them fails as an invalid login.
 - They have no page to mint one: My Account is console-only. An administrator creates it under
   **User management → Personal tokens**, setting the user to the portal account, ticking an
@@ -974,7 +986,7 @@ $MyModuleSettings = array(
     // ... the entries other modules already have here stay as they are ...
     'altioo-mcp' => array(
         'secure_mcp_services' => true,
-        'mcp_allowed_profiles' => array('Administrator', 'MCP Services User'),
+        'mcp_allowed_profiles' => array('Administrator', 'Altioo MCP Services User'),
         'mcp_allowed_hosts' => array(),
         'mcp_allowed_origins' => array(),
         'mcp_disabled_tools' => array(),
@@ -1015,7 +1027,7 @@ value is reported the same way and serves nothing until it is corrected.
 | Setting | Default | Effect |
 |---|---|---|
 | `secure_mcp_services` | `true` | When true, callers must hold one of `mcp_allowed_profiles`. Setting it to `false` opens the endpoint to every authenticated user |
-| `mcp_allowed_profiles` | `Administrator`, `MCP Services User` | Profiles allowed through the endpoint |
+| `mcp_allowed_profiles` | `Administrator`, `Altioo MCP Services User` | Profiles allowed through the endpoint |
 | `mcp_allowed_hosts` | *(derived)* | Hostnames this endpoint answers to, checked against `Origin` — or against `Host` when there is no `Origin` — before anything else happens, and against `Host` again inside the MCP SDK. Leave it empty and it is derived from `app_root_url` plus the localhost variants and the hosts of `mcp_allowed_origins`, which is right for a normal install. Set it when iTop is reached under a name `app_root_url` does not carry. `array('*')` turns the check off, which is what a reverse proxy that validates `Host` itself wants — and is what an `app_root_url` written with iTop's `$SERVER_NAME$` placeholder gets, since there is then no name to check against |
 | `mcp_allowed_origins` | *(empty)* | Browser origins allowed to read MCP responses. Empty sends no `Access-Control-Allow-Origin` header at all, which is what a token-authenticated endpoint called from a backend wants. Add entries only for browser-based clients you control, and never use `*`. A listed origin gets the header on every response and on the `OPTIONS` preflight, which is answered before authentication because a preflight carries no credential. The MCP SDK also refuses, with `403`, a request whose `Origin` is neither listed here nor the endpoint's own — so a desktop client that sends one has to be listed too, and so does the endpoint's own `https://` origin behind a proxy that terminates TLS without setting `HTTPS` for PHP |
 | `mcp_disabled_tools` | *(empty)* | Kill switch. List qualified tool or prompt names, resource URIs, or **class names** — e.g. `array('core_object_delete', 'itop://core/current-user', 'Acme\\Tools\\TicketAddLogEntry')`. Anything listed is neither advertised nor callable, whichever extension registered it. The class form is what resolves a name clash between two packs, where the name no longer tells them apart. **It withdraws exactly the entries listed, not the job they do:** `core_object_delete` leaves `core_object_bulk_delete` callable, and the same holds for `core_object_create` and `core_object_update` beside their bulk siblings. `log/error.log` names the sibling left on, at every request, until it is listed too. To stop a kind of operation rather than one tool, use `mcp_capabilities` — it grades every tool by what it declares, a pack's included |
@@ -1084,10 +1096,10 @@ other half of the opening position — an instance that cannot write — is
 ### Audit trail
 
 Calls are recorded as **MCP Service Call** (`AltiooEventMCPService`) objects, visible in the
-console under **Administration → MCP service calls** (administrators only). Each entry holds the
+console under **Administration → Altioo MCP service calls** (administrators only). Each entry holds the
 MCP method, the tool or resource invoked, the outcome, and the calling user.
 
-**Administration → MCP activity** is a dashboard over the last seven days of that list: calls by
+**Administration → Altioo MCP activity** is a dashboard over the last seven days of that list: calls by
 outcome, writes by tool and by day (dry runs excluded), portal users refused at login, calls by
 client and by portal, and the response bytes sent per tool (top ten). It is iTop's own dashboard, so
 an administrator **customises it with iTop's editor** (the ⋮ menu → *Create a custom version…*) and
@@ -1318,7 +1330,7 @@ new one. See [Granting access](#granting-access) for which scope grants what.
 
 | Symptom | Cause |
 |---|---|
-| `401`, "This user has no access to the iTop console" | The account reaches only the end-user portal. `MCP Services User` does not grant a console, and neither `mcp_allowed_profiles` nor `secure_mcp_services` lifts the requirement — grant a profile that does, or let portal mode serve it: check `mcp_portals` serves its portal (the default `'*'` serves every one), which serves only what that portal offers. `log/error.log` names the account either way. See [Granting access](#granting-access) |
+| `401`, "This user has no access to the iTop console" | The account reaches only the end-user portal. `Altioo MCP Services User` does not grant a console, and neither `mcp_allowed_profiles` nor `secure_mcp_services` lifts the requirement — grant a profile that does, or let portal mode serve it: check `mcp_portals` serves its portal (the default `'*'` serves every one), which serves only what that portal offers. `log/error.log` names the account either way. See [Granting access](#granting-access) |
 | `401`, "In portal mode a token must expire within … days" | A portal-only user presented a token that never expires, or expires later than `mcp_portal_token_max_days` from now. Set an expiry date on the token under User management → Personal tokens, or mint one that has it. `log/error.log` names the account |
 | `401`, "A token must expire within … days" | `mcp_token_max_days` is above `0` and the token never expires, expires later than that from now, or is an application token (which has no expiry). Set an expiry date on a personal token, or set `mcp_token_max_days` to `0`. `log/error.log` names the user and the setting; if it says the setting is not a non-negative integer, every token is refused until it is corrected |
 | `415`, "must carry Content-Type: application/json" | The client sent a POST as `text/plain` or a form encoding. That is refused on purpose — it is what forces a cross-origin caller through a preflight |
@@ -1387,7 +1399,7 @@ instance has been configured to, and the audit row's `change_id` finds the chang
 **The client is the data controller's real question.** Whatever the assistant reads, its own
 provider then processes under that provider's terms — that is a property of the client you
 point at the endpoint, not of this module. The two levers on your side are the profiles you
-pair with `MCP Services User` (what may be read at all) and the token scopes (what that one
+pair with `Altioo MCP Services User` (what may be read at all) and the token scopes (what that one
 credential may do).
 
 **Keeping a field or a class out of this channel only.** The profile that decides what may be read also
@@ -1489,7 +1501,7 @@ In short: the endpoint is a public HTTP entry point. Beyond the gates above, fol
 in particular serve iTop over HTTPS with HSTS, and set `session.cookie_secure`,
 `session.cookie_httponly` and `zend.exception_ignore_args` in PHP.
 
-Grant `MCP Services User` deliberately. An MCP client is driven by a language model acting
+Grant `Altioo MCP Services User` deliberately. An MCP client is driven by a language model acting
 on instructions that may come from outside your organisation, so treat the profiles you pair
 it with as the real blast radius — start read-only and widen only as needed. The same applies
 to the tool packs you install on top: a tool can only do what the calling user could, which is
@@ -1497,7 +1509,7 @@ exactly why the pairing of profile and tool set is the thing to review.
 
 ## Accessibility
 
-This extension adds no screen of its own. Its two console menus, *MCP activity* and the audit list, are
+This extension adds no screen of its own. Its two console menus, *Altioo MCP activity* and the audit list, are
 iTop's own dashboard and list components, so what iTop provides for accessibility applies to them, and their
 labels are in English and French. Everyone else meets the extension through their assistant (Claude, an IDE,
 a chat application), and that client decides how answers are shown or read out.

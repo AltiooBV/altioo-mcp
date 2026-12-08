@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Altioo\iTop\Extension\MCP\Service\Rights;
 
+use Altioo\iTop\Extension\MCP\Helper\ProfileNames;
 use Altioo\iTop\Extension\MCP\Helper\ClassRefusal;
 use Altioo\iTop\Extension\MCP\Helper\ErrorReport;
 use Altioo\iTop\Extension\MCP\Helper\PortalMode;
@@ -108,7 +109,7 @@ final class ExclusionSettings
 			$aProfiles[] = trim($mProfile);
 		}
 
-		return ['profiles' => array_values(array_unique($aProfiles)), 'problem' => null];
+		return ['profiles' => array_values(array_unique(ProfileNames::Current($aProfiles))), 'problem' => null];
 	}
 
 	/**
