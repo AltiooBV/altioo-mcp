@@ -33,8 +33,10 @@ class DatamodelQueryQuoteContractTest extends TestCase
 	 * The sources that read a datamodel's query. One added here quotes it to nobody, or asks
 	 * ExclusionSearches::QueryNamesExcluded() before it does, or only decides from it, as ExclusionPolicy does when it
 	 * asks whether a key's accepted values follow what is excluded (doc/adr/0012, Amendment 6), and says nothing of it.
+	 * AllowedValues is the last kind: it reads the query to refuse a key whose filter names an excluded class or binds an
+	 * excluded field, and answers no word of it (doc/adr/0027).
 	 */
-	private const READERS = ['src/Service/Rights/ExclusionPolicy.php', 'src/Service/Write/EditPolicy.php'];
+	private const READERS = ['src/Service/Access/AllowedValues.php', 'src/Service/Rights/ExclusionPolicy.php', 'src/Service/Write/EditPolicy.php'];
 
 	public function testNoOtherSourceReadsADatamodelsQuery(): void
 	{
