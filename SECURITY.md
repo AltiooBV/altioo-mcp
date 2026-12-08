@@ -644,7 +644,7 @@ records two). In particular, and specifically relevant here:
   upstream access token as the iTop credential — the MCP specification forbids that
   passthrough with a MUST NOT, and it turns a token stolen from any other service into a
   working iTop credential.
-- Grant `MCP Services User` alongside a functional profile chosen for this purpose — the paired
+- Grant `Altioo MCP Services User` alongside a functional profile chosen for this purpose — the paired
   profile is the real blast radius, not the MCP profile itself.
 - Review **`personal_tokens_allowed_profiles`** (authent-token, default `array('Administrator')`)
   before assuming every token holder is an administrator. It is checked when a token *logs in*,

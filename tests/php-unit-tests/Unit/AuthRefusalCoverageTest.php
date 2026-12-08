@@ -24,7 +24,7 @@ require_once __DIR__.'/../bootstrap.php';
  * handleRequest() calls DoLogin(false, false, EXIT_RETURN), so three of iTop's
  * exit codes are reachable: the credential was wrong, the user holds none of
  * the configured MCP profiles, or the user has no console at all. The last one
- * is the trap - it is what a portal-only account gets, granting "MCP Services
+ * is the trap - it is what a portal-only account gets, granting "Altioo MCP Services
  * User" to one is an ordinary mistake, and left to the default branch it would
  * land as "Unknown authentication error (retCode=5)" with nothing in the log.
  *

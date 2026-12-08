@@ -49,7 +49,7 @@ class ModuleConfigurationTest extends ItopDataTestCaseAlias
 
 		$this->assertIsArray($aProfiles);
 		$this->assertContains('Administrator', $aProfiles);
-		$this->assertContains('MCP Services User', $aProfiles);
+		$this->assertContains('Altioo MCP Services User', $aProfiles);
 	}
 
 	/**
@@ -174,9 +174,9 @@ class ModuleConfigurationTest extends ItopDataTestCaseAlias
 	public function testMcpServicesUserProfileExists(): void
 	{
 		$oSearch = DBObjectSearch::FromOQL('SELECT URP_Profiles WHERE name = :name');
-		$oSet = new DBObjectSet($oSearch, [], ['name' => 'MCP Services User']);
+		$oSet = new DBObjectSet($oSearch, [], ['name' => 'Altioo MCP Services User']);
 
-		$this->assertSame(1, $oSet->Count(), 'the MCP Services User profile is missing from the compiled datamodel');
+		$this->assertSame(1, $oSet->Count(), 'the Altioo MCP Services User profile is missing from the compiled datamodel');
 	}
 
 	/**

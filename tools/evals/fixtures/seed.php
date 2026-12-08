@@ -42,10 +42,10 @@ CMDBObject::SetTrackInfo('eval fixtures');
 
 // Personal tokens are offered to the accounts below.
 $aAllowed = (array)$oConfig->GetModuleSetting('authent-token', 'personal_tokens_allowed_profiles', ['Administrator']);
-if (!in_array('MCP Services User', $aAllowed, true)) {
+if (!in_array('Altioo MCP Services User', $aAllowed, true)) {
 	$sConfigFile = $oConfig->GetLoadedFile();
 	@chmod($sConfigFile, 0770);
-	$oConfig->SetModuleSetting('authent-token', 'personal_tokens_allowed_profiles', array_merge($aAllowed, ['MCP Services User']));
+	$oConfig->SetModuleSetting('authent-token', 'personal_tokens_allowed_profiles', array_merge($aAllowed, ['Altioo MCP Services User']));
 	$oConfig->WriteToFile();
 	@chmod($sConfigFile, 0440);
 }
@@ -103,7 +103,7 @@ $aTokens = [];
 $aPeople = [];
 foreach ($aAccounts as $sKey => [$sName, $iOrg, $aProfiles]) {
 	$aProfileIds = [];
-	foreach (array_merge($aProfiles, ['MCP Services User']) as $sProfile) {
+	foreach (array_merge($aProfiles, ['Altioo MCP Services User']) as $sProfile) {
 		$oProfile = Find('SELECT URP_Profiles WHERE name = :n', ['n' => $sProfile]);
 		if ($oProfile === null) {
 			echo "no profile '{$sProfile}' here: account {$sKey} not made\n";

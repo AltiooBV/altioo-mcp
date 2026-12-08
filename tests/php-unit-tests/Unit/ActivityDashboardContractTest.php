@@ -40,7 +40,7 @@ class ActivityDashboardContractTest extends TestCase
 	/** @return array<int, SimpleXMLElement> */
 	private static function dashlets(): array
 	{
-		$aDashlets = self::datamodel()->xpath('//menu[@id="MCPActivity"]//dashlet');
+		$aDashlets = self::datamodel()->xpath('//menu[@id="AltiooMCPActivity"]//dashlet');
 
 		return is_array($aDashlets) ? $aDashlets : [];
 	}
@@ -52,7 +52,7 @@ class ActivityDashboardContractTest extends TestCase
 
 	public function testBothEntriesAreAdministratorOnlyUnderAdministration(): void
 	{
-		foreach (['MCPActivity' => 'DashboardMenuNode', 'MCPServiceCalls' => 'OQLMenuNode'] as $sId => $sType) {
+		foreach (['AltiooMCPActivity' => 'DashboardMenuNode', 'AltiooMCPServiceCalls' => 'OQLMenuNode'] as $sId => $sType) {
 			$aMenu = self::datamodel()->xpath('//menu[@id="'.$sId.'"]');
 			$this->assertIsArray($aMenu);
 			$this->assertCount(1, $aMenu, $sId);
@@ -64,7 +64,7 @@ class ActivityDashboardContractTest extends TestCase
 
 	public function testTheListIsTheWholeAuditClass(): void
 	{
-		$aMenu = self::datamodel()->xpath('//menu[@id="MCPServiceCalls"]');
+		$aMenu = self::datamodel()->xpath('//menu[@id="AltiooMCPServiceCalls"]');
 
 		$this->assertSame('SELECT AltiooEventMCPService', trim((string)$aMenu[0]->oql));
 	}
@@ -103,7 +103,7 @@ class ActivityDashboardContractTest extends TestCase
 
 	public function testEveryKeyTheDashboardUsesIsTranslatedInBothLanguages(): void
 	{
-		$aKeys = ['Menu:MCPActivity', 'Menu:MCPActivity+', 'Menu:MCPServiceCalls', 'Menu:MCPServiceCalls+', (string)self::datamodel()->xpath('//menu[@id="MCPActivity"]//definition/title')[0]];
+		$aKeys = ['Menu:AltiooMCPActivity', 'Menu:AltiooMCPActivity+', 'Menu:AltiooMCPServiceCalls', 'Menu:AltiooMCPServiceCalls+', (string)self::datamodel()->xpath('//menu[@id="AltiooMCPActivity"]//definition/title')[0]];
 		foreach (self::dashlets() as $oDashlet) {
 			$aKeys[] = (string)$oDashlet->title;
 		}

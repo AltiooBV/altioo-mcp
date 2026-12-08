@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Altioo\iTop\Extension\MCP\Service\Server;
 
+use Altioo\iTop\Extension\MCP\Helper\ProfileNames;
 use Altioo\iTop\Extension\MCP\Api\AbstractMCPTool;
 use Altioo\iTop\Extension\MCP\Api\MCPRegistry;
 use Altioo\iTop\Extension\MCP\Helper\ClassRefusal;
@@ -521,7 +522,7 @@ final class ServedElements
 	 */
 	private static function lacksRequiredProfiles(array $aProfiles): bool
 	{
-		foreach ($aProfiles as $sProfile) {
+		foreach (ProfileNames::Current($aProfiles) as $sProfile) {
 			if (!UserRights::HasProfile($sProfile)) {
 				return true;
 			}

@@ -50,8 +50,17 @@ const FIXTURE_SETTING_VALUE = 1234567;
 // empty would put an excluded field back into the channel with no error anywhere.
 const FIXTURE_EXCLUDED_CLASSES = ['Team'];
 const FIXTURE_EXCLUDED_ATTRIBUTES = ['Person' => ['phone', 'mobile_phone']];
-// And the exemption (doc/adr/0013): a profile the baseline already has, so that the setting is well-formed.
-const FIXTURE_EXEMPT_PROFILES = ['MCP Services User'];
+// The module's profile, matched by its XML id: its name and the two menu ids changed in 2.2.0, so what the seed
+// writes is whatever the baseline calls them, and what verify expects is what this working copy calls them. The
+// exemption (doc/adr/0013) and the two other settings that hold profile names are written with the baseline's name.
+const FIXTURE_PROFILE_ID = 2100;
+const FIXTURE_PROFILE = 'Altioo MCP Services User';
+const FIXTURE_FORMER_PROFILE = 'MCP Services User';
+const FIXTURE_MENUS = ['MCPActivity' => 'AltiooMCPActivity', 'MCPServiceCalls' => 'AltiooMCPServiceCalls'];
+const FIXTURE_PROFILE_SETTINGS = [
+	'altioo-mcp' => ['mcp_allowed_profiles', 'mcp_exclusion_exempt_profiles'],
+	'authent-token' => ['personal_tokens_allowed_profiles'],
+];
 
 $sItopDir = rtrim($argv[1] ?? '', '/');
 $sAction = $argv[2] ?? '';
@@ -112,6 +121,8 @@ if ($sAction === 'reset') {
 		$oConfig->SetModuleSetting(module_code(), $sSetting, []);
 		echo "  ".module_code()."/$sSetting back to its default (empty)\n";
 	}
+	$oConfig->SetModuleSetting(module_code(), 'mcp_allowed_profiles', ['Administrator', FIXTURE_PROFILE]);
+	$oConfig->SetModuleSetting('authent-token', 'personal_tokens_allowed_profiles', ['Administrator', FIXTURE_PROFILE]);
 	$oConfig->WriteToFile();
 	@chmod($sConfigFile, 0640);
 	exit(0);
@@ -167,14 +178,41 @@ if ($sAction === 'seed') {
 	$oConfig->SetModuleSetting(module_code(), FIXTURE_SETTING, FIXTURE_SETTING_VALUE);
 	$oConfig->SetModuleSetting(module_code(), 'mcp_excluded_classes', FIXTURE_EXCLUDED_CLASSES);
 	$oConfig->SetModuleSetting(module_code(), 'mcp_excluded_attributes', FIXTURE_EXCLUDED_ATTRIBUTES);
-	$oConfig->SetModuleSetting(module_code(), 'mcp_exclusion_exempt_profiles', FIXTURE_EXEMPT_PROFILES);
+	$sProfile = (string)MetaModel::GetObject('URP_Profiles', FIXTURE_PROFILE_ID, true, true)->Get('name');
+	$aProfileList = ['Administrator', $sProfile];
+	$oConfig->SetModuleSetting(module_code(), 'mcp_exclusion_exempt_profiles', [$sProfile]);
+	$oConfig->SetModuleSetting(module_code(), 'mcp_allowed_profiles', $aProfileList);
+	$oConfig->SetModuleSetting('authent-token', 'personal_tokens_allowed_profiles', $aProfileList);
 	$oConfig->WriteToFile();
 	// Left owner-writable rather than restored to 0440. What this fixture is
 	// about is the *value* surviving the upgrade, not the permission bits, and
 	// a config the next setup run cannot open would fail this test for a reason
 	// that has nothing to do with the module.
 	@chmod($sConfigFile, 0640);
-	$aState['setting'] = [FIXTURE_SETTING => FIXTURE_SETTING_VALUE, 'mcp_excluded_classes' => FIXTURE_EXCLUDED_CLASSES, 'mcp_excluded_attributes' => FIXTURE_EXCLUDED_ATTRIBUTES, 'mcp_exclusion_exempt_profiles' => FIXTURE_EXEMPT_PROFILES];
+	$aState['setting'] = [FIXTURE_SETTING => FIXTURE_SETTING_VALUE, 'mcp_excluded_classes' => FIXTURE_EXCLUDED_CLASSES, 'mcp_excluded_attributes' => FIXTURE_EXCLUDED_ATTRIBUTES];
+
+	// An account holding the profile: the grant an upgrade must not drop.
+	$oLink = MetaModel::NewObject('URP_UserProfile');
+	$oLink->Set('profileid', FIXTURE_PROFILE_ID);
+	$oProfiles = DBObjectSet::FromScratch('URP_UserProfile');
+	$oProfiles->AddObject($oLink);
+	$oUser = MetaModel::NewObject('UserLocal');
+	$oUser->Set('login', 'ci-upgrade-'.bin2hex(random_bytes(4)));
+	$oUser->Set('password', 'Ci-'.bin2hex(random_bytes(12)).'-1!');
+	$oUser->Set('language', 'EN US');
+	$oUser->Set('profile_list', $oProfiles);
+	$aState['user_id'] = $oUser->DBInsert();
+
+	// And what an administrator saved under a menu id: a customised dashboard, and the list's columns.
+	$sMenu = $sProfile === FIXTURE_FORMER_PROFILE ? 'MCPActivity' : FIXTURE_MENUS['MCPActivity'];
+	$sListMenu = $sProfile === FIXTURE_FORMER_PROFILE ? 'MCPServiceCalls' : FIXTURE_MENUS['MCPServiceCalls'];
+	$oDashboard = MetaModel::NewObject('UserDashboard');
+	$oDashboard->Set('user_id', UserRights::GetUserId());
+	$oDashboard->Set('menu_code', $sMenu);
+	$oDashboard->Set('contents', '<dashboard/>');
+	$aState['dashboard_id'] = $oDashboard->DBInsert();
+	appUserPreferences::SetPref(FIXTURE_CLASS.'-'.FIXTURE_CLASS.'|Menu_'.$sListMenu, 'ci columns');
+	echo "  seeded a user holding '$sProfile', a customised $sMenu dashboard and a preference of the $sListMenu list\n";
 	echo "  set ".module_code()."/".FIXTURE_SETTING." = ".FIXTURE_SETTING_VALUE." in $sConfigFile\n";
 
 	$aState['event_count'] = (int)(new DBObjectSet(new DBObjectSearch(FIXTURE_CLASS)))->Count();
@@ -259,8 +297,9 @@ if (MetaModel::IsValidClass(FIXTURE_CLASS)) {
 	// The menus added since 1.2 are part of the compiled datamodel, so an upgrade has to bring them.
 	// Reached the way the console reaches them: by id, and only for an administrator.
 	ApplicationMenu::LoadAdditionalMenus();
-	foreach (['MCPActivity', 'MCPServiceCalls'] as $sMenuId) {
+	foreach (FIXTURE_MENUS as $sFormer => $sMenuId) {
 		check('the '.$sMenuId.' menu exists after the upgrade', ApplicationMenu::GetMenuIndexById($sMenuId) >= 0);
+		check('the '.$sFormer.' menu is gone', ApplicationMenu::GetMenuIndexById($sFormer) < 0);
 	}
 
 	// Rows are added, never removed, by an upgrade.
@@ -310,7 +349,27 @@ check(
 	'reads '.var_export($mSetting, true).', was set to '.$aState['setting'][FIXTURE_SETTING]
 );
 
-foreach (['mcp_excluded_classes' => FIXTURE_EXCLUDED_CLASSES, 'mcp_excluded_attributes' => FIXTURE_EXCLUDED_ATTRIBUTES, 'mcp_exclusion_exempt_profiles' => FIXTURE_EXEMPT_PROFILES] as $sExclusion => $aWritten) {
+// The renamed profile: the same row, held by the same account, named by every setting that named it.
+$oProfile = MetaModel::GetObject('URP_Profiles', FIXTURE_PROFILE_ID, false, true);
+check('profile '.FIXTURE_PROFILE_ID.' is named '.FIXTURE_PROFILE, $oProfile !== null && $oProfile->Get('name') === FIXTURE_PROFILE);
+$oUser = MetaModel::GetObject('User', (int)$aState['user_id'], false, true);
+check('the seeded account still holds it', $oUser !== null && UserRights::HasProfile(FIXTURE_PROFILE, $oUser));
+check('no profile is left under the former name', (new DBObjectSet(DBObjectSearch::FromOQL('SELECT URP_Profiles WHERE name = "'.FIXTURE_FORMER_PROFILE.'"')))->Count() === 0);
+foreach (FIXTURE_PROFILE_SETTINGS as $sModule => $aSettings) {
+	foreach ($aSettings as $sSetting) {
+		$aExpected = $sSetting === 'mcp_exclusion_exempt_profiles' ? [FIXTURE_PROFILE] : ['Administrator', FIXTURE_PROFILE];
+		$mRead = MetaModel::GetConfig()->GetModuleSetting($sModule, $sSetting, null);
+		check($sModule.'/'.$sSetting.' names the profile as it is called now', $mRead === $aExpected, 'reads '.var_export($mRead, true));
+	}
+}
+$oDashboard = MetaModel::GetObject('UserDashboard', (int)$aState['dashboard_id'], false, true);
+check('the customised dashboard is under the new menu id', $oDashboard !== null && $oDashboard->Get('menu_code') === FIXTURE_MENUS['MCPActivity']);
+check(
+	'the list preference is under the new menu id',
+	appUserPreferences::GetPref(FIXTURE_CLASS.'-'.FIXTURE_CLASS.'|Menu_'.FIXTURE_MENUS['MCPServiceCalls'], null) === 'ci columns'
+);
+
+foreach (['mcp_excluded_classes' => FIXTURE_EXCLUDED_CLASSES, 'mcp_excluded_attributes' => FIXTURE_EXCLUDED_ATTRIBUTES] as $sExclusion => $aWritten) {
 	$mExclusion = MetaModel::GetModuleSetting(module_code(), $sExclusion, null);
 	check(
 		module_code().'/'.$sExclusion.' kept the administrator\'s value',

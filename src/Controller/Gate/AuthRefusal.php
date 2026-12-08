@@ -67,7 +67,7 @@ final class AuthRefusal
 
 		return new MCPAuthException(
 			'This user is not authorized to use the MCP services. '
-			.'(By default, the profile "MCP Services User" or "Administrator" is required; '
+			.'(By default, the profile "Altioo MCP Services User" or "Administrator" is required; '
 			.'the profiles this instance accepts are set by the mcp_allowed_profiles module parameter.)',
 			MCPResult::UNAUTHORIZED
 		);
@@ -81,7 +81,7 @@ final class AuthRefusal
 	 * so a user who only reaches the end-user portal authenticates and is then
 	 * turned away by ChangeLocation() with EXIT_CODE_PORTALUSERNOTAUTHORIZED.
 	 * That is the intended boundary - this endpoint serves what the console
-	 * serves - but it is reached by an ordinary mistake: granting "MCP Services
+	 * serves - but it is reached by an ordinary mistake: granting "Altioo MCP Services
 	 * User" to a portal user and issuing them a token. Nothing else about that
 	 * setup looks wrong, and without this case the operator got the default
 	 * branch's "Unknown authentication error (retCode=5)" and no log line.

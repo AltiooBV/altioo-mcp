@@ -126,7 +126,7 @@ change and naming the tool and the optional reason. The object's history line no
 tool, so those rows are where it lives.
 below.
 
-**Four gates before any of that.** A dedicated `MCP Services User` profile; a credential iTop
+**Four gates before any of that.** A dedicated `Altioo MCP Services User` profile; a credential iTop
 accepts, with `MCP` token scopes that are distinct from the REST and Export scopes and can make
 one credential weaker than its owner (`MCP-read`, `MCP-write`, `MCP-delete`,
 `MCP-toolset-<name>`); an instance-wide read-only switch; and iTop's own `UserRights`, checked
@@ -134,8 +134,8 @@ per class, per object, per attribute and per stimulus inside every tool. An oper
 further without touching code: `mcp_enabled_toolsets` serves only the groups an instance uses,
 and `mcp_disabled_tools` withdraws individual tools, prompts or resources whichever extension
 registered them. Every call is recorded as an **MCP Service Call** object, visible to administrators
-under *Administration → MCP service calls*, with its outcome, duration and response size, and
-summarised on an **MCP activity** dashboard of the last seven days that each administrator can
+under *Administration → Altioo MCP service calls*, with its outcome, duration and response size, and
+summarised on an **Altioo MCP activity** dashboard of the last seven days that each administrator can
 customise.
 
 **This extension opens no outbound connection.** Traffic is inbound only; no telemetry, no callbacks. (A write it makes is an ordinary change: iTop's own notifications and webhooks fire for it as for the console's.)
@@ -167,9 +167,9 @@ stripped of metadata. Upload those; the notes below are what to reshoot *against
 instance or a release makes one of them wrong.
 
 1. **The token screen** — `token-scoped-credential.png`. An **application token**:
-   `Remote application`, the `MCP Services User` profile **paired with a functional one**
+   `Remote application`, the `Altioo MCP Services User` profile **paired with a functional one**
    (`Support Agent` here), and a scope list that is a *subset* of the toolsets, not all of
-   them. The pairing is the point: `MCP Services User` grants no data rights of its own, and a
+   them. The pairing is the point: `Altioo MCP Services User` grants no data rights of its own, and a
    screenshot showing it alone shows an assistant that can reach nothing. Equally, do not shoot
    an `Administrator` token — the whole claim is least privilege, and a screenshot of full
    rights argues the opposite.
