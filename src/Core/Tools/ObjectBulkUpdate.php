@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Altioo\iTop\Extension\MCP\Core\Tools;
 
 use Altioo\iTop\Extension\MCP\Service\Access\ObjectAccess;
+use Altioo\iTop\Extension\MCP\Service\Access\AllowedValues;
 use Altioo\iTop\Extension\MCP\Api\AbstractBulkTool;
 use Altioo\iTop\Extension\MCP\Api\ChangeTracking;
 use Altioo\iTop\Extension\MCP\Api\ToolOutput;
@@ -28,6 +29,8 @@ use DBObjectSet;
 use Mcp\Server\Exception\ToolCallException;
 use Mcp\Schema\ToolAnnotations;
 use Altioo\iTop\Extension\MCP\Api\ToolRefusal;
+use Altioo\iTop\Extension\MCP\Helper\FilterDate;
+use Altioo\iTop\Extension\MCP\Service\Write\MentionPolicy;
 
 /**
  * Set the same attributes on a list of objects.
@@ -59,9 +62,10 @@ class ObjectBulkUpdate extends AbstractBulkTool
 
 	public function getDescription(): ?string
 	{
-		return 'Set the same attributes on several iTop objects of one class at once. '
-			.'The dry run reports what would change and which objects this user may not touch. Only what the console form offers in the current state can be set: the state itself, and fields the state locks, change with core_object_apply_stimulus. '
-			.'Each object is checked on its own, so a call can partly succeed; the response reports every object separately.';
+		return 'Set the same attributes on several objects of one class. '
+			.'Only what the console form offers in the current state can be set: the state, and fields it locks, change with core_object_apply_stimulus. '
+			.'Each object is checked on its own, so a call can partly succeed.'
+			.' '.FilterDate::InstanceHint(false).MentionPolicy::Hint();
 	}
 
 	public function getAnnotations(): ?ToolAnnotations
@@ -215,7 +219,7 @@ class ObjectBulkUpdate extends AbstractBulkTool
 				// object and this row may have moved what it reads. See EditPolicy.
 				$aBadKeys = EditPolicy::RefusalsForExternalKeys($mObject, array_keys($aValues));
 				if (!empty($aBadKeys)) {
-					throw ToolRefusal::Because(implode(' ', $aBadKeys));
+					throw ToolRefusal::Because(implode(' ', $aBadKeys).AllowedValues::ChoicesFor(ObjectAccess::Current(), $mObject, array_keys($aBadKeys)));
 				}
 
 				// Before the check, because the check is what moves them:
@@ -230,10 +234,10 @@ class ObjectBulkUpdate extends AbstractBulkTool
 				// forbids the transition, a DoCheckToWrite() that reads other
 				// attributes - and without this the answer arrives as an
 				// exception from the ORM half way through the batch.
-				DryRun::Check($mObject, "{$class}::{$iId}");
+				DryRun::Check($mObject, "{$class}::{$iId}", static fn (): string => AllowedValues::ChoicesFor(ObjectAccess::Current(), $mObject, AllowedValues::EmptyKeys(ObjectAccess::Current(), $mObject)));
 				$sEmptied = EditPolicy::RefusalForEmptied($mObject, $aHeld);
 				if ($sEmptied !== null) {
-					throw ToolRefusal::Because($sEmptied);
+					throw ToolRefusal::Because($sEmptied.AllowedValues::ChoicesFor(ObjectAccess::Current(), $mObject, AllowedValues::EmptyKeys(ObjectAccess::Current(), $mObject)));
 				}
 
 				$aOverridden = WritePlan::Overridden($mObject, $class, $aRequested);

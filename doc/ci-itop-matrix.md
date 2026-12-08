@@ -121,9 +121,12 @@ tool and the prompt over HTTP and logs in with a token scoped `MCP-toolset-acme-
 login is what failed when a comment before `<itop_design>` made the setup skip the pack's
 datamodel file, while `ci.yml`'s contract-only `example-pack` job stayed green. A separate
 instance, because the pack adds tools and the module's integration suite compares the tool
-surface with a snapshot of the module alone. **Combodo's `precanned-replies` is not installed
-there**, so `PrecannedReplyRenderTest` skips every case and `acme_precanned_reply_render` is
-checked only for being absent; the job prints a notice saying so.
+surface with a snapshot of the module alone. Combodo's `precanned-replies` and `email-reply` are
+installed there too, pinned by commit in
+[`fetch-precanned.sh`](https://github.com/AltiooBV/altioo-mcp/blob/main/tools/ci/fetch-precanned.sh), because the pack's
+`acme_precanned_reply_render` reads their class: `PrecannedReplyRenderTest` runs, a skipped case fails
+the job, and `pack-smoke.sh` calls the tool. What is no longer exercised is its absence on an iTop
+without the module, which the pack's unit suite still asks of it.
 
 `itil` installs the ITIL options, user requests, incidents and change management, in place of the simple
 ticket and change management that `installation.xml` defaults to (`ITOP_PROFILE=itil`; why the defaults are

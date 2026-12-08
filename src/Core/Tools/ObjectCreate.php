@@ -16,7 +16,9 @@ use Altioo\iTop\Extension\MCP\Helper\ErrorReport;
 use Altioo\iTop\Extension\MCP\Helper\JsonPayload;
 use Altioo\iTop\Extension\MCP\Helper\PortalMode;
 use Altioo\iTop\Extension\MCP\Service\Access\ObjectAccess;
+use Altioo\iTop\Extension\MCP\Service\Access\AllowedValues;
 use Altioo\iTop\Extension\MCP\Service\Portal\PortalAware;
+use Altioo\iTop\Extension\MCP\Service\Read\ClassCatalog;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessGrants;
 use Altioo\iTop\Extension\MCP\Service\Rights\AttachmentReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\WriteCap;
@@ -32,6 +34,7 @@ use Mcp\Schema\ToolAnnotations;
 use MetaModel;
 use UserRights;
 use Altioo\iTop\Extension\MCP\Api\ToolRefusal;
+use Altioo\iTop\Extension\MCP\Helper\FilterDate;
 
 /**
  * Create a new iTop object.
@@ -65,12 +68,13 @@ class ObjectCreate extends AbstractMCPTool implements PortalAware
 	public function getDescription(): ?string
 	{
 		if (PortalMode::Current() !== null) {
-			return self::PORTAL_DESCRIPTION;
+			return self::PORTAL_DESCRIPTION.' '.FilterDate::InstanceHint(false);
 		}
 
-		return 'Create a new iTop object of the given class. Call core_class_schema first: it reports the attribute codes, their types and which ones are mandatory. '
-			.'The dry run validates the object and reports what would be written. A new object starts in its initial state: the state, and fields that state locks, are set afterwards with core_object_apply_stimulus. '
-			.'Read `overridden` on the answer as carefully as `changes`: a derived attribute is recomputed from the ones it derives from on every write, so supplying it directly changes nothing and is reported there rather than in `changes`.';
+		return 'Create one object. core_class_schema first: the attribute codes, their types and which are mandatory. '
+			.'It starts in its initial state; the state, and fields that state locks, are set afterwards with core_object_apply_stimulus. '
+			.'Read `overridden` as carefully as `changes`: a derived attribute is recomputed, so setting it changes nothing.'
+			.' '.FilterDate::InstanceHint(false);
 	}
 
 	public function getAnnotations(): ?ToolAnnotations
@@ -112,7 +116,7 @@ class ObjectCreate extends AbstractMCPTool implements PortalAware
 	}
 
 	/** What this tool is to a portal-mode connection, which creates through the portal's create actions. */
-	private const PORTAL_DESCRIPTION = 'Create an object through one of the portal\'s create actions, as its create form would. Name the action from core_class_list; when it starts from an object (in iTop\'s stock portal, a service subcategory), pass that object\'s id as from_id, a row of the action\'s from_list in core_portal_list. The action decides the class, and its rules preset what the portal presets - the caller, the organisation, the service - so send only the fields the create form leaves settable. Dry run by default (simulate): it shows what the rules set and what would be created.';
+	private const PORTAL_DESCRIPTION = 'Create an object through one of the portal\'s create actions, as its create form would. Name the action from core_class_list; when it starts from an object, pass that object\'s id as from_id, a row of the action\'s from_list in core_portal_list (walk down that list\'s parents). The action decides the class, and its rules preset what the portal presets - the caller, the organisation, the service - so send only the fields the create form leaves settable. If the portal has a list of answers (FAQ, knowledge base), search it first, and create only if the user still wants to. Dry run by default (simulate): it shows what the rules set and what would be created.';
 
 	public function getInputSchema(): ?array
 	{
@@ -146,7 +150,7 @@ class ObjectCreate extends AbstractMCPTool implements PortalAware
 			'properties' => [
 				'class'   => [
 					'type'        => 'string',
-					'description' => 'iTop class name (e.g. UserRequest, Server). Call core_class_list to find the class name.',
+					'description' => 'iTop class name, from core_class_list.',
 				],
 				'fields' => [
 					'type'                 => JsonPayload::MAP_TYPE,
@@ -223,7 +227,7 @@ class ObjectCreate extends AbstractMCPTool implements PortalAware
 		}
 
 		if (MetaModel::IsAbstract($class)) {
-			throw ToolRefusal::Because("Cannot create an instance of abstract class '{$class}'.");
+			throw ToolRefusal::Because(ClassCatalog::AbstractCreateRefusal($class));
 		}
 		if (!UserRights::IsActionAllowed($class, UR_ACTION_CREATE)) {
 			throw ToolRefusal::Because("Access denied: cannot create objects of class '{$class}'.");
@@ -284,7 +288,7 @@ class ObjectCreate extends AbstractMCPTool implements PortalAware
 		$aIssues = EditPolicy::RefusalsForExternalKeys($oObject, array_keys($aValidatedValues))
 			+ $oAccess->RefusalsForReach($oObject, array_keys($aValidatedValues));
 		if (!empty($aIssues)) {
-			throw ToolRefusal::Because("Failed to create due to fields : ".implode(', ', $aIssues));
+			throw ToolRefusal::Because("Failed to create due to fields : ".implode(', ', $aIssues).AllowedValues::ChoicesFor($oAccess, $oObject, array_keys($aIssues)));
 		}
 
 		// Before the check, because the check is what moves them: CheckToWrite()
@@ -295,12 +299,12 @@ class ObjectCreate extends AbstractMCPTool implements PortalAware
 		// iTop's own pre-write check: mandatory attributes, DoCheckToWrite() on
 		// the class and on every extension hooked into it. Without it the
 		// first thing that fails is DBInsert(), from inside the ORM.
-		DryRun::Check($oObject, "A {$class}");
+		DryRun::Check($oObject, "A {$class}", static fn (): string => AllowedValues::ChoicesFor($oAccess, $oObject, AllowedValues::EmptyKeys($oAccess, $oObject)));
 
 		// iTop's check does not ask what the lifecycle's first state makes mandatory; the form does.
 		$sMissing = EditPolicy::RefusalForMissingMandatory($oObject, $aMandatory);
 		if ($sMissing !== null) {
-			throw ToolRefusal::Because($sMissing);
+			throw ToolRefusal::Because($sMissing.AllowedValues::ChoicesFor($oAccess, $oObject, AllowedValues::EmptyKeys($oAccess, $oObject)));
 		}
 
 		// What the check threw away. On a creation every attribute is in

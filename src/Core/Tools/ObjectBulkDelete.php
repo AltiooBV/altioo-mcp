@@ -61,10 +61,8 @@ class ObjectBulkDelete extends AbstractBulkTool
 
 	public function getDescription(): ?string
 	{
-		return 'Delete several iTop objects of one class at once. Related objects may also be deleted or modified according to iTop\'s cascading deletion rules, so the real reach of the call can be much larger than the list of ids. '
-			.'The dry run reports the combined deletion plan. '
-			.'Each object is checked on its own, so a call can partly succeed; the response reports every object separately. '
-			.'The cascade of each object is checked against this user\'s rights, not just the object itself, so one id can be refused for what its deletion would reach while the others go through.';
+		return 'Delete several objects of one class. iTop\'s cascading rules may delete or update related ones, far beyond the ids listed: the dry run reports the combined deletion plan, which you show the user. '
+			.'Each object and its cascade are checked against this user\'s rights, so one id can be refused while the others go through.';
 	}
 
 	public function getAnnotations(): ?ToolAnnotations

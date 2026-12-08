@@ -56,6 +56,13 @@ final class AttributeDescription
 	public const MAX_ALLOWED_VALUES = 100;
 
 	/**
+	 * What a key is told: to search its class. A key the datamodel limits is pointed at `core_object_allowed_values`
+	 * instead where that tool would answer for it, which only the caller of the layer above can ask
+	 * ({@see \Altioo\iTop\Extension\MCP\Service\Access\AllowedValues::PointKeys()}).
+	 */
+	public const HINT_SEARCH = 'Search the target class for the object you want, then pass its id.';
+
+	/**
 	 * The attributes of $sClass this caller may read.
 	 *
 	 * Filtered by the same right the object tools apply, for two reasons. The
@@ -184,7 +191,7 @@ final class AttributeDescription
 			return [
 				'values'      => null,
 				'targetClass' => $oAttDef->GetTargetClass(),
-				'valuesHint'  => 'Search the target class for the object you want, then pass its id.',
+				'valuesHint'  => self::HINT_SEARCH,
 			];
 		}
 
@@ -193,10 +200,16 @@ final class AttributeDescription
 			// The values are the names of objects of a class the operator excluded, or names made of what they excluded
 			// (doc/adr/0012, Amendment 3): none is listed, as for a key. The attribute itself is already absent when
 			// it points at such a class through a parent; this is what is left when it does not.
-			return ['values' => null, 'targetClass' => $sListed, 'valuesHint' => 'Search the target class for the object you want, then pass its id.'];
+			return ['values' => null, 'targetClass' => $sListed, 'valuesHint' => self::HINT_SEARCH];
 		}
 
-		$aValues = self::ServedValues($oAttDef);
+		try {
+			$aValues = self::ServedValues($oAttDef);
+		} catch (\Throwable $e) {
+			// The list is worked out from the object it is for (`:this->id` in a link set's filter), and a schema has none:
+			// the attribute is described without it, as a key is, and not refused (profile pass 2026-12-04, PF-1).
+			return self::listOfThisObject($sListed);
+		}
 		if (!is_array($aValues) || count($aValues) <= self::MAX_ALLOWED_VALUES) {
 			return ['values' => self::codeKeyed($aValues)];
 		}
@@ -205,6 +218,25 @@ final class AttributeDescription
 			'values'          => self::codeKeyed(array_slice($aValues, 0, self::MAX_ALLOWED_VALUES, true)),
 			'valuesTruncated' => true,
 			'valuesTotal'     => count($aValues),
+		];
+	}
+
+	/**
+	 * An attribute whose list of values depends on the object it is for, described where there is no object: no
+	 * values, and the class of the objects it lists when it lists some.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function listOfThisObject(?string $sListed): array
+	{
+		if ($sListed === null) {
+			return ['values' => null, 'valuesHint' => 'The values it accepts depend on the object it is for, so none is listed here.'];
+		}
+
+		return [
+			'values'      => null,
+			'targetClass' => $sListed,
+			'valuesHint'  => 'Which objects it may hold depends on the object it is for, so none is listed here: search the target class for the ones you want.',
 		];
 	}
 
@@ -218,6 +250,8 @@ final class AttributeDescription
 	 * rather than `GetAllowedValues()`.
 	 *
 	 * @return array<array-key, mixed>|null As `GetAllowedValues()` answers.
+	 * @throws \Throwable What iTop throws when the list is worked out from the object it is for and there is none (a
+	 *                    link set whose filter reads `:this->id`): the caller says what it does then, and none shows the throw.
 	 * @since 2.1.0
 	 */
 	public static function ServedValues(AttributeDefinition $oAttDef): ?array

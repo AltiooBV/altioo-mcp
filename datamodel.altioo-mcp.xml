@@ -579,10 +579,12 @@
         marks the users allowed through the MCP endpoint. Actual data access
         still comes from the user's other profiles.
         The id must stay unique across every module installed on the target
-        iTop - Combodo currently occupies 2..12, 117 and 1024.
+        iTop - Combodo currently occupies 2..12, 117 and 1024. It must also
+        never change: the setup matches a profile by id, which is what carried
+        every grant over when 2.2.0 renamed it from "MCP Services User".
       -->
       <profile id="2100" _delta="define">
-        <name>MCP Services User</name>
+        <name>Altioo MCP Services User</name>
         <description>Only users having this profile are allowed to use the MCP services (unless 'secure_mcp_services' is set to false in the module configuration).</description>
         <groups/>
       </profile>
@@ -605,7 +607,7 @@
       because the name of an `initialize` row is the client. A refused portal
       login is `login` / `portal_admission`.
     -->
-    <menu id="MCPActivity" xsi:type="DashboardMenuNode" _delta="define">
+    <menu id="AltiooMCPActivity" xsi:type="DashboardMenuNode" _delta="define">
       <rank>92</rank>
       <parent>AdminTools</parent>
       <enable_admin_only>1</enable_admin_only>
@@ -741,7 +743,7 @@
         </cells>
       </definition>
     </menu>
-    <menu id="MCPServiceCalls" xsi:type="OQLMenuNode" _delta="define">
+    <menu id="AltiooMCPServiceCalls" xsi:type="OQLMenuNode" _delta="define">
       <rank>93</rank>
       <parent>AdminTools</parent>
       <oql><![CDATA[SELECT AltiooEventMCPService]]></oql>
@@ -772,7 +774,7 @@
       <mcp_allowed_hosts type="array"/>
       <mcp_allowed_profiles type="array">
         <item>Administrator</item>
-        <item>MCP Services User</item>
+        <item>Altioo MCP Services User</item>
       </mcp_allowed_profiles>
       <!--
         Kill switch, evaluated whatever the extension that registered the

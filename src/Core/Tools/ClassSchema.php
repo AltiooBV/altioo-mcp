@@ -16,6 +16,7 @@ use Altioo\iTop\Extension\MCP\Service\Portal\PortalAware;
 use Altioo\iTop\Extension\MCP\Service\Portal\PortalDescription;
 use Altioo\iTop\Extension\MCP\Service\Rights\ServedAccess;
 use Altioo\iTop\Extension\MCP\Service\Portal\PortalPolicy;
+use Altioo\iTop\Extension\MCP\Service\Access\AllowedValues;
 use Altioo\iTop\Extension\MCP\Service\Read\DatamodelReader;
 use Mcp\Schema\ToolAnnotations;
 use Altioo\iTop\Extension\MCP\Api\ToolRefusal;
@@ -68,16 +69,16 @@ class ClassSchema extends AbstractMCPTool implements PortalAware
 		}
 
 		return 'Describe '.self::RETURNS.'. '
-			.'Attributes arrive in two blocks: "attributes" can be written - that is what a create or an update needs - and "derived" cannot - computed or structural, including the _friendlyname each external key carries - which on a class with many of them is most of the payload. '
-			.'"required" is the datamodel forbidding null; on a derived attribute that is a column iTop computes and not a value you supply. '
-			.'An attribute with "dependsOn" is declared as deriving from those attributes - a ticket\'s priority from its urgency and impact - so a value you set for it may be recomputed and discarded on the write; set what it derives from instead, and the write reports what it kept under "overridden". '
+			.'"attributes" can be written; "derived" cannot (computed or structural, such as each external key\'s _friendlyname). "required" is the datamodel forbidding null. '
+			.'An attribute with "dependsOn" derives from those: a value you set may be recomputed and reported under "overridden", so set what it derives from. '
+			.(ServedAccess::Serves('core_object_allowed_values') ? 'core_object_allowed_values lists what a key with "dependsOn" accepts for one object. ' : '')
 			.self::RIGHTS.'. '
-			.'"no" is refused outright: do not attempt it. "yes" means the class check passes and the object may still refuse. "depends" is answered per object. '
-			.'The grades answer for this endpoint and not only for iTop: a class that decides what this endpoint may do - a token, an account, a rights link - is graded "no" for every write whatever your profile says, and "restricted" explains which restriction applies. Reading is never narrowed by it. '
-			.'Attributes carry a JSON Schema "format" and "pattern" where one applies; a date or date-time must match the pattern, since iTop rejects the RFC 3339 form. '
-			.'A lifecycle state lists the attributes it makes "mandatory" or "prompted" (a transition into it needs them) or "readOnly". '
-			.'An external key reports its target class, not its candidate objects: search that class with core_object_search_by_class and pass the id you find. '
-			.(ServedAccess::ServesWrites() ? 'Read this before creating or updating an object of the class, or before applying a stimulus; core_class_list finds the class name.' : 'core_class_list finds the class name.');
+			.'"no" is refused: do not attempt it. "yes" passes the class check, and the object may still refuse. "depends" is answered per object. '
+			.'A class that decides what this endpoint may do (a token, an account, a rights link) is graded "no" for every write whatever your profile says, and "restricted" says why. Reading is not narrowed. '
+			.'A date must match the attribute\'s "pattern": iTop rejects the RFC 3339 form. '
+			.'A lifecycle state lists what it makes "mandatory", "prompted" (a transition into it needs them) or "readOnly"; "stimuli" gives each its console label. '
+			.'An external key reports its target class, not candidates: find the id with core_object_search_by_class. '
+			.(ServedAccess::ServesWrites() ? 'Read this before any write; core_class_list finds the class name.' : 'core_class_list finds the class name.');
 	}
 
 	/** What this tool is to a portal-mode connection: one class as the portal offers it. */
@@ -105,7 +106,7 @@ class ClassSchema extends AbstractMCPTool implements PortalAware
 				'properties' => [
 					'class' => [
 						'type'        => 'string',
-						'description' => 'A class from core_class_list, e.g. UserRequest.',
+						'description' => 'A class from core_class_list.',
 					],
 				],
 				'required'   => ['class'],
@@ -117,11 +118,11 @@ class ClassSchema extends AbstractMCPTool implements PortalAware
 			'properties' => [
 				'class' => [
 					'type'        => 'string',
-					'description' => 'iTop class name (e.g. UserRequest, Server). Use the core_class_list tool to list available classes.',
+					'description' => 'iTop class name, from core_class_list.',
 				],
 				'include' => [
 					'type'        => 'string',
-					'description' => 'Blocks to return, comma-separated: '.implode(', ', DatamodelReader::BLOCKS).'. Defaults to all of them. A stock ticket class answers with about seventy attributes, so include="attributes" is the cheap call before a create.',
+					'description' => 'Blocks to return, comma-separated: '.implode(', ', DatamodelReader::BLOCKS).'. Defaults to all of them. include="attributes" is the cheap call before a create.',
 					'default'     => DatamodelReader::BLOCKS_ALL,
 				],
 				'attributes' => [
@@ -171,6 +172,6 @@ class ClassSchema extends AbstractMCPTool implements PortalAware
 			throw ToolRefusal::Because(ClassRefusal::Unreadable($class));
 		}
 
-		return ToolOutput::Json(DatamodelReader::Describe($class, $include, $attributes, $required_only));
+		return ToolOutput::Json(AllowedValues::PointKeys($class, DatamodelReader::Describe($class, $include, $attributes, $required_only)));
 	}
 }

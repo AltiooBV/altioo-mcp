@@ -74,8 +74,9 @@ Settings agent skills read here.
 
 - **Guide:** [`doc/itop-extension-guide.md`](doc/itop-extension-guide.md) — §1 above.
 - **Review:** [`review/review-personas.md`](review/review-personas.md) — the guide's passes plus
-  the ones this repository adds, for the agent calling the endpoint, the client organisation's
-  end-user behind it, the counterpart reading what it wrote, and the people whose data it reads. Findings go beside it and are
+  the ones this repository adds, for the agent calling the endpoint, each iTop profile doing its own
+  work through it, the client organisation's end-user behind it, the counterpart reading what it
+  wrote, and the people whose data it reads. Findings go beside it and are
   gitignored; only the list is tracked.
 - **Decisions:** [`doc/adr/`](doc/adr/), one numbered file per decision. Read the ones touching
   your change before writing it, and do not reverse one without a new record superseding it.
@@ -97,6 +98,8 @@ Settings agent skills read here.
   host refuse, and portal mode still never deletes ([0026](doc/adr/0026-whoever-may-edit-the-host-may-remove-its-attachment.md)). No tool that
   writes an object writes an `Attachment`: each asks `AttachmentReservation::IsReserved()` in its own source, `core_object_attach` refuses one as
   its object, and a new write tool goes on `WriteRoutesContractTest`'s list (0026, Amendment 1).
+  Also: the objects an external key accepts are one tool, `core_object_allowed_values`, and a write refused over a key lists the first ten; both ask
+  `AllowedValues::Refusal()` and never answer where an excluded or unreadable field would differ ([0027](doc/adr/0027-the-objects-a-key-accepts-are-a-tool-and-a-refusal-says-them.md)).
   Also: `core_my_activity` is the one thing portal mode serves that the portal has no screen for — an account's own trail, not
   a precedent; add no other ([0010](doc/adr/0010-portal-mode-serves-the-users-own-activity.md)).
   Also: portal attachments are read and add only, gated by the host object and the portal's form, never by UserRights on
@@ -125,8 +128,15 @@ Settings agent skills read here.
   Also: an OQL query may not join or sub-query a class the account may not read: every class the parsed query names is asked like the
   selected one, on every route that takes OQL, in the words of a direct read; each tool asks `UserRights` in its own source
   ([0023](doc/adr/0023-a-query-may-not-join-a-class-the-account-may-not-read.md)).
+  Also: a key's value-set filter, which an administrator wrote, is not caller OQL: `core_object_allowed_values` computes it as iTop does (joins not
+  asked, exclusions absent, `values` checked like a write); [0023](doc/adr/0023-a-query-may-not-join-a-class-the-account-may-not-read.md), Amendment 1.
   Also: an `MCP-advisory` credential is not served a pack's write-graded tools (absent, answered as unknown); core tools rehearse
   through `DryRun::Simulated()`, so decide it in `ServedElements::isHidden()` and add no per-pack exception ([0022](doc/adr/0022-an-advisory-credential-is-not-served-a-packs-write-tools.md)).
+  Also: in console mode each of this module's own object-writing tools is served only when some class would let the account past the
+  rights that tool asks of a class, every profile counted together (`Service\Server\WriteReach`, asked from `ServedElements::cannotSucceedForThisCaller()`);
+  `core_set_obsolete_data` and portal mode are not asked, nor is a pack's tool, and a read-only database serves as before. Name no profile,
+  class or transition in the rule or in a description (the transition tool lists the instance's own labels: Amendment 1), and a tool
+  whose own checks change changes `WriteReach` with it ([0028](doc/adr/0028-a-write-tool-is-served-only-where-some-class-lets-the-account-use-it.md)).
   Also: a pack throws `Api\ToolRefusal::Because()` and `Api\ResourceRefusal::Because()`, never the SDK's exception classes (they are `final`, and the SDK moves
   them); the SDK's 0.9 names are aliases in `sdk-aliases.php` until 3.0, and an SDK release that renames another name a pack can reach adds it there with its
   test ([0024](doc/adr/0024-the-pack-contract-names-this-modules-exceptions.md)).

@@ -65,10 +65,10 @@
         <entry id="Class:AltiooEventMCPService/Attribute:change_comment+" _delta="force"><![CDATA[Le motif que l'appelant a donné pour la modification, s'il en a donné un. Texte libre écrit par l'appelant : il peut nommer des personnes. Conservé ici et non dans la ligne de la modification elle-même, pour que l'anonymiseur de données personnelles retrouve les entrées de la personne]]></entry>
         <entry id="Class:AltiooEventMCPService/Attribute:changed_objects" _delta="force"><![CDATA[Objets modifiés]]></entry>
         <entry id="Class:AltiooEventMCPService/Attribute:changed_objects+" _delta="force"><![CDATA[Ce que la modification a touché, une ligne par objet, conservé ici afin de survivre à une purge de rétention de la modification elle-même]]></entry>
-        <entry id="Menu:MCPActivity" _delta="force"><![CDATA[Activité MCP]]></entry>
-        <entry id="Menu:MCPActivity+" _delta="force"><![CDATA[Appels faits par le point d'accès MCP ces 7 derniers jours : qui, quel outil, ce qui a été écrit, ce qui a échoué, le volume renvoyé]]></entry>
-        <entry id="Menu:MCPServiceCalls" _delta="force"><![CDATA[Appels du service MCP]]></entry>
-        <entry id="Menu:MCPServiceCalls+" _delta="force"><![CDATA[Tous les appels enregistrés par le point d'accès MCP (la piste d'audit)]]></entry>
+        <entry id="Menu:AltiooMCPActivity" _delta="force"><![CDATA[Activité MCP Altioo]]></entry>
+        <entry id="Menu:AltiooMCPActivity+" _delta="force"><![CDATA[Appels faits par le point d'accès MCP ces 7 derniers jours : qui, quel outil, ce qui a été écrit, ce qui a échoué, le volume renvoyé]]></entry>
+        <entry id="Menu:AltiooMCPServiceCalls" _delta="force"><![CDATA[Appels du service MCP Altioo]]></entry>
+        <entry id="Menu:AltiooMCPServiceCalls+" _delta="force"><![CDATA[Tous les appels enregistrés par le point d'accès MCP (la piste d'audit)]]></entry>
         <entry id="MCP:Dashboard:Title" _delta="force"><![CDATA[Activité MCP, 7 derniers jours]]></entry>
         <entry id="MCP:Dashboard:Calls" _delta="force"><![CDATA[Appels par résultat]]></entry>
         <entry id="MCP:Dashboard:WritesByTool" _delta="force"><![CDATA[Écritures par outil (hors simulations)]]></entry>
@@ -85,8 +85,8 @@
         <entry id="fieldset:AltiooEventMCPService:outcome" _delta="force"><![CDATA[Résultat]]></entry>
         <entry id="fieldset:AltiooEventMCPService:changed" _delta="force"><![CDATA[Ce qui a changé]]></entry>
         <entry id="fieldset:AltiooEventMCPService:diagnostics" _delta="force"><![CDATA[Diagnostics]]></entry>
-        <entry id="Profile:MCP Services User" _delta="force"><![CDATA[Utilisateur des services MCP]]></entry>
-        <entry id="Profile:MCP Services User+" _delta="force"><![CDATA[Seuls les utilisateurs disposant de ce profil sont autorisés à utiliser les services MCP (sauf si 'secure_mcp_services' est positionné à false dans la configuration du module).]]></entry>
+        <entry id="Profile:Altioo MCP Services User" _delta="force"><![CDATA[Utilisateur des services MCP Altioo]]></entry>
+        <entry id="Profile:Altioo MCP Services User+" _delta="force"><![CDATA[Seuls les utilisateurs disposant de ce profil sont autorisés à utiliser les services MCP (sauf si 'secure_mcp_services' est positionné à false dans la configuration du module).]]></entry>
         <entry id="Class:PersonalToken/Attribute:scope/Value:MCP" _delta="force"><![CDATA[MCP]]></entry>
         <entry id="Class:PersonalToken/Attribute:scope/Value:MCP+" _delta="force"><![CDATA[Autoriser ce jeton à appeler le point d'entrée MCP, sans restriction]]></entry>
         <entry id="Class:PersonalToken/Attribute:scope/Value:MCP-read" _delta="force"><![CDATA[MCP : lecture]]></entry>
@@ -148,6 +148,7 @@
         <entry id="MCP:tool:core_object_find_by_name:title" _delta="force"><![CDATA[Rechercher des objets par nom]]></entry>
         <entry id="MCP:tool:core_object_get:title" _delta="force"><![CDATA[Obtenir un objet]]></entry>
         <entry id="MCP:tool:core_object_get_document:title" _delta="force"><![CDATA[Obtenir un document]]></entry>
+        <entry id="MCP:tool:core_object_allowed_values:title" _delta="force"><![CDATA[Lister les valeurs autorisées d'une clé]]></entry>
         <entry id="MCP:tool:core_object_get_related:title" _delta="force"><![CDATA[Obtenir les objets liés]]></entry>
         <entry id="MCP:tool:core_object_history:title" _delta="force"><![CDATA[Historique d'un objet]]></entry>
         <entry id="MCP:tool:core_portal_list:title" _delta="force"><![CDATA[Lister depuis le portail]]></entry>

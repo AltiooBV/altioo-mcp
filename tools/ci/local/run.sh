@@ -20,7 +20,8 @@
 #   tools/ci/local/run.sh matrix 3.2 8.4        the same branch, on the ceiling
 #   tools/ci/local/run.sh pack                  itop-matrix.yml's example-pack job, iTop 3.2
 #                                               on 8.2: the module and doc/example-pack
-#                                               installed together, then called over HTTP
+#                                               installed together with Combodo's
+#                                               precanned-replies, then called over HTTP
 #   tools/ci/local/run.sh itil                  itop-matrix.yml's ITIL job, iTop 3.2 on 8.2:
 #                                               an instance with user requests, incidents and
 #                                               the portal, and the tests that need it
@@ -414,7 +415,8 @@ export ITOP_ZIP_URL ITOP_TAG
 [ -n "$ITOP_ZIP_URL" ] || { echo "branch $sBranch is not in .github/itop-support.json" >&2; exit 1; }
 echo "release: $ITOP_ZIP_URL"
 
-step "unattended install with the module and the example pack" env PACK_SRC=doc/example-pack tools/ci/install-itop.sh
+step "Combodo's precanned-replies, pinned" tools/ci/fetch-precanned.sh "$sDest/.precanned"
+step "unattended install with the module and the example pack" env PACK_SRC=doc/example-pack EXTRA_EXTENSIONS_DIR="$sDest/.precanned" tools/ci/install-itop.sh
 
 # A subshell, so the smoke after it still runs from the copy. The harness's
 # vendor/ is installed here, as the workflow step does: module-validation.sh,
@@ -423,7 +425,9 @@ pack_integration() (
 	cd "$ITOP_DIR/tests/php-unit-tests" || exit 1
 	composer install --no-interaction --no-progress >/dev/null || exit 1
 	php vendor/bin/phpunit --no-configuration --bootstrap unittestautoload.php --testdox \
-		"$ITOP_DIR/env-production/acme-servicedesk/tests/php-unit-tests/Integration"
+		"$ITOP_DIR/env-production/acme-servicedesk/tests/php-unit-tests/Integration" | tee "$sDest/pack-integration.log" || exit 1
+	# As the workflow: a skipped case is a case that did not run.
+	! grep -q 'Skipped:' "$sDest/pack-integration.log"
 )
 step "the pack's integration suite" pack_integration
 

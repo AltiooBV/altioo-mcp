@@ -58,9 +58,10 @@ if the user is allowed into two portals, give each its own entry with `?portal_i
 4,096 characters of a server's instructions and says so in its docs and its log. The Claude desktop app's
 Code tab was seen on 2026-11-23 to keep about 2,050, ending mid-word. Neither figure is a constant: they
 are the clients' and can change with their versions. The extension is written for the smaller one: the
-security paragraph comes first and whole inside the first 2,000 characters, and the whole block stays under
-4,096 for every combination of toolsets in both modes (`ServerInstructionsTest`). A client that cuts earlier
-still loses the tail, so `core_instructions` returns the block in full on request.
+security paragraphs come first, and the whole block is 2,000 characters at most for every combination of
+toolsets in both modes (`ServerInstructionsTest`); a pack's own paragraph comes after and is not counted.
+What concerns one tool is in that tool's description. A client that cuts earlier still loses the tail, so
+`core_instructions` returns the block in full on request.
 
 **Prompts and resources are the user's, not the model's.** The extension's prompts (for example
 `core_my_open_tickets`) are listed by Claude Code as slash commands, `/mcp__<server>__<prompt>`, where
@@ -200,7 +201,7 @@ carries it too, at `priority: 1`, for a client that reads resources. A `tools/ca
 optional and the call is served without it.
 
 - **`401` on step 1** — the credential did not get through. Check the token's scope, check that
-  the user holds `MCP Services User` or `Administrator`, and check that `Authorization` reaches
+  the user holds `Altioo MCP Services User` or `Administrator`, and check that `Authorization` reaches
   PHP.
 - **`400` on step 2** — a header that does not match the body, or a body that is not one JSON-RPC request (a batch is refused, whatever the revision).
 - **`-32020` on the one-call form** — a required mirror header is missing. The message names

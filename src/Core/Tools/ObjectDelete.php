@@ -64,10 +64,9 @@ class ObjectDelete extends AbstractMCPTool
 
 	public function getDescription(): ?string
 	{
-		return 'Delete an iTop object by class and ID. Related objects may also be deleted or modified according to iTop\'s cascading deletion rules. '
-			.'The dry run reports the deletion plan: what else iTop would delete or update along with this object. '
-			.'The whole cascade is checked against this user\'s rights, not just the object named here, so a deletion can be refused because of what it would reach; the refusal names the class in the way when this user may read it, and says only that something unreadable is there when not. '
-			.'An Attachment is the exception to the delete right: whoever may edit the object it belongs to may remove it, unless that object is read-only in its state (a closed ticket).';
+		return 'Delete one object. iTop\'s cascading rules may delete or update related ones: the dry run reports that deletion plan, what else goes or changes. Show the user the plan, not just the object. '
+			.'The whole cascade is checked against this user\'s rights, so it can be refused for what it would reach; the refusal names that class when this user may read it. '
+			.'An Attachment is the exception to the delete right: whoever may edit the object it belongs to may remove it, unless that object is read-only in its state.';
 	}
 
 	public function getAnnotations(): ?ToolAnnotations
@@ -95,7 +94,7 @@ class ObjectDelete extends AbstractMCPTool
 			'properties' => [
 				'class'   => [
 					'type'        => 'string',
-					'description' => 'iTop class name (e.g. UserRequest, Server). Call core_class_list to find the class name.',
+					'description' => 'iTop class name, from core_class_list.',
 				],
 				'id'  => [
 					'type'        => 'integer',

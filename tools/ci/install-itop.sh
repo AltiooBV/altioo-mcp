@@ -61,6 +61,10 @@
 # run, a row in priv_module_install, compiled into env-production - because a
 # pack the setup skipped is as silent as a module it skipped.
 #
+# Set EXTRA_EXTENSIONS_DIR to a directory of third-party modules, one folder per
+# module named after its code, to install them too, held to the same records
+# (fetch-precanned.sh fills one).
+#
 # Usage: ITOP_ZIP_URL=... tools/ci/install-itop.sh
 #        ITOP_ZIP_URL=... DRY_RUN_ONLY=1 tools/ci/install-itop.sh
 #        ITOP_ZIP_URL=... PACK_SRC=doc/example-pack tools/ci/install-itop.sh
@@ -189,6 +193,18 @@ if [ -n "$PACK_CODE" ]; then
   echo "::endgroup::"
 fi
 
+EXTRA_CODES=
+if [ -n "${EXTRA_EXTENSIONS_DIR:-}" ]; then
+  echo "::group::Placing the third-party modules"
+  for EXTRA in "$EXTRA_EXTENSIONS_DIR"/*/; do
+    CODE=$(basename "$EXTRA")
+    rsync -a --delete "$EXTRA" "$ITOP_DIR/extensions/$CODE/"
+    EXTRA_CODES="$EXTRA_CODES $CODE"
+  done
+  echo "placed:$EXTRA_CODES"
+  echo "::endgroup::"
+fi
+
 echo "::group::Unattended install"
 INSTALLATION_XML="$ITOP_DIR/datamodels/2.x/installation.xml"
 if [ "$ITOP_PROFILE" = itil ]; then
@@ -275,7 +291,7 @@ php "$ITOP_DIR/setup/unattended-install/unattended-install.php" \
 # whole rather than the single line after the heading, and split on both commas
 # and newlines. The field is then matched whole: a substring test would be
 # satisfied by any module whose name merely starts the same way.
-for CODE in "$MODULE_CODE" $PACK_CODE $PROFILE_MODULES; do
+for CODE in "$MODULE_CODE" $PACK_CODE $PROFILE_MODULES $EXTRA_CODES; do
   if ! awk '/^(Computed modules to install|Modules to install)/{f=1} f{print} f&&/^[[:space:]]*$/{f=0}' \
          "$ITOP_DIR/ci-dryrun.log" \
        | tr ',' '\n' | tr -d '[:blank:]' | grep -qx "$CODE"; then
@@ -382,5 +398,10 @@ if [ -n "$PACK_CODE" ]; then
     || fail "env-production/$PACK_CODE does not exist - the pack was recorded as installed but not compiled"
   echo "$PACK_CODE $PACK_VERSION installed beside it"
 fi
+
+for CODE in $EXTRA_CODES; do
+  [ -d "$ITOP_DIR/env-production/$CODE" ] \
+    || fail "env-production/$CODE does not exist - the third-party module was not installed"
+done
 
 echo "$MODULE_CODE $INSTALLED_VERSION installed at $ITOP_DIR"

@@ -62,7 +62,8 @@ class ObjectSearchByClass extends AbstractObjectSearch
 
 	public function getDescription(): ?string
 	{
-		return 'Search iTop objects by class name with optional attribute filters (combined with AND). Simpler alternative to core_object_search_by_oql when you do not need full OQL. Call core_class_schema for the attribute codes you can filter on.';
+		return 'List or search the objects of one class, all of them, the open ones or any matching (anyone\'s, not just your own), with attribute filters combined with AND. Returns id and friendlyname unless output_fields names more. Count with core_object_count, not by paging. core_class_schema gives the attribute codes. '
+			.FilterDate::InstanceHint(true);
 	}
 
 	public function getInputSchema(): ?array
@@ -72,8 +73,8 @@ class ObjectSearchByClass extends AbstractObjectSearch
 			'properties' => [
 				'class'   => [
 					'type'        => 'string',
-					'description' => 'iTop class name (e.g. UserRequest, Server). Call core_class_list to find the class name. '
-						.'A parent class searches its children too, so "Ticket" answers across UserRequest, Incident and whatever else a datamodel derives from it, and each result reports the class it actually is - one call rather than one per subclass.',
+					'description' => 'iTop class name, from core_class_list. '
+						.'A parent class searches its subclasses too, in one call, and each result reports its own class.',
 				],
 				'filters' => [
 					'type'                 => JsonPayload::MAP_TYPE,

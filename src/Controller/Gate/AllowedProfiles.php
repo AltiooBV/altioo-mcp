@@ -10,6 +10,7 @@ namespace Altioo\iTop\Extension\MCP\Controller\Gate;
 
 use Altioo\iTop\Extension\MCP\Api\MCPModule;
 use Altioo\iTop\Extension\MCP\Helper\ErrorReport;
+use Altioo\iTop\Extension\MCP\Helper\ProfileNames;
 use UserRights;
 use utils;
 
@@ -31,7 +32,7 @@ final class AllowedProfiles
 	 * Kept in step with datamodel.altioo-mcp.xml, which is what a normal
 	 * install actually reads.
 	 */
-	private const DEFAULT_ALLOWED_PROFILES = ['Administrator', 'MCP Services User'];
+	private const DEFAULT_ALLOWED_PROFILES = ['Administrator', ProfileNames::SERVICES_USER];
 
 	public static function UserHasMCPProfile(): bool
 	{
@@ -72,7 +73,7 @@ final class AllowedProfiles
 	{
 		$aProfiles = utils::GetConfig()->GetModuleSetting(MCPModule::MODULE_NAME, 'mcp_allowed_profiles', self::DEFAULT_ALLOWED_PROFILES);
 		if (is_array($aProfiles)) {
-			return $aProfiles;
+			return ProfileNames::Current($aProfiles);
 		}
 
 		$sType = gettype($aProfiles);

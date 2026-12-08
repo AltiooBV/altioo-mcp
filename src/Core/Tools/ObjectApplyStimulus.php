@@ -16,6 +16,7 @@ use Altioo\iTop\Extension\MCP\Helper\ErrorReport;
 use Altioo\iTop\Extension\MCP\Helper\JsonPayload;
 use Altioo\iTop\Extension\MCP\Helper\PortalMode;
 use Altioo\iTop\Extension\MCP\Service\Access\ObjectAccess;
+use Altioo\iTop\Extension\MCP\Service\Access\AllowedValues;
 use Altioo\iTop\Extension\MCP\Service\Portal\PortalAware;
 use Altioo\iTop\Extension\MCP\Service\Read\ObjectQuery;
 use Altioo\iTop\Extension\MCP\Service\Read\ObjectSerializer;
@@ -23,6 +24,7 @@ use Altioo\iTop\Extension\MCP\Service\Rights\AccessGrants;
 use Altioo\iTop\Extension\MCP\Service\Rights\WriteCap;
 use Altioo\iTop\Extension\MCP\Service\Rights\ChangeLogReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
+use Altioo\iTop\Extension\MCP\Service\Rights\ServedAccess;
 use Altioo\iTop\Extension\MCP\Service\Write\EditPolicy;
 use Altioo\iTop\Extension\MCP\Service\Write\DryRun;
 use Altioo\iTop\Extension\MCP\Service\Write\WritePlan;
@@ -33,6 +35,7 @@ use MetaModel;
 use UserRights;
 use DBObjectSet;
 use Altioo\iTop\Extension\MCP\Api\ToolRefusal;
+use Altioo\iTop\Extension\MCP\Helper\FilterDate;
 
 /**
  * Apply a lifecycle stimulus on an iTop object.
@@ -72,12 +75,33 @@ class ObjectApplyStimulus extends AbstractMCPTool implements PortalAware
 	public function getDescription(): ?string
 	{
 		if (PortalMode::Current() !== null) {
-			return self::PORTAL_DESCRIPTION;
+			return self::PORTAL_DESCRIPTION.' '.FilterDate::InstanceHint(false);
 		}
 
-		return 'Apply a lifecycle stimulus (state transition) on an iTop object. Call core_class_schema first: it reports the states, the stimuli, and what each state requires. '
-			.'The dry run checks the transition against the current state and reports anything mandatory that is missing. '
-			.'Read `overridden` on the answer as carefully as `changes`: a derived attribute is recomputed from the ones it derives from on every write, so supplying it directly changes nothing and is reported there rather than in `changes`.';
+		return 'Apply a lifecycle stimulus (state transition) to an object. core_class_schema first: it reports the states, the stimuli and what each state requires. '
+			.'The dry run checks the transition against the current state and reports what is missing. '
+			.'Read `overridden` as carefully as `changes`: a derived attribute is recomputed, so setting it changes nothing.'
+			.' '.FilterDate::InstanceHint(false)
+			// Last, so the steps above come first however many labels an account has.
+			.self::transitionsClause();
+	}
+
+	/** The most transition labels the description names; "…" says there are more. */
+	private const TRANSITIONS_LISTED = 15;
+
+	/**
+	 * The transitions this account may apply, by the instance's own labels, so that a person's words for one lead
+	 * here: no word of ours would be another iTop's (ADR 0028, Amendment 1). Console only; nothing when none.
+	 */
+	private static function transitionsClause(): string
+	{
+		$aLabels = ServedAccess::TransitionLabels();
+		if ($aLabels === []) {
+			return '';
+		}
+
+		return ' Transitions this account may apply: '.implode(', ', array_slice($aLabels, 0, self::TRANSITIONS_LISTED))
+			.(count($aLabels) > self::TRANSITIONS_LISTED ? ', …' : '.');
 	}
 
 	public function getOutputSchema(): ?array
@@ -109,7 +133,7 @@ class ObjectApplyStimulus extends AbstractMCPTool implements PortalAware
 			'properties' => [
 				'class'    => [
 					'type'        => 'string',
-					'description' => 'iTop class name (e.g. UserRequest, Incident).',
+					'description' => 'iTop class name.',
 				],
 				'id'       => [
 					'type'        => 'integer',
@@ -118,11 +142,11 @@ class ObjectApplyStimulus extends AbstractMCPTool implements PortalAware
 				],
 				'stimulus' => [
 					'type'        => 'string',
-					'description' => 'Stimulus code to apply (e.g. ev_assign, ev_resolve, ev_close). Call core_class_schema for the stimuli valid in the current state.',
+					'description' => 'Stimulus code to apply. core_object_get lists those the current state accepts.',
 				],
 				'fields'   => [
 					'type'                 => JsonPayload::MAP_TYPE,
-					'description'          => 'Optional attribute values to set before applying the stimulus (e.g. agent_id, team_id for ev_assign).',
+					'description'          => 'Optional attribute values to set before applying the stimulus.',
 					'additionalProperties' => true,
 				],
 				'simulate' => DryRun::SimulateSchemaProperty('apply the stimulus'),
@@ -134,7 +158,7 @@ class ObjectApplyStimulus extends AbstractMCPTool implements PortalAware
 	}
 
 	/** What this tool is to a portal-mode connection, which has no class schema yet. */
-	private const PORTAL_DESCRIPTION = 'Apply a state change the portal offers this user on an object now (in iTop\'s stock portal, closing a resolved request or reopening it). '
+	private const PORTAL_DESCRIPTION = 'Apply a state change the portal offers this user on an object now. '
 			.'core_object_get lists the stimuli the object\'s current state accepts; any other is refused. '
 			.'fields may set what the transition asks for (the target state\'s mandatory or prompted fields) and what the edit form leaves writable. '
 			.'Dry run by default (simulate): it reports the state the object would move to and anything mandatory still missing.';
@@ -354,7 +378,7 @@ class ObjectApplyStimulus extends AbstractMCPTool implements PortalAware
 		$aIssues = EditPolicy::RefusalsForExternalKeys($oObject, array_keys($aValidatedValues))
 			+ $oAccess->RefusalsForReach($oObject, array_keys($aValidatedValues));
 		if (!empty($aIssues)) {
-			throw ToolRefusal::Because("Failed to apply stimulus due to fields : ".implode(', ', $aIssues));
+			throw ToolRefusal::Because("Failed to apply stimulus due to fields : ".implode(', ', $aIssues).AllowedValues::ChoicesFor($oAccess, $oObject, array_keys($aIssues), $stimulus));
 		}
 
 		// Check for missing mandatory attributes before applying the stimulus, to provide a more helpful error message
@@ -401,7 +425,7 @@ class ObjectApplyStimulus extends AbstractMCPTool implements PortalAware
 		// for a transition it was never going to be allowed to complete, and
 		// learns that on a second round trip.
 		if (!empty($aMissingFillable) || !empty($aMissingBlocked) || $iMissingUnnamed > 0) {
-			throw ToolRefusal::Because(self::missingMandatoryMessage($stimulus, $aMissingFillable, $aMissingBlocked, $iMissingUnnamed));
+			throw ToolRefusal::Because(self::missingMandatoryMessage($stimulus, $aMissingFillable, $aMissingBlocked, $iMissingUnnamed).AllowedValues::ChoicesFor($oAccess, $oObject, $aMissingFillable, $stimulus));
 		}
 
 		// Before the check, because the check is what moves them: CheckToWrite()
@@ -412,7 +436,7 @@ class ObjectApplyStimulus extends AbstractMCPTool implements PortalAware
 		// iTop's own pre-write check, on top of the target-state check above:
 		// that one knows what the transition requires, this one knows what the
 		// class and its extensions require of any write.
-		DryRun::Check($oObject, "{$class}::{$id}");
+		DryRun::Check($oObject, "{$class}::{$id}", static fn (): string => AllowedValues::ChoicesFor($oAccess, $oObject, AllowedValues::EmptyKeys($oAccess, $oObject), $stimulus));
 
 		// What the check threw away, and whether it was legal in the first
 		// place. DoCheckToWrite() never asked - by the time it looked, the

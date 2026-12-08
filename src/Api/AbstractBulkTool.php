@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Altioo\iTop\Extension\MCP\Api;
 
+use Altioo\iTop\Extension\MCP\Service\Read\ClassCatalog;
 use Altioo\iTop\Extension\MCP\Service\Read\NameSuggestion;
 use Altioo\iTop\Extension\MCP\Api\ChangeTracking;
 use Altioo\iTop\Extension\MCP\Helper\ClassRefusal;
@@ -89,7 +90,7 @@ abstract class AbstractBulkTool extends AbstractMCPTool
 		return [
 			'class' => [
 				'type'        => 'string',
-				'description' => 'iTop class name (e.g. UserRequest, Server). Call core_class_list to find the class name. Every id must be an object of this exact class.',
+				'description' => 'iTop class name, from core_class_list. Every id must be an object of this exact class.',
 			],
 			'ids'   => [
 				'type'        => 'array',
@@ -149,7 +150,12 @@ abstract class AbstractBulkTool extends AbstractMCPTool
 			throw ToolRefusal::Because("The database is in read-only mode, cannot {$sVerb} objects.");
 		}
 		if (MetaModel::IsAbstract($sClass)) {
-			throw ToolRefusal::Because("Class '{$sClass}' is abstract; act on the final class of each object instead.");
+			// A create names the classes that can be created in its place; the others act on objects that have a class.
+			throw ToolRefusal::Because(
+				$iSingleAction === UR_ACTION_CREATE
+					? ClassCatalog::AbstractCreateRefusal($sClass)
+					: "Class '{$sClass}' is abstract; act on the final class of each object instead."
+			);
 		}
 		if (!UserRights::IsActionAllowed($sClass, $iSingleAction)) {
 			throw ToolRefusal::Because("Access denied: cannot {$sVerb} objects of class '{$sClass}'.");

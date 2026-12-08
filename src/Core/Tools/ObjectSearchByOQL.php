@@ -23,6 +23,7 @@ use DBObjectSearch;
 use DBObjectSet;
 use UserRights;
 use Altioo\iTop\Extension\MCP\Api\ToolRefusal;
+use Altioo\iTop\Extension\MCP\Helper\FilterDate;
 
 /**
  * Search iTop objects using OQL.
@@ -52,7 +53,8 @@ class ObjectSearchByOQL extends AbstractObjectSearch
 
 	public function getDescription(): ?string
 	{
-		return 'Search iTop objects using an OQL query. Returns a list of matching objects with their attributes. Call core_class_list for the class names and core_class_schema for the attribute codes before building a query.';
+		return 'List or search objects with an OQL query: joins, LIKE, comparisons, any condition. Returns id and friendlyname unless output_fields names more. Count with core_object_count, not by paging. core_class_schema gives the attribute codes. '
+			.FilterDate::InstanceHint(false);
 	}
 
 
@@ -64,7 +66,7 @@ class ObjectSearchByOQL extends AbstractObjectSearch
 				'oql' => [
 					'type'                 => 'string',
 					'description'          => 'The OQL query to execute. OQL has no ORDER BY clause; sort with order_by instead. '
-						.'SELECT on a parent class covers its children - SELECT Ticket answers across UserRequest, Incident and any other subclass - and each row reports the class it actually is.',
+						.'SELECT on a parent class covers its subclasses, and each row reports its own class.',
 				],
 			] + self::fieldsSchemaProperties() + self::pagingSchemaProperties() + self::orderingSchemaProperties() + self::archivedSchemaProperty() + self::auditSchemaProperties() + self::actionsSchemaProperties(),
 			'required' => ['oql'],

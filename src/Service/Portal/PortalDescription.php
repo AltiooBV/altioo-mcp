@@ -46,7 +46,7 @@ final class PortalDescription
 	/** What the class tools say they answer in portal mode: how to read the overview and a class. */
 	public const READING = self::READING_HEAD
 		.'Choose a list or a create action by its title and class: those say what it is. A list with a parent is a browse level under that list, narrowed with core_portal_list parent_id; a create action with a from_list starts from a row of that list. '
-		.'A create action with class_chosen_by_portal has no class yet: the portal picks it from the object chosen to start from (in iTop\'s stock portal, a service subcategory). A class the user may create lists such actions in create_chosen_by_portal, and core_object_create runs one. '
+		.'A create action with class_chosen_by_portal has no class yet: the portal picks it from the object chosen to start from. A class the user may create lists such actions in create_chosen_by_portal, and core_object_create runs one. '
 		.'Each stimulus says the states it applies in (from_states). '
 		.self::READING_HISTORY
 		.'A field marked read_only is shown but cannot be set; mandatory ones must be. A form marked default is the class\'s "details" list, used because the portal declares no form for it. attachments says whether the portal shows an object\'s attachments beside its forms. '
@@ -403,7 +403,11 @@ final class PortalDescription
 		} elseif ($oAttDef->IsLinkSet()) {
 			$aField['linked_class'] = $oAttDef->GetLinkedClass();
 		} elseif ($oAttDef->IsScalar()) {
-			$aValues = AttributeDescription::ServedValues($oAttDef);
+			try {
+				$aValues = AttributeDescription::ServedValues($oAttDef);
+			} catch (\Throwable $e) {
+				$aValues = null; // a list worked out from the object it is for: none here, as in the schema (PF-1)
+			}
 			if (is_array($aValues) && $aValues !== []) {
 				$aField['values'] = (object)array_slice($aValues, 0, AttributeDescription::MAX_ALLOWED_VALUES, true);
 				if (count($aValues) > AttributeDescription::MAX_ALLOWED_VALUES) {

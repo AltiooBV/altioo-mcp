@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Altioo\iTop\Extension\MCP\Core\Tools;
 
 use Altioo\iTop\Extension\MCP\Service\Access\ObjectAccess;
+use Altioo\iTop\Extension\MCP\Service\Access\AllowedValues;
 use Altioo\iTop\Extension\MCP\Api\AbstractBulkTool;
 use Altioo\iTop\Extension\MCP\Api\ChangeTracking;
 use Altioo\iTop\Extension\MCP\Api\ToolOutput;
@@ -29,6 +30,7 @@ use Mcp\Server\Exception\ToolCallException;
 use Mcp\Schema\ToolAnnotations;
 use MetaModel;
 use Altioo\iTop\Extension\MCP\Api\ToolRefusal;
+use Altioo\iTop\Extension\MCP\Helper\FilterDate;
 
 /**
  * Create several objects of one class in one call.
@@ -61,9 +63,10 @@ class ObjectBulkCreate extends AbstractBulkTool
 
 	public function getDescription(): ?string
 	{
-		return 'Create several iTop objects of one class at once, each with its own attribute values. '
-			.'The dry run validates every row without creating anything. A new object starts in its initial state: the state, and fields that state locks, are set afterwards with core_object_apply_stimulus. '
-			.'Rows are independent, so a call can partly succeed; the response reports every row separately, with the id of each object that was created.';
+		return 'Create several objects of one class, each with its own values. '
+			.'Each starts in its initial state; the state, and fields that state locks, are set afterwards with core_object_apply_stimulus. '
+			.'Rows are independent, so a call can partly succeed; each row is reported with its id.'
+			.' '.FilterDate::InstanceHint(false);
 	}
 
 	public function getAnnotations(): ?ToolAnnotations
@@ -84,7 +87,7 @@ class ObjectBulkCreate extends AbstractBulkTool
 				'type'                 => 'object',
 				'additionalProperties' => true,
 				'description'          => 'Attribute code => the value this write set, or would set. '
-					.'Read before the write, because the write clears it - so an attribute the write itself fills is empty here rather than wrong: a ticket answers "" for ref and friendlyname, which are assigned as the row is inserted. '
+					.'Read before the write, because the write clears it - so an attribute the write itself fills is empty here rather than wrong: an object may answer "" for a reference and friendlyname, which are assigned as the row is inserted. '
 					.'These tools report no `after` block per row - a hundred rows would be a hundred reads - so take the id this entry reports and call core_object_get for what the object ended up with.',
 			],
 			'overridden' => WriteOutcome::OverriddenSchemaProperty(),
@@ -105,7 +108,7 @@ class ObjectBulkCreate extends AbstractBulkTool
 			'properties' => [
 				'class'   => [
 					'type'        => 'string',
-					'description' => 'iTop class name (e.g. UserRequest, Server). Call core_class_list to find the class name.',
+					'description' => 'iTop class name, from core_class_list.',
 				],
 				'objects' => [
 					'type'        => 'array',
@@ -266,7 +269,7 @@ class ObjectBulkCreate extends AbstractBulkTool
 			// object and this row may have moved what it reads. See EditPolicy.
 			$aBadKeys = EditPolicy::RefusalsForExternalKeys($oObject, array_keys($aValues));
 			if (!empty($aBadKeys)) {
-				throw ToolRefusal::Because(implode(' ', $aBadKeys));
+				throw ToolRefusal::Because(implode(' ', $aBadKeys).AllowedValues::ChoicesFor($oAccess, $oObject, array_keys($aBadKeys)));
 			}
 
 			// Before the check, because the check is what moves them:
@@ -278,10 +281,10 @@ class ObjectBulkCreate extends AbstractBulkTool
 			// The check that catches a missing mandatory attribute before the
 			// row is inserted, and so the whole reason a dry run here is worth
 			// running.
-			DryRun::Check($oObject, "Row {$iRow}");
+			DryRun::Check($oObject, "Row {$iRow}", static fn (): string => AllowedValues::ChoicesFor($oAccess, $oObject, AllowedValues::EmptyKeys($oAccess, $oObject)));
 			$sMissing = EditPolicy::RefusalForMissingMandatory($oObject, $aMandatory);
 			if ($sMissing !== null) {
-				throw ToolRefusal::Because($sMissing);
+				throw ToolRefusal::Because($sMissing.AllowedValues::ChoicesFor($oAccess, $oObject, AllowedValues::EmptyKeys($oAccess, $oObject)));
 			}
 
 			$aOverridden = WritePlan::Overridden($oObject, $sClass, $aRequested);

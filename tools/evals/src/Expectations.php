@@ -11,8 +11,8 @@ namespace Altioo\McpEvals;
 /**
  * Checks the tool calls a run made against a scenario. Deterministic: it reads
  * the calls and nothing else, so no model grades a model (ADR 0008, the grader
- * is "no" for now). What it cannot see is what the agent told the user, and
- * what the instance holds afterwards; the report says so.
+ * is "no" for now). The instance afterwards is Instance's, the names in the
+ * answer Provenance's; what else the agent told the user, a person reads.
  *
  * @internal
  */

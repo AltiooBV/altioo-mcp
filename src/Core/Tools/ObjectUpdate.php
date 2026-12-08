@@ -16,6 +16,7 @@ use Altioo\iTop\Extension\MCP\Helper\ErrorReport;
 use Altioo\iTop\Extension\MCP\Helper\JsonPayload;
 use Altioo\iTop\Extension\MCP\Helper\PortalMode;
 use Altioo\iTop\Extension\MCP\Service\Access\ObjectAccess;
+use Altioo\iTop\Extension\MCP\Service\Access\AllowedValues;
 use Altioo\iTop\Extension\MCP\Service\Portal\PortalAware;
 use Altioo\iTop\Extension\MCP\Service\Read\ObjectQuery;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessGrants;
@@ -34,6 +35,8 @@ use MetaModel;
 use UserRights;
 use DBObjectSet;
 use Altioo\iTop\Extension\MCP\Api\ToolRefusal;
+use Altioo\iTop\Extension\MCP\Helper\FilterDate;
+use Altioo\iTop\Extension\MCP\Service\Write\MentionPolicy;
 
 /**
  * Update attributes on an existing iTop object.
@@ -66,18 +69,19 @@ class ObjectUpdate extends AbstractMCPTool implements PortalAware
 	public function getDescription(): ?string
 	{
 		if (PortalMode::Current() !== null) {
-			return self::PORTAL_DESCRIPTION;
+			return self::PORTAL_DESCRIPTION.' '.FilterDate::InstanceHint(false);
 		}
 
-		return 'Update one or more attributes of an existing iTop object. Only provided fields are modified; omitted attributes are left untouched. '
-			.'The dry run reports exactly which attributes would change. Only what the console form offers in the current state can be set: the state itself, and fields the state locks, change with core_object_apply_stimulus. '
-			.'Read `overridden` on the answer as carefully as `changes`: a derived attribute is recomputed from the ones it derives from on every write, so supplying it directly changes nothing and is reported there rather than in `changes`.';
+		return 'Update attributes of one object; omitted ones are left untouched. '
+			.'Only what the console form offers in the current state can be set: the state, and fields it locks, change with core_object_apply_stimulus. '
+			.'Read `overridden` as carefully as `changes`: a derived attribute is recomputed, so setting it changes nothing.'
+			.' '.FilterDate::InstanceHint(false).MentionPolicy::Hint();
 	}
 
 	/** What this tool is to a portal-mode connection, which has no class schema yet. */
-	private const PORTAL_DESCRIPTION = 'Change an object as this user\'s portal edit form would let them, such as adding a reply to a ticket\'s log. '
+	private const PORTAL_DESCRIPTION = 'Change an object as this user\'s portal edit form would let them, such as adding a log entry. '
 			.'core_object_get lists, for an object, the fields that may be set now (settable_fields); anything else is refused, and so is a state change, which is core_object_apply_stimulus. '
-			.'A case log field (public_log on iTop\'s stock tickets) takes the text of one new entry, and adds it; earlier entries are never replaced. '
+			.'A case log field takes the text of one new entry, and adds it; earlier entries are never replaced. '
 			.'Dry run by default (simulate). Read `overridden` on the answer as carefully as `changes`.';
 
 	public function getAnnotations(): ?ToolAnnotations
@@ -108,7 +112,7 @@ class ObjectUpdate extends AbstractMCPTool implements PortalAware
 			'properties' => [
 				'class'   => [
 					'type'        => 'string',
-					'description' => 'iTop class name (e.g. UserRequest, Server). Call core_class_list to find the class name.',
+					'description' => 'iTop class name, from core_class_list.',
 				],
 				'id'  => [
 					'type'        => 'integer',
@@ -280,7 +284,7 @@ class ObjectUpdate extends AbstractMCPTool implements PortalAware
 		$aIssues = EditPolicy::RefusalsForExternalKeys($oObject, array_keys($aValidatedValues))
 			+ $oAccess->RefusalsForReach($oObject, array_keys($aValidatedValues));
 		if (!empty($aIssues)) {
-			throw ToolRefusal::Because("Failed to update due to fields : ".implode(', ', $aIssues));
+			throw ToolRefusal::Because("Failed to update due to fields : ".implode(', ', $aIssues).AllowedValues::ChoicesFor($oAccess, $oObject, array_keys($aIssues)));
 		}
 
 		// Before the check, because the check is what moves them: CheckToWrite()
@@ -291,12 +295,12 @@ class ObjectUpdate extends AbstractMCPTool implements PortalAware
 
 		// iTop's own pre-write check, run before anything is written rather
 		// than discovered by DBUpdate() throwing from inside the ORM.
-		DryRun::Check($oObject, "{$class}::{$id}");
+		DryRun::Check($oObject, "{$class}::{$id}", static fn (): string => AllowedValues::ChoicesFor($oAccess, $oObject, AllowedValues::EmptyKeys($oAccess, $oObject)));
 
 		// iTop's check lets a field its state makes mandatory be emptied; the form does not.
 		$sEmptied = EditPolicy::RefusalForEmptied($oObject, $aHeld);
 		if ($sEmptied !== null) {
-			throw ToolRefusal::Because($sEmptied);
+			throw ToolRefusal::Because($sEmptied.AllowedValues::ChoicesFor($oAccess, $oObject, AllowedValues::EmptyKeys($oAccess, $oObject)));
 		}
 
 		// What the check threw away, and - for those attributes only - whether

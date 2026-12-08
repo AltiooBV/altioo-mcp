@@ -8,6 +8,8 @@ declare(strict_types=1);
 
 namespace Altioo\iTop\Extension\MCP\Service\Read;
 
+use Altioo\iTop\Extension\MCP\Service\Rights\AccessGrants;
+use Altioo\iTop\Extension\MCP\Service\Rights\ChangeLogReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\ClassRights;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Rights\GateGrades;
@@ -30,6 +32,9 @@ final class ClassCatalog
 {
 	/** The gates whose tools refuse an abstract class: they create, change or delete objects of one class. */
 	private const GATES_ON_A_FINAL_CLASS = ['create', 'bulkCreate', 'bulkModify', 'bulkDelete'];
+
+	/** How many classes the refusal to create an abstract one names, before it says there are more. */
+	public const SUBCLASSES_LISTED = 10;
 
 	/**
 	 * Categories declared by the datamodel, e.g. 'bizmodel' or 'searchable'.
@@ -121,6 +126,47 @@ final class ClassCatalog
 		usort($aClasses, static fn ($a, $b) => strcmp($a['class'], $b['class']));
 
 		return $aClasses;
+	}
+
+	/**
+	 * What a create of an abstract class is refused with: that, and the classes under it this caller may create instead
+	 * (profile pass 2026-12-04, PF-5). The console's "New contact" and "New CI" menus open a choice of subclass; a client
+	 * has the refusal, and "Contact" names no class it could pass.
+	 *
+	 * Information, never a grant: each class listed is asked again, with every check, when it is the one named in a
+	 * create. A class the caller would be refused as unknown is not listed (excluded, reserved, not readable), nor one no
+	 * create could pass (a field the form requires is excluded, the barrier on access-granting classes), nor one it may
+	 * not create. The first {@see self::SUBCLASSES_LISTED} by name, and how many are left. Nothing is added when there
+	 * is none.
+	 *
+	 * @since 2.2.0
+	 */
+	public static function AbstractCreateRefusal(string $sClass): string
+	{
+		$sRefusal = "Cannot create an instance of abstract class '{$sClass}'.";
+
+		$aCreatable = [];
+		foreach (MetaModel::EnumChildClasses($sClass) as $sChild) {
+			if (MetaModel::IsAbstract($sChild)
+				|| !ExclusionPolicy::Serves($sChild)
+				|| ChangeLogReservation::IsReserved($sChild)
+				|| !UserRights::IsActionAllowed($sChild, UR_ACTION_READ)
+				|| !UserRights::IsActionAllowed($sChild, UR_ACTION_CREATE)
+				|| ExclusionPolicy::RefusalToCreate($sChild) !== null
+				|| AccessGrants::RefusalFor($sChild) !== null) {
+				continue;
+			}
+			$aCreatable[] = $sChild;
+		}
+		if ($aCreatable === []) {
+			return $sRefusal;
+		}
+
+		sort($aCreatable, SORT_STRING);
+		$sList = implode(', ', array_slice($aCreatable, 0, self::SUBCLASSES_LISTED));
+		$iMore = count($aCreatable) - self::SUBCLASSES_LISTED;
+
+		return $sRefusal.' Name one of its subclasses: '.$sList.($iMore > 0 ? ", and {$iMore} more (core_class_list with may=create lists them)" : '').'.';
 	}
 
 	/**

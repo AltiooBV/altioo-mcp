@@ -58,12 +58,24 @@ its own `datamodel` array, and iTop includes a module's datamodel files after th
 modules it depends on, so `Mcp\*` is already registered by the time anything of yours is
 autoloaded. Two copies in one process resolve to whichever autoloader answered first.
 
-The same holds for the other libraries this module's autoloader carries and iTop ships as well
-(`psr/log`, `psr/http-factory`, `psr/container` and `webmozart/assert`, besides the SDK): the module's
-autoloader is prepended and authoritative, registered after iTop's during startup, so for those too the copy
-that answers is this module's, at the version in its `composer.lock`, and not the one iTop's own tree
-declares, which can be a different major. Do not ship them either (`require-dev`, as for the SDK), and do not write
-code that depends on iTop's version of one of them being the one that runs.
+**Do not ship any other library this module bundles either.** The release archive's `vendor/` holds the runtime
+packages of this module's `composer.lock`, and iTop's `lib/` holds its own copies of some of them. Read on iTop 3.2.3-3
+and 3.3.0-1 (2026-12-08):
+
+| Bundled here | iTop's `lib/` | What a pack may do |
+|---|---|---|
+| `mcp/sdk` | not shipped | The two types named below, at `MCPModule::SDK_CONSTRAINT` |
+| `psr/container`, `psr/event-dispatcher`, `psr/http-client`, `psr/http-factory`, `psr/http-message`, `psr/log` | the same versions | Rely on the interfaces of that major version |
+| `symfony/deprecation-contracts` | an older minor | Nothing to do: it is one function file, and iTop's copy is the one loaded |
+| `doctrine/deprecations`, `nyholm/psr7`, `opis/json-schema`, `opis/string`, `opis/uri`, `php-http/discovery`, `phpdocumentor/reflection-common`, `phpdocumentor/reflection-docblock`, `phpdocumentor/type-resolver`, `phpstan/phpdoc-parser`, `psr/clock`, `psr/http-server-handler`, `psr/http-server-middleware`, `symfony/polyfill-uuid`, `symfony/uid`, `webmozart/assert` | not shipped | **Assume nothing.** They are how this module and the SDK are built: any release may move one to another major or drop it |
+
+**How they load.** iTop registers `lib/`'s autoloader first. Each module's `vendor/autoload.php` listed in its
+`datamodel` array is included afterwards and prepends itself, so the last one included answers first. This module's is
+classmap-authoritative: for the classes it carries, its copy is the one that runs, not iTop's, and on a stock install it
+is included after every stock module's. A module included later that carries the same package takes over from then on.
+Your pack is one, being included after this module: a copy you ship would replace the one this module's own code runs
+on. So keep these in `require-dev`, as for the SDK. A library of your own that is not in the table is yours to ship, and
+if it requires one that is, check that its constraint accepts the version here.
 
 Installing it and deleting `vendor/mcp` before packaging does **not** work:
 `classmap-authoritative` has already written those classes into `autoload_classmap.php`, so the
@@ -113,7 +125,7 @@ with what a core tool builds with. `PublicSurfaceTest::EXTRA_SURFACE` lists the 
 |---|---|
 | `Api\*` | the element base classes you extend, `iMCPServiceProvider`, `MCPRegistry` and `MCPExtensionCollector`, `MCPModule`, `ToolOutput`, `ResourceOutput`, `ChangeTracking`, and `Testing\ElementContract` |
 | Rights | `Service\Rights\ExclusionPolicy`, `Service\Rights\ExclusionSearches`, `Service\Rights\AccessGrants`, `Service\Rights\ChangeLogReservation`, `Service\Rights\AttachmentReservation`, `Service\Rights\AccessPolicy`, `Service\Rights\GateGrades`, `Service\Rights\ServedAccess`, `Service\Rights\WriteCap` |
-| Access | `Service\Access\ObjectAccess`, `Service\Access\DocumentFetch` |
+| Access | `Service\Access\ObjectAccess`, `Service\Access\DocumentFetch`, `Service\Access\AllowedValues` |
 | Read | `Service\Read\ObjectQuery`, `Service\Read\ObjectSerializer`, `Service\Read\OutputFields`, `Service\Read\UntrustedMarker`, `Service\Read\ObjectHistory`, `Service\Read\ObjectGrades`, `Service\Read\DocumentAccess`, `Service\Read\DatamodelReader`, `Service\Read\ClassCatalog`, `Service\Read\AttributeDescription`, `Service\Read\CurrentUserReader`, `Service\Read\NameSuggestion` |
 | Write | `Service\Write\DryRun`, `Service\Write\WritePlan`, `Service\Write\WriteValues`, `Service\Write\WriteOutcome`, `Service\Write\EditPolicy`, `Service\Write\MentionPolicy`, `Service\Write\DeletionCascade` |
 | Portal | `Service\Portal\PortalPolicy`, `Service\Portal\PortalBricks`, `Service\Portal\PortalRows`, `Service\Portal\PortalDescription`, `Service\Portal\PortalAware` |

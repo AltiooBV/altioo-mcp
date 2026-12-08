@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Altioo\iTop\Extension\MCP\Service\Server;
 
+use Altioo\iTop\Extension\MCP\Helper\ProfileNames;
 use Altioo\iTop\Extension\MCP\Api\AbstractMCPTool;
 use Altioo\iTop\Extension\MCP\Api\MCPRegistry;
 use Altioo\iTop\Extension\MCP\Helper\ClassRefusal;
@@ -20,11 +21,8 @@ use Altioo\iTop\Extension\MCP\Service\Portal\PortalDescription;
 use Altioo\iTop\Extension\MCP\Service\Read\NameSuggestion;
 use Altioo\iTop\Extension\MCP\Service\Portal\PortalPolicy;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessPolicy;
-use Altioo\iTop\Extension\MCP\Service\Rights\ChangeLogReservation;
-use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Rights\ServedAccess;
 use Altioo\iTop\Extension\MCP\Service\Rights\TokenScopes;
-use MetaModel;
 use UserRights;
 
 /**
@@ -57,7 +55,8 @@ final class ServedElements
 		ServedAccess::Remember(
 			static fn (): array => self::ServedAccess(),
 			static fn (AccessPolicy $oServedPolicy): array => self::servedPromptNames($oServedPolicy),
-			static fn (): ?string => self::writesWithheldBy()
+			static fn (): ?string => self::writesWithheldBy(),
+			static fn (): array => WriteReach::TransitionLabels()
 		);
 		self::rememberSuggestions();
 	}
@@ -96,19 +95,23 @@ final class ServedElements
 	/**
 	 * Why this caller is served no tool that changes an object, null when it is served one.
 	 *
-	 * Three answers, from what decides: the instance's own settings leave nobody a write tool (so the scope is
-	 * not why), or they would serve one and this credential's scope narrows it away, or neither and the
-	 * answer says nothing of why (a tool the operator turned off, a portal that offers no write). The scope is
+	 * Four answers, from what decides: the instance's own settings leave nobody a write tool (so the scope is
+	 * not why), or this account's own profiles grant it no write that any tool could use (ADR 0028), or they
+	 * would serve one and this credential's scope narrows it away, or none of these and the answer says
+	 * nothing of why (a tool the operator turned off, a portal that offers no write). The scope is
 	 * named only when the settings alone would have served a write: the credential is dropped before the
 	 * instructions are built, so its scopes cannot be read again, and what is left to compare is the instance
 	 * policy against the policy the controller decided.
+	 *
+	 * A tool that changes an object is what counts, not a tool graded as writing: `core_set_obsolete_data`
+	 * stores the person's own preference, is served to an account that may write nothing (ADR 0028), and is no
+	 * reason to tell that account's model it may write.
 	 *
 	 * @since 2.2.0
 	 */
 	private static function writesWithheldBy(): ?string
 	{
-		$aGranted = self::ServedAccess()['capabilities'];
-		if (in_array(AccessPolicy::CAPABILITY_WRITE, $aGranted, true) || in_array(AccessPolicy::CAPABILITY_DELETE, $aGranted, true)) {
+		if (self::servesAToolThatChangesAnObject(self::ServedAccess()['tools'])) {
 			return null;
 		}
 
@@ -116,9 +119,57 @@ final class ServedElements
 			return ServedAccess::WRITES_BY_SETTINGS;
 		}
 
+		if (PortalMode::Current() === null && self::grantsNoWrite()) {
+			return ServedAccess::WRITES_BY_RIGHTS;
+		}
+
 		return self::policyMayWrite(AccessPolicy::Current() ?? self::AccessPolicyOfCurrentRequest())
 			? ServedAccess::WRITES_BY_OTHER
 			: ServedAccess::WRITES_BY_SCOPE;
+	}
+
+	/**
+	 * Whether any of these served tools is graded write or delete and changes an object: not the preference
+	 * tool of this module.
+	 *
+	 * @param array<int, string> $aServedTools
+	 */
+	private static function servesAToolThatChangesAnObject(array $aServedTools): bool
+	{
+		$aRegistry = MCPRegistry::GetTools();
+		foreach ($aServedTools as $sName) {
+			$oTool = $aRegistry[$sName] ?? null;
+			if ($oTool === null || self::isThePreferenceTool($sName, $oTool)) {
+				continue;
+			}
+			[$bReadOnly, $bDestructive] = self::annotatedHints($oTool);
+			if (AccessPolicy::CapabilityOf($bReadOnly, $bDestructive) !== AccessPolicy::CAPABILITY_READ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Whether this is this module's own `core_set_obsolete_data`: graded write, and a write of the person's own
+	 * preference only, so it neither counts as a write tool nor gives the account the `write` capability.
+	 */
+	private static function isThePreferenceTool(string $sIdentifier, object $oTool): bool
+	{
+		return $sIdentifier === 'core_set_obsolete_data' && CoreElement::IsOwn($oTool);
+	}
+
+	/** Whether no class lets this account past the rights of any of this module's writing tools. */
+	private static function grantsNoWrite(): bool
+	{
+		foreach (WriteReach::TOOLS as $sTool) {
+			if (WriteReach::SomeClassPasses($sTool)) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	/** Whether a policy grades write or delete and serves a toolset a core write tool is in. */
@@ -240,19 +291,23 @@ final class ServedElements
 	 * - `core_object_history` in portal mode, when the portal shows no history: no brick it grants reaches the
 	 *   change log, which is what the tool asks first. A portal that cannot be read does not hide it: the tool
 	 *   then answers in the portal's own words.
-	 * - `core_object_bulk_delete`, when this account may delete no class in bulk that the tool would let it act
-	 *   on (read, delete and bulk delete, a class that exists as objects and is not excluded). The tool
-	 *   refuses every class otherwise; the grant is the account's profile and the answer is the same for the
-	 *   whole request. Console mode only, as the tool is (it is not portal aware).
+	 * - A tool that writes an object (Service\Server\WriteReach::TOOLS, ADR 0028), when no class would let this
+	 *   account past the rights that tool asks of a class: create, modify, delete, the bulk right, a transition
+	 *   iTop lets it apply, what attaching needs. Every profile the account holds counts together, because
+	 *   UserRights answers for them all. The tool refuses every class otherwise, the grant is the account's own
+	 *   and the answer is the same for the whole request. Console mode only: in portal mode the portal's own
+	 *   rules decide, as the portal's tools ask them (`core_object_bulk_delete` and `core_object_delete` are not
+	 *   portal aware, and never served there). `core_set_obsolete_data` is the person's own preference and is
+	 *   not asked.
 	 *
 	 * Only this module's own tools, found by their identifier and by where their class is defined: a pack's
 	 * tool that took the name is not asked. The per-class gates the tool checks beyond these (the access
-	 * grants, a read-only database) stay its own, in its own source (ADR 0014); this hides only what no class can
-	 * pass, so it never hides what could succeed.
+	 * grants, a read-only database, the write cap) stay its own, in its own source (ADR 0014); this hides only
+	 * what no class can pass, so it never hides what could succeed.
 	 */
 	private static function cannotSucceedForThisCaller(string $sIdentifier, object $oElement): bool
 	{
-		if ($sIdentifier !== 'core_object_history' && $sIdentifier !== 'core_object_bulk_delete') {
+		if ($sIdentifier !== 'core_object_history' && !WriteReach::Governs($sIdentifier)) {
 			return false;
 		}
 		if (!CoreElement::IsOwn($oElement)) {
@@ -270,18 +325,7 @@ final class ServedElements
 			}
 		}
 
-		foreach (MetaModel::GetClasses() as $sClass) {
-			if (MetaModel::IsAbstract($sClass) || !ExclusionPolicy::Serves($sClass) || ChangeLogReservation::IsReserved($sClass)) {
-				continue;
-			}
-			if (UserRights::IsActionAllowed($sClass, UR_ACTION_BULK_DELETE)
-				&& UserRights::IsActionAllowed($sClass, UR_ACTION_DELETE)
-				&& UserRights::IsActionAllowed($sClass, UR_ACTION_READ)) {
-				return false;
-			}
-		}
-
-		return true;
+		return PortalMode::Current() === null && !WriteReach::SomeClassPasses($sIdentifier);
 	}
 
 	/**
@@ -334,7 +378,9 @@ final class ServedElements
 					$aToolsets[$oElement->getToolset()] = true;
 					if ($oElement instanceof AbstractMCPTool) {
 						[$bReadOnly, $bDestructive] = self::annotatedHints($oElement);
-						$aServedGrades[AccessPolicy::CapabilityOf($bReadOnly, $bDestructive)] = true;
+						if (!self::isThePreferenceTool((string)$sIdentifier, $oElement)) {
+							$aServedGrades[AccessPolicy::CapabilityOf($bReadOnly, $bDestructive)] = true;
+						}
 						$aTools[] = (string)$sIdentifier;
 					}
 				}
@@ -476,7 +522,7 @@ final class ServedElements
 	 */
 	private static function lacksRequiredProfiles(array $aProfiles): bool
 	{
-		foreach ($aProfiles as $sProfile) {
+		foreach (ProfileNames::Current($aProfiles) as $sProfile) {
 			if (!UserRights::HasProfile($sProfile)) {
 				return true;
 			}

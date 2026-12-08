@@ -12,6 +12,19 @@ use Altioo\iTop\Extension\MCP\Core\CoreExtensions;
 use Altioo\iTop\Extension\MCP\Api\MCPRegistry;
 use Altioo\iTop\Extension\MCP\Core\ServerInstructions;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessPolicy;
+use Altioo\iTop\Extension\MCP\Core\Tools\ObjectApplyStimulus;
+use Altioo\iTop\Extension\MCP\Core\Tools\ObjectBulkCreate;
+use Altioo\iTop\Extension\MCP\Core\Tools\ObjectBulkDelete;
+use Altioo\iTop\Extension\MCP\Core\Tools\ObjectBulkUpdate;
+use Altioo\iTop\Extension\MCP\Core\Tools\ObjectCount;
+use Altioo\iTop\Extension\MCP\Core\Tools\ObjectCreate;
+use Altioo\iTop\Extension\MCP\Core\Tools\ObjectDelete;
+use Altioo\iTop\Extension\MCP\Core\Tools\ObjectHistory;
+use Altioo\iTop\Extension\MCP\Core\Tools\ObjectSearchByClass;
+use Altioo\iTop\Extension\MCP\Core\Tools\ObjectSearchByOQL;
+use Altioo\iTop\Extension\MCP\Core\Tools\ObjectUpdate;
+use Altioo\iTop\Extension\MCP\Helper\FilterDate;
+use Altioo\iTop\Extension\MCP\Service\Rights\ServedAccess;
 use PHPUnit\Framework\TestCase;
 
 // iTop's own runner bootstraps with unittestautoload.php, which cannot
@@ -154,8 +167,7 @@ class ServerInstructionsTest extends TestCase
 		$this->assertStringContainsString('core_class_list', $sText);
 		$this->assertStringContainsString('core_class_schema', $sText);
 		$this->assertStringContainsString('Every writing tool is a dry run by default', $sText);
-		$this->assertStringContainsString('core_object_delete\'s dry run is a plan', $sText);
-		$this->assertStringContainsString('OQL has no ORDER BY', $sText);
+		$this->assertStringContainsString('starting with =, +, -, @', $sText, 'the spreadsheet note');
 	}
 
 	/**
@@ -224,7 +236,7 @@ class ServerInstructionsTest extends TestCase
 	 */
 	public function testTheServedPromptsAreNamedWhereAModelWillSeeThem(): void
 	{
-		$sText = ServerInstructions::Text(AccessPolicy::Unrestricted(), null, null, ['core_my_open_tickets']);
+		$sText = ServerInstructions::Text(AccessPolicy::Unrestricted(), ['core_my_open_tickets']);
 
 		$this->assertStringContainsString('core_my_open_tickets', $sText);
 		$this->assertStringContainsString('prompts/get', $sText, 'the model is not told how one is fetched');
@@ -233,14 +245,14 @@ class ServerInstructionsTest extends TestCase
 	/** Retest of 2026-11-27: a prompt that is also a tool was named twice in its own line. */
 	public function testAPromptThatIsAlsoAToolIsNamedOnce(): void
 	{
-		$sText = ServerInstructions::Text(AccessPolicy::Unrestricted(), null, null, ['core_my_open_tickets']);
+		$sText = ServerInstructions::Text(AccessPolicy::Unrestricted(), ['core_my_open_tickets']);
 
 		$this->assertSame(1, substr_count($sText, 'core_my_open_tickets'), $sText);
 		$this->assertStringContainsString('core_my_open_tickets (also a tool)', $sText);
 		$this->assertStringContainsString('call the tool where one is marked.', $sText);
 		$this->assertStringNotContainsString('of any other', $sText, 'there is no other');
 
-		$sMixed = ServerInstructions::Text(AccessPolicy::Unrestricted(), null, null, ['core_my_open_tickets', 'acme_report']);
+		$sMixed = ServerInstructions::Text(AccessPolicy::Unrestricted(), ['core_my_open_tickets', 'acme_report']);
 		$this->assertSame(1, substr_count($sMixed, 'core_my_open_tickets'));
 		$this->assertSame(1, substr_count($sMixed, 'acme_report'));
 		$this->assertStringContainsString('give the user the name of any other', $sMixed);
@@ -252,87 +264,40 @@ class ServerInstructionsTest extends TestCase
 	{
 		$this->assertStringNotContainsString(
 			'Prompts',
-			ServerInstructions::Text(AccessPolicy::Unrestricted(), null, null, [])
+			ServerInstructions::Text(AccessPolicy::Unrestricted(), [])
 		);
 	}
 
 	/**
-	 * "Not RFC 3339" is only half a rule. The pointer that used to supply the
-	 * other half - read core_class_schema - is precisely what a caller without
-	 * the datamodel tools cannot follow, so the shape has to be in the text.
+	 * "Not RFC 3339" is only half a rule, so the tools that take dates say what the format is, as a worked example.
+	 * Each format is read on its own and claimed only where it was read.
 	 */
-	public function testTheDateBulletSaysWhatTheFormatIsAndNotOnlyWhatItIsNot(): void
+	public function testTheDateHintSaysWhatTheFormatIsAndClaimsOnlyWhatWasRead(): void
 	{
-		$sText = ServerInstructions::Text(self::objectReader(), 'Y-m-d H:i:s', 'Y-m-d');
+		$sBoth = FilterDate::Hint(false, 'Y-m-d H:i:s', 'Y-m-d');
+		$this->assertStringContainsString('(date-time 2026-09-16 14:30:00, date 2026-09-16)', $sBoth);
+		$this->assertStringNotContainsString('converted', $sBoth, 'only a filter converts');
+		$this->assertStringContainsString('with an offset is converted', FilterDate::Hint(true, 'Y-m-d H:i:s', 'Y-m-d'));
 
-		$this->assertStringContainsString('a date-time is 2026-09-16 14:30:00', $sText);
-		$this->assertStringContainsString('a date is 2026-09-16', $sText);
-		$this->assertStringNotContainsString('core_class_schema', $sText);
+		$this->assertStringContainsString('date-time 16/09/2026 14:30:00, date 2026-09-16', FilterDate::Hint(false, 'd/m/Y H:i:s', 'Y-m-d'));
+		// An AttributeDate that did not override the accessor answers with the date-time format.
+		$this->assertStringNotContainsString(', date ', FilterDate::Hint(false, 'Y-m-d H:i:s', 'Y-m-d H:i:s'));
+		$this->assertStringContainsString('(date 2026-09-16)', FilterDate::Hint(false, null, 'Y-m-d'));
+		$this->assertDoesNotMatchRegularExpression('/\d{4}/', str_replace('RFC 3339', '', FilterDate::Hint(false, null, null)));
 	}
 
-	/**
-	 * A date is its own promise. AttributeDate overrides GetInternalFormat, so
-	 * an instance can move one and not the other, and a date example derived
-	 * by cutting the time off a date-time would be wrong in exactly the case
-	 * nobody tests by hand.
-	 */
-	public function testTheDateFormatIsReadRatherThanDerivedFromTheDateTimeOne(): void
+	/** What left the instructions is on the tool it is about. */
+	public function testWhatConcernsOneToolIsInThatToolsDescription(): void
 	{
-		$sText = ServerInstructions::Text(self::objectReader(), 'd/m/Y H:i:s', 'Y-m-d');
+		$oRaw = static fn (object $oTool): string => (string)$oTool->getDescription().json_encode($oTool->getInputSchema());
 
-		$this->assertStringContainsString('a date-time is 16/09/2026 14:30:00', $sText);
-		$this->assertStringContainsString('a date is 2026-09-16', $sText);
-	}
-
-	/**
-	 * An AttributeDate that did not override the accessor answers with the
-	 * date-time format, which would print a clock inside the date example.
-	 * Identical formats are therefore read as "not really read".
-	 */
-	public function testADateFormatIndistinguishableFromTheDateTimeOneIsNotClaimed(): void
-	{
-		$sText = ServerInstructions::Text(self::objectReader(), 'Y-m-d H:i:s', 'Y-m-d H:i:s');
-
-		$this->assertStringContainsString('a date-time is 2026-09-16 14:30:00', $sText);
-		$this->assertStringNotContainsString('a date is', $sText);
-	}
-
-	/** Either half can be missing without taking the other with it. */
-	public function testEachExampleStandsOnItsOwnRead(): void
-	{
-		$sNoDate = ServerInstructions::Text(self::objectReader(), 'Y-m-d H:i:s', null);
-		$this->assertStringContainsString('a date-time is 2026-09-16 14:30:00', $sNoDate);
-		$this->assertStringNotContainsString('a date is', $sNoDate);
-
-		$sNoDateTime = ServerInstructions::Text(self::objectReader(), null, 'Y-m-d');
-		$this->assertStringContainsString('a date is 2026-09-16', $sNoDateTime);
-		$this->assertStringNotContainsString('a date-time is', $sNoDateTime);
-	}
-
-	/**
-	 * Rendered from what the instance reports, not from what iTop ships with.
-	 * An instance that moved its internal format and a text that did not is
-	 * the failure this is read at runtime to avoid.
-	 */
-	public function testTheExampleFollowsTheInstanceFormat(): void
-	{
-		$this->assertStringContainsString(
-			'16/09/2026 14:30:00',
-			ServerInstructions::Text(self::objectReader(), 'd/m/Y H:i:s', 'd/m/Y')
-		);
-	}
-
-	/**
-	 * A format is a promise about the string on the wire. Unreadable, the
-	 * sentence loses its example rather than gaining an invented one - the
-	 * model sending a value iTop refuses is the worse outcome.
-	 */
-	public function testNoFormatIsInventedWhenTheInstanceCannotBeRead(): void
-	{
-		$sText = ServerInstructions::Text(self::objectReader(), null, null);
-
-		$this->assertStringContainsString('not RFC 3339. In a filter only', $sText);
-		$this->assertDoesNotMatchRegularExpression('/\d{4}-\d{2}-\d{2}/', $sText);
+		foreach ([new ObjectCreate(), new ObjectUpdate(), new ObjectBulkCreate(), new ObjectBulkUpdate(), new ObjectApplyStimulus(), new ObjectSearchByClass(), new ObjectSearchByOQL(), new ObjectCount()] as $oTool) {
+			$this->assertStringContainsString('not RFC 3339', $oRaw($oTool), get_class($oTool));
+		}
+		$this->assertStringContainsString('OQL has no ORDER BY', $oRaw(new ObjectSearchByOQL()));
+		$this->assertStringContainsString('Show the user the plan, not just the object', $oRaw(new ObjectDelete()));
+		$this->assertStringContainsString('deletion plan', $oRaw(new ObjectBulkDelete()));
+		$this->assertStringContainsString('created by', $oRaw(new ObjectHistory()));
 	}
 
 	/**
@@ -360,13 +325,13 @@ class ServerInstructionsTest extends TestCase
 	}
 
 	/**
-	 * A client may cut the instructions: Claude Code keeps 4,096 characters and the Claude desktop app about
-	 * 2,050, mid-word (review of 2026-11-23, C1). So for every combination of toolsets, in both modes, with
-	 * everything an instance can switch on switched on, the security paragraph is whole inside the first
-	 * 2,000 characters and the total stays under the lower of the two caps. A pack's paragraph is appended
-	 * after core's and is the pack's to keep short, so none is registered here.
+	 * A client may cut the instructions: the Claude desktop app keeps about 2,050 characters, mid-word (review of
+	 * 2026-11-23, C1; profile pass of 2026-12-04, PF-8). So for every combination of toolsets and grade, in both
+	 * modes, with everything an instance can switch on switched on, the security paragraphs open the text and the
+	 * whole of it is 2,000 characters at most. A pack's paragraph is appended after core's and is the pack's to keep
+	 * short, so none is registered here.
 	 */
-	public function testTheWarningSurvivesTheCutForEveryToolsetCombinationInBothModes(): void
+	public function testTheWholeTextSurvivesTheCutForEveryToolsetCombinationInBothModes(): void
 	{
 		$aToolsets = ['datamodel', 'objects', 'history', 'documents', 'server', 'relations'];
 		$aPolicies = [];
@@ -388,28 +353,29 @@ class ServerInstructionsTest extends TestCase
 		$aPolicies['unrestricted'] = AccessPolicy::Unrestricted();
 		$aPolicies['advisory'] = AccessPolicy::FromScopes(['MCP-write', 'MCP-delete', 'MCP-advisory']);
 
-		$iLongest = 0;
-		foreach ($aPolicies as $sCase => $oPolicy) {
-			$aTexts = [
-				'console' => ServerInstructions::Text($oPolicy, 'Y-m-d H:i:s', 'Y-m-d', ['core_my_open_tickets'], 5, ['Person', 'Team'], true),
-				'portal' => ServerInstructions::PortalText('a-portal-with-a-longer-id', $oPolicy),
-			];
-			foreach ($aTexts as $sMode => $sText) {
-				$sWhere = $sMode.', '.$sCase;
-				$iEnd = strpos($sText, ServerInstructions::SECURITY);
-				$this->assertSame(0, $iEnd, $sWhere.': the security paragraphs are not first');
-				$this->assertLessThanOrEqual(2000, strlen(ServerInstructions::SECURITY), $sWhere.': the warning does not fit the first 2,000 characters');
-				$this->assertLessThan(4096, strlen($sText), $sWhere.': the instructions are '.strlen($sText).' characters');
-				$iLongest = max($iLongest, strlen($sText));
+		// Every reason a connection may be served no write adds its own block.
+		foreach ([null, ServedAccess::WRITES_BY_SCOPE, ServedAccess::WRITES_BY_SETTINGS, ServedAccess::WRITES_BY_RIGHTS, ServedAccess::WRITES_BY_OTHER] as $sWhy) {
+			ServedAccess::Forget();
+			if ($sWhy !== null) {
+				ServedAccess::Remember(
+					static fn (): array => ['toolsets' => [], 'tools' => [], 'capabilities' => [], 'prompts' => []],
+					static fn (): array => [],
+					static fn (): ?string => $sWhy
+				);
+			}
+			foreach ($aPolicies as $sCase => $oPolicy) {
+				$aTexts = [
+					'console' => ServerInstructions::Text($oPolicy, ['core_my_open_tickets'], true),
+					'portal' => ServerInstructions::PortalText('a-portal-with-a-longer-id', $oPolicy),
+				];
+				foreach ($aTexts as $sMode => $sText) {
+					$sWhere = $sMode.', '.$sCase.', '.($sWhy ?? 'writes served');
+					$this->assertSame(0, strpos($sText, ServerInstructions::SECURITY), $sWhere.': the security paragraphs are not first');
+					$this->assertLessThanOrEqual(2000, strlen($sText), $sWhere.': the instructions are '.strlen($sText).' characters');
+				}
 			}
 		}
-		$this->assertLessThan(4096, $iLongest);
-	}
-
-	/** A caller that can read the object tools and nothing else. */
-	private static function objectReader(): AccessPolicy
-	{
-		return AccessPolicy::Of([AccessPolicy::CAPABILITY_READ], ['objects']);
+		ServedAccess::Forget();
 	}
 
 	/**

@@ -619,7 +619,7 @@ final class DeletionCascade
 						|| !UserRights::IsActionAllowed($sOwn, UR_ACTION_READ))) {
 						continue;
 					}
-					$aNames[$sClass][$iId] = (string)$oObject->GetName();
+					$aNames[$sClass][$iId] = (string)$oObject->GetRawName();
 					ReadSummary::Note($sOwn, $iId);
 				}
 			} catch (Throwable $e) {

@@ -25,6 +25,8 @@ entry itself, not left to be inferred from it.
 
 *For operators*
 
+- **The profile and the two menus are renamed with the Altioo prefix** ([entry](#u-prefix)): `Altioo MCP Services User`, `AltiooMCPActivity`, `AltiooMCPServiceCalls`. The setup keeps every grant and rewrites the old name in the settings that list it; a tool that writes `config-itop.php` with the old name must change, or those users can no longer create a token, with no error.
+- **An account is offered only the write tools some class lets it use** ([entry](#u-write-reach); [ADR 0028](doc/adr/0028-a-write-tool-is-served-only-where-some-class-lets-the-account-use-it.md)): a read-only profile is offered none, and the list is fixed when the client connects.
 - **Who may remove an attachment changes** ([entry](#u-attachment-removal); [ADR 0026](doc/adr/0026-whoever-may-edit-the-host-may-remove-its-attachment.md)). The right to delete an `Attachment` is no longer asked in `core_object_delete`: whoever may edit the host may remove the attachment, as the console's edit form lets them, and the host check replaces it. An operator who withheld the delete right on `Attachment` to stop removals must now withhold the edit right on the host, or disable the tool. `core_object_bulk_delete` still asks its bulk right and the class's delete right, and judges each row by its host.
 - **The generic write tools refuse an `Attachment`** ([entry](#u-attachment-writes); [ADR 0026, Amendment 1](doc/adr/0026-whoever-may-edit-the-host-may-remove-its-attachment.md)). `core_object_create`, `core_object_update`, both bulk tools and `core_object_attach` given an attachment as its object refuse the class and its subclasses, on a dry run and a real call, naming `core_object_attach` (to add a file) and `core_object_delete` (to remove one). A stored attachment can no longer be changed through this endpoint: to replace a file, remove it and add one.
 - **A credential under a write cap spends it faster on writes iTop keeps no history of** ([entry](#u-write-cap); [ADR 0019, Amendment 1](doc/adr/0019-an-operator-can-cap-committed-writes-per-credential.md)). Each write tool now says what it committed, and the audit row adds the objects iTop's change log does not name. Rows written before the upgrade keep what they hold.
@@ -36,6 +38,8 @@ entry itself, not left to be inferred from it.
 
 *For clients and gateways*
 
+- **`core_my_open_tickets` lists the tickets you are the caller of; tickets assigned to you no longer appear** ([entry](#u-my-tickets)).
+- **The server instructions are 2,000 characters at most** ([entry](#u-instructions)): what concerned one tool is now in that tool's description.
 - **A create or an update that passed before can now be refused** ([entry](#u-create-mandatory); [ADR 0004, Amendment 1](doc/adr/0004-writes-follow-the-console-form.md)). `core_object_create` and `core_object_bulk_create` refuse, dry run and real, while an attribute the initial state flags mandatory holds nothing, naming it; where it allows a single value, that value is filled in and listed in `defaulted`. `core_object_update` and `core_object_bulk_update` refuse to empty an attribute the current state makes mandatory; one already empty is not asked for. A class whose initial state makes an excluded attribute mandatory can no longer be created through this channel. REST `core/create` is unchanged.
 - **In portal mode a transition asks for the comment the portal's form asks for** ([entry](#u-transition-forms)). A case log the transition form flags must-change and lets the user write (`public_log` on a stock reopen) is asked for as a new entry, whatever the log already holds: *Missing mandatory attribute(s) for applying stimulus 'ev_reopen': public_log.* The console is asked nothing more. A transition's own flags beside its target state's are asked for too, which changes a datamodel that has added a mandatory one. A comment the operator excluded makes the change impossible: it is refused and not offered, naming nothing.
 - **A bearer that is no token is refused before the login** ([entry](#u-bearer)). `Authorization: Bearer nope` reached authent-token's `hex2bin()`: where `display_errors` is on the answer was an HTTP `200` in HTML naming iTop's install path, with a `Set-Cookie`, and where it is off a `401` and a `PHP Warning` line in the log per request. A token that base64 cannot read, shorter than one cipher block (16 bytes decoded) or longer than 1024 characters is now refused in the `401` of a token iTop did not know, with `invalid_token`, whether it came in `Authorization` or in `Auth-Token`.
@@ -68,6 +72,8 @@ entry itself, not left to be inferred from it.
 
 ### Added
 
+- **`core_class_schema` labels the lifecycle's stimuli** (client review of 2026-12-04). The lifecycle block gains `stimuli`, a map from each stimulus code to the label the iTop console shows for it (`Class:<Class>/Stimulus:<code>`; `ev_pending` is "Pending" on a UserRequest), beside the `transitions` that name the codes; `core_object_get` and the portal's schema already gave it. New key only: `states`, `transitions` and `stateAttribute` are unchanged, and the stimuli listed are those some transition uses. One sentence longer in the console description of `core_class_schema`; the pinned hash and the budget move.
+- **`core_object_allowed_values`: the objects the console would offer for one external key of one object** ([ADR 0027](doc/adr/0027-the-objects-a-key-accepts-are-a-tool-and-a-refusal-says-them.md)). `UserRequest.agent_id` is narrowed by the ticket's `team_id`, which a model could not see; this builds the object in memory (`id`, `values`, or both, and `stimulus` for a transition's form) and lists what iTop's own value set accepts as `id` and `friendlyname`, with `contains`, `limit` and `more`. Only objects the account may read, nothing the operator excluded, every class the datamodel's filter names held to ADR 0023; in portal mode the portal's own computation (the filter within its scope, for a field its edit or create form lets the user set; a new object is one a create action prepares, `action` and `from_id`). **A write refused over a key field lists the first ten objects it accepts** and names the tool for the rest. New `@api` class `Service\Access\AllowedValues`; `DryRun::Check()` takes an optional `$fExplain`.
 - <a id="u-outputschema"></a>**`core_version`, `core_current_user` and `core_my_open_tickets` declare an `outputSchema`** (review 2026-11-23, S2), as the nine write tools do: the keys that are always there and their types (`core_current_user`'s `timezone` and `now` among them), 459, 557 and 300 bytes. Their answers now also carry `structuredContent` beside the text, and the server validates each answer against its schema (mcp/sdk 0.9 and later): `ReadResultSchemaTest` calls the three through the SDK and checks the structured half with its own validator, as `WriteResultSchemaTest` does for the writes. **The other read tools declare none, on purpose.** A declared schema obliges `structuredContent`, which doubles an answer: `core_object_history` (up to 500 entries), `core_object_count` (up to 100 groups), `core_my_activity`, `core_class_list` and `core_class_schema` are the largest answers there are, and each schema would also cost about a kilobyte or more of every connection's context; `core_object_get`, the two searches, `core_object_find_by_name`, `core_object_get_related` and `core_portal_list` answer rows made of the class's own attributes, which no schema can list, so it would say "an object" and nothing else; `core_instructions` answers text and `core_object_get_document` a file. The earlier rule that no reading tool declares one (`OutputSchemaContractTest`) now names the three small ones, and `ContextBudgetTest` holds their schemas to 1,400 bytes together. Pinned hashes move for the three tools.
 - <a id="u-did-you-mean"></a>**A refusal of a class or an attribute name that does not exist says "did you mean"** (review 2026-11-23, C12), and **`obsolescence.condition` is OQL or nothing**. `userrequest` is refused as before and now names `UserRequest` (and says names are case-sensitive: this is a suggestion, never an acceptance); `state` on a ticket names `status`. The refusals that carry it: an unknown class anywhere `ClassRefusal::Unreadable()` is used, an unknown attribute in `output_fields`, a search filter or `order_by`, a count's filter or `group_by`, a write's fields (create, update, the bulk tools), `core_object_attach` and `core_object_get_document`; not OQL's own refusals, which iTop words. **Only names this caller is served are ever suggested, chosen from those alone** (new `Service\Read\NameSuggestion`, `@api`, `@since 2.2.0`): the account may read the class or the attribute, the operator has not excluded it ([ADR 0012](doc/adr/0012-this-channel-can-exclude-classes-and-attributes.md)), in portal mode the portal offers the class and its view form shows the field, and for a filter, an order or a group an attribute the endpoint masks on output is not a name at all. The served names are filtered *before* the nearest three are cut, so an excluded neighbour cannot crowd a suggestion out and show by its absence: what is said for a string depends on that string and the served names, and an excluded name, an unreadable one and a name that never existed leave the same answer for the same string. Only a value shaped like a name is compared or quoted (`ClassRefusal::LooksLikeClassName()`), at most three are named, and a name that is itself served is given no neighbours. The condition in `core_class_schema`'s `obsolescence` (and in a write's `obsolescence`) was iTop's rendering of the expression it evaluates, `COALESCE((`status` = 'inactive'), 0)`; it is now the condition itself, `(status = 'inactive')`, and only if iTop parses it back as OQL, otherwise `null` (`DatamodelReader::ObsolescenceCondition()`). The pinned hashes do not move; the text of those refusals and that one value change.
 - <a id="u-obsolete-ok"></a>**`obsolete_ok` on `core_object_apply_stimulus`, `core_object_bulk_update` and `core_object_bulk_delete`** (review 2026-11-23, S3), with the meaning it has on `core_object_update` and `core_object_delete`: an object that counts as obsolete while the account hides obsolete data is probably a stale id, so acting on it is refused unless the call says `obsolete_ok=true`. `core_object_apply_stimulus` refuses the call in the single tools' words; a bulk call fails that row only (its entry says so and names `obsolete_ok`) and goes on with the others. **A behaviour change for those three tools**: until now they acted on such an object without a word. It touches only an account that hides obsolete data acting on an obsolete object, and `obsolete_ok=true` (or `core_set_obsolete_data`) restores the old behaviour. The flag is a trailing optional argument, so positional callers are unchanged. Not changed: the shape of `group_by`, the one input of the set that is an array (3.0). Pinned hashes move for the three tools.
@@ -100,6 +106,53 @@ entry itself, not left to be inferred from it.
 
 ### Changed
 
+- **PHP 8.2 is still the floor, and you should run 8.3 or later.** Upstream's security support of PHP 8.2 ends on 31 December 2026. Nothing changes in what the module accepts; [README.md](README.md#requirements) says why and when the floor moves.
+- <a id="u-prefix"></a>**The profile and the two menus now carry the Altioo prefix**, so that another extension cannot collide with them. The profile `MCP Services User` is **`Altioo MCP Services User`**; the menus `MCPActivity` and `MCPServiceCalls` are **`AltiooMCPActivity`** and **`AltiooMCPServiceCalls`**, shown as *Altioo MCP activity* and *Altioo MCP service calls*.
+
+  **Run the setup as for any upgrade; nothing else is needed for the instance itself.** Every account keeps the profile (the setup renames the same row, id 2100). The setup rewrites the old name in `mcp_allowed_profiles`, `mcp_exclusion_exempt_profiles` and authent-token's `personal_tokens_allowed_profiles`, and moves a customised dashboard and the columns chosen for the list of calls to the new menu ids.
+
+  **What you change yourself, wherever you wrote the old name:** a configuration tool or template that writes `config-itop.php` (written back with the old name, `personal_tokens_allowed_profiles` no longer lets those users create a token, with no error; this module's own two settings and a pack's `requiredProfiles()` still read it as the new one, until 3.0); user provisioning that assigns profiles by name (LDAP, SSO, data synchro, scripts); saved queries and OQL that name it; another extension's settings that list it (`altioo-oauth-server`'s `required_profiles`, if you set it yourself); bookmarks to the two menus.
+- **`core_object_apply_stimulus` names the transitions the account may apply** (profile pass 2026-12-04, PF-2; [ADR 0028](doc/adr/0028-a-write-tool-is-served-only-where-some-class-lets-the-account-use-it.md), Amendment 1). Its console description lists their labels, in the account's language, read from the instance's own dictionaries: each once, sorted, at most fifteen and then "…". A person's words for a transition now lead to the tool, and no word of one iTop is assumed of another. Excluded classes and state attributes give none. About 190 bytes for an administrator of a stock iTop in English. The portal's description is unchanged. For a tool pack: `ServedAccess::TransitionLabels()` is new.
+- **`core_current_user` no longer says `write` to an account that can change no object.** Its `capabilities` counted `core_set_obsolete_data`, which stores the person's own preference and every account keeps. That tool is still served and listed in `tools`; it no longer adds the grade. For a tool pack: `ServedAccess::Current()['capabilities']` changes in the same way.
+
+- <a id="u-instructions"></a>**The server instructions are 2,000 characters at most, and what concerns one tool is in that tool's description**
+  (profile pass of 2026-12-04, PF-8: the Claude desktop app keeps about 2,050, so the date format, the "Writing"
+  section, history and the prompts were lost). Console text for an unrestricted caller: about 3,800 → 1,460; portal:
+  about 3,900 → 1,840; the longest case (portal, advisory) 1,970. The security paragraphs still open the text. What
+  moved, and where:
+  - the date format and the RFC 3339 conversion → `core_object_create`, `core_object_update`, the two bulk writes,
+    `core_object_apply_stimulus`, the two searches and `core_object_count`;
+  - the @mention format and its limits → `core_object_update` and `core_object_bulk_update` (a mention class the
+    operator excluded is no longer named);
+  - the deletion plan → `core_object_delete` and `core_object_bulk_delete`;
+  - history and "created by" → `core_object_history` and `core_object_get`, which already said it;
+  - OQL's missing ORDER BY, output fields and counting → the search tools; external keys → `core_class_schema`;
+  - in portal mode, the lists → `core_portal_list`, and the create action and "search the answers first" →
+    `core_object_create`.
+
+  Tool descriptions are shorter overall (console: 16.2 KB → 12 KB), and no description or input schema names a
+  transition, a profile or a stock ticket class as an example any more. `core_object_search_by_class` and
+  `core_object_search_by_oql` now say they **list** objects, anyone's: a search for "all open requests" brought only
+  `core_my_open_tickets` (PF-3), which now says it is the user's own. Pinned surface hashes move.
+
+- <a id="u-my-tickets"></a>**`core_my_open_tickets` means the tickets where you are the caller** (client review of 2026-12-04, decided the same day). **A behaviour change: tickets assigned to you no longer appear.** The console recipe (the prompt and its tool twin) searches `caller_id = :current_contact_id` and `operational_status = 'ongoing'`, no longer `agent_id` or `caller_id`; its description says so, and it presents who each ticket is assigned to (when `agent_id` is readable and not excluded) instead of the requester, who is you. It is now offered only when `caller_id` is declared, readable and not excluded: an instance that hides `caller_id` and serves `agent_id` loses it. For your own queue, `core_object_search_by_oql` with `agent_id = :current_contact_id` is the call, as before. Portal mode is unchanged (it is already your own requests, from the portal's lists).
+- <a id="u-write-reach"></a>**An account is served fewer tools: a tool that writes an object is served only when some class would let the account use it** (profile pass 2026-12-04, PF-9; decided by Guy Couronne, [ADR 0028](doc/adr/0028-a-write-tool-is-served-only-where-some-class-lets-the-account-use-it.md)).
+  In console mode, `core_object_create`, `_bulk_create`, `_update`, `_bulk_update`, `_delete`, `_bulk_delete`,
+  `core_object_apply_stimulus` and `core_object_attach` are each left out of `tools/list` (and answered as an unknown tool
+  if called by name) for an account that no class lets past the rights that tool asks of a class, every profile it holds
+  counted together; `core_object_bulk_delete` already was, and the rule is the same. iTop 3.3's *Configuration ReadOnly*,
+  *Ticket ReadOnly* and *Service Catalog ReadOnly* are now served none of them; *Configuration Manager*, *Document author* and
+  *Service Manager* (no transition on a stock iTop) are not served `core_object_apply_stimulus`; an account with no bulk right
+  is not served the bulk tools. The rule names no profile, class or transition, so another iTop's profiles, or an iTop with no
+  lifecycle, are judged by their own grants. `core_set_obsolete_data`, portal mode and a pack's tools are as before, a
+  read-only database serves as before (the tools refuse on each call), and every tool still asks iTop per call. The
+  instructions of an account served no tool that changes an object now say that its profiles grant no write
+  (`ServedAccess::WRITES_BY_RIGHTS`). **What an operator sees:** an account that used to be offered these tools and was refused
+  every call is no longer offered them; `core_current_user` stops listing them. **The list is fixed when the client connects**,
+  so a profile granted to an account reaches a session that is already open only when it reconnects. New, for a tool pack: one
+  public constant on an `@api` class, `ServedAccess::WRITES_BY_RIGHTS`, which `ServedAccess::WritesWithheldBy()` can now
+  return (additive; a `match` over the constants with no default should add it); `Service\Server\WriteReach` is `@internal`.
+  The pinned surface snapshots do not move (the integration suite's account is an administrator).
 - <a id="u-relations"></a>**`core_class_schema` says what each relation means, per direction, and lists a direction a class has only upstream.**
   A relation code was listed with the names of its neighbour queries, downstream only, so an agent could not tell what a
   code from a module or a custom datamodel was for (iTop 3.3's `itop-flow-map` adds `dataflows`: outbound flows down,
@@ -124,6 +177,38 @@ entry itself, not left to be inferred from it.
 
 ### Fixed
 
+- **Names were HTML-escaped in answers** (profile pass 2026-12-04, the rest of PF-6). `R&D` came back as `R&amp;D` in the group labels of `core_object_count`, the objects of `core_object_get_related`, `after.friendlyname` of a write, a deletion plan, and in portal mode the history's names and the rows of a link set. All are now as stored.
+
+- **The schema of `Change` failed** (profile pass 2026-12-04, PF-1). `core_class_schema {"class":"Change"}` and `itop://core/class/Change`
+  answered "Error while executing tool" on iTop 3.2 and 3.3, for every account, though it is the class every change transition
+  tells a client to read first (`reject_reason`, `start_date` and `title` are described nowhere else). `Change.child_changes_list`
+  is a link set whose value set is `SELECT Change WHERE id != :this->id`, which iTop cannot work out without the object, and nothing
+  caught it. An attribute whose values depend on the object it is for is now described without them (`values: null`, its
+  `targetClass`, and a `valuesHint` that says so), as a key is; the portal's field description skips them likewise. No other class
+  failed, and a test now describes every served class. For a tool pack: `AttributeDescription::ServedValues()` still throws what
+  iTop throws, and now says so in its documentation; catch it where a missing object is not an error.
+- **A key the datamodel limits was sent to its whole class, and "accepts no object" did not say why** (profile pass 2026-12-04,
+  PF-4; the lists of [ADR 0027](doc/adr/0027-the-objects-a-key-accepts-are-a-tool-and-a-refusal-says-them.md), not yet released).
+  `core_class_schema` told `UserRequest.agent_id` "Search the target class for the object you want", though only the members of the
+  ticket's team are accepted. For a key whose filter is more than its whole class, where `core_object_allowed_values` is served and
+  would answer for that very field (not one whose filter names something the operator excluded, which it answers as unknown), the
+  `valuesHint` now points at that tool, in the tool and in the resource; a key of the whole class (`org_id`), or a caller not served
+  the tool, keeps the old hint. For a tool pack: `AllowedValues::PointKeys()` is new, and `DatamodelReader::Describe()` itself still
+  says "search the target class". A refusal that lists nothing now says why: `'agent_id' accepts no object for this one: it depends on team_id, not set yet.`
+  when an external key it depends on holds nothing (named only where the caller may be told of it anywhere: not excluded,
+  readable, in portal mode a field the form lets the user set), and otherwise `none matches its filter` (an organisation whose
+  contract has no service).
+- **Creating an abstract class named no class to create** (profile pass 2026-12-04, PF-5). `core_object_create {"class":"Contact"}`
+  (or `FunctionalCI`, the console's "New contact" and "New CI") answered only "Cannot create an instance of abstract class
+  'Contact'." It now adds `Name one of its subclasses: Person, Team.`: the classes under it that are instantiable, served and that
+  this account may read and create, by name, ten at most and then "and N more (core_class_list with may=create lists them)". The
+  list is information, never a grant: the class named in the next call is asked everything again, and nothing excluded, unreadable
+  or reserved is named. `core_object_bulk_create` says the same; the bulk update and delete keep their own words. For a tool pack:
+  `ClassCatalog::AbstractCreateRefusal()` is new.
+- **Names in a refusal were HTML-escaped, and a cut list had a stray comma** (profile pass 2026-12-04, PF-6). A refusal is plain
+  text, and `"39 (System &amp; application support)"` was iTop's HTML name; it is now `39 (System & application support)`, and so
+  is the `friendlyname` of `core_object_allowed_values`, which matches what `contains` searches. `'changemanager_id' accepts, among
+  others,: 15 (...)` is `accepts, among others: 15 (...)`.
 - **A deletion whose cascade reached an object the account cannot read was accepted** (review 2026-11-23, retest of
   2026-11-28). iTop builds a deletion plan with the rights off, and the stock rights add-on does not look at the objects
   of a set it is asked about, so an account limited to one organisation that deleted a person who is the caller of

@@ -149,11 +149,11 @@ class MentionPolicyTest extends TestCase
 	 */
 	public function testAWriterIsToldHowToMentionAndTheLimits(): void
 	{
-		$sText = ServerInstructions::Text(AccessPolicy::FromScopes(['MCP-write']), null, null, [], 3, ['Person', 'Team']);
+		$sText = MentionPolicy::HintFor(3, ['Person', 'Team']);
 
 		$this->assertStringContainsString('data-object-class="Person" data-object-key="12"', $sText);
 		$this->assertStringContainsString('Person, Team objects you can see', $sText);
-		$this->assertStringContainsString('at most 3 distinct per call', $sText);
+		$this->assertStringContainsString('at most 3 per call', $sText);
 	}
 
 	/**
@@ -163,7 +163,7 @@ class MentionPolicyTest extends TestCase
 	 */
 	public function testTheTaughtMarkupIsWhatItopParses(): void
 	{
-		$sText = ServerInstructions::Text(AccessPolicy::FromScopes(['MCP-write']), null, null, [], 5, ['Person']);
+		$sText = MentionPolicy::HintFor(5, ['Person']);
 
 		$this->assertSame(1, preg_match('/<a\s*([^>]*)data-object-class="([^"]*)"\s.*data-object-key="([^"]*)"/Ui', html_entity_decode($sText), $aMatch));
 		$this->assertSame('Person', $aMatch[2]);
@@ -173,17 +173,15 @@ class MentionPolicyTest extends TestCase
 	public function testZeroOrNoClassSaysMentionsAreOff(): void
 	{
 		foreach ([[0, ['Person']], [5, []]] as [$iMax, $aClasses]) {
-			$sText = ServerInstructions::Text(AccessPolicy::FromScopes(['MCP-write']), null, null, [], $iMax, $aClasses);
+			$sText = MentionPolicy::HintFor($iMax, $aClasses);
 			$this->assertStringContainsString('@mentions are off', $sText);
 			$this->assertStringNotContainsString('data-object-class', $sText);
 		}
 	}
 
-	public function testAReaderIsToldNothingAboutMentioning(): void
+	public function testTheInstructionsSayNothingAboutMentioning(): void
 	{
-		$sText = ServerInstructions::Text(AccessPolicy::FromScopes(['MCP-read']), null, null, [], 5, ['Person']);
-
-		$this->assertStringNotContainsString('mention', $sText);
+		$this->assertStringNotContainsString('mention', ServerInstructions::Text(AccessPolicy::FromScopes(['MCP-write'])));
 	}
 
 	/**

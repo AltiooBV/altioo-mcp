@@ -15,6 +15,7 @@ use Altioo\iTop\Extension\MCP\Api\MCPRegistry;
 use Altioo\iTop\Extension\MCP\Core\ServerInstructions;
 use Altioo\iTop\Extension\MCP\Helper\PortalMode;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessPolicy;
+use Altioo\iTop\Extension\MCP\Service\Rights\ServedAccess;
 use PHPUnit\Framework\TestCase;
 
 // iTop's own runner bootstraps with unittestautoload.php, which cannot
@@ -52,39 +53,65 @@ class ContextBudgetTest extends TestCase
 	 * @var array<string, array{0: int, 1: int}>
 	 */
 	private const BUDGET = [
-		'ClassList'           => [600, 1310],
-		'ClassSchema'         => [1980, 980],
-		'CurrentUser'         => [780, 40],
-		'Instructions'        => [800, 40],
+		'ClassList'           => [480, 1310],
+		'ClassSchema'         => [1410, 860],
+		'CurrentUser'         => [550, 40],
+		'Instructions'        => [400, 40],
 		'MyActivity'          => [430, 470],
-		'MyOpenTickets'       => [230, 40],
-		'ObjectApplyStimulus' => [520, 1190],
-		'ObjectAttach'        => [400, 1610],
-		'ObjectBulkCreate'    => [420, 920],
-		'ObjectBulkDelete'    => [560, 1400],
-		'ObjectBulkUpdate'    => [420, 1670],
-		'ObjectCount'         => [260, 1080],
-		'ObjectCreate'        => [580, 850],
-		'ObjectDelete'        => [690, 1000],
-		'ObjectFindByName'    => [910, 1180],
-		'ObjectGet'           => [730, 740],
-		'ObjectGetDocument'   => [730, 560],
-		'ObjectGetRelated'    => [930, 1390],
-		'ObjectHistory'       => [990, 740],
-		'ObjectSearchByClass' => [240, 3350],
-		'ObjectSearchByOQL'   => [220, 2690],
-		'ObjectUpdate'        => [580, 1230],
-		'PortalList'          => [700, 900],
-		'SetObsoleteData'     => [530, 410],
-		'Version'             => [320, 40],
+		'MyOpenTickets'       => [250, 40],
+		'ObjectAllowedValues' => [520, 930],
+		'ObjectApplyStimulus' => [580, 1070],
+		'ObjectAttach'        => [390, 1560],
+		'ObjectBulkCreate'    => [320, 860],
+		'ObjectBulkDelete'    => [320, 1390],
+		'ObjectBulkUpdate'    => [300, 1660],
+		'ObjectCount'         => [310, 1070],
+		'ObjectCreate'        => [380, 790],
+		'ObjectDelete'        => [510, 940],
+		'ObjectFindByName'    => [430, 1190],
+		'ObjectGet'           => [460, 720],
+		'ObjectGetDocument'   => [540, 550],
+		'ObjectGetRelated'    => [560, 1190],
+		'ObjectHistory'       => [720, 680],
+		'ObjectSearchByClass' => [400, 3200],
+		'ObjectSearchByOQL'   => [280, 2630],
+		'ObjectUpdate'        => [360, 1180],
+		'PortalList'          => [760, 900],
+		'SetObsoleteData'     => [390, 400],
+		'Version'             => [240, 40],
 	];
 
-	/** The whole of what the budgets above add up to, with a little room. 2.2.0: core_version, the twin of itop://core/version (ADR 0025), +302 and +36. Batch 2 of the 2026-11-23 review: the class schema says what a lifecycle state requires (C3) and the list says abstract classes are dropped (C8), 14480 -> 14580, and the history says what its entries carry (C16), 14580 -> 14730, and the document tool says it takes no uri (C18), 14730 -> 14790, plus batch 1's delete wording (14480 -> 14650): 14960. Batch 3: core_current_user says it gives the time zone and the time now (C10), 14993: 15000. L1, the prompt's tool twin core_my_open_tickets (ADR 0025, amended): +222, 15222: 15230. C16's added fields in the history, +118, 15348: 15350. Input schemas: the history, the document's uri (C18) and obsolete_ok on the stimulus and the two bulk tools (S3), 24873 -> 25456: 25460. */
-	private const TOTAL_DESCRIPTIONS = 15350;
-	private const TOTAL_INPUT_SCHEMAS = 25460;
+	/** The whole of what the budgets above add up to, with a little room. 2.2.0: core_version, the twin of itop://core/version (ADR 0025), +302 and +36. Batch 2 of the 2026-11-23 review: the class schema says what a lifecycle state requires (C3) and the list says abstract classes are dropped (C8), 14480 -> 14580, and the history says what its entries carry (C16), 14580 -> 14730, and the document tool says it takes no uri (C18), 14730 -> 14790, plus batch 1's delete wording (14480 -> 14650): 14960. Batch 3: core_current_user says it gives the time zone and the time now (C10), 14993: 15000. L1, the prompt's tool twin core_my_open_tickets (ADR 0025, amended): +222, 15222: 15230. C16's added fields in the history, +118, 15348: 15350. Input schemas: the history, the document's uri (C18) and obsolete_ok on the stimulus and the two bulk tools (S3), 24873 -> 25456: 25460; core_object_allowed_values, +975: 26435 (26440). 2026-12-07, the instructions cut to 2,000 characters (PF-8): the tools received what concerns them (dates on the eight that take or filter one, +40 to +90 each; mentions on the two updates, only where an instance reads the setting; the deletion plan; listing and counting on the searches, SearchByClass 240 -> 400, OQL 220 -> 280, Count 260 -> 310, PortalList 700 -> 760) and every other description was trimmed: 16214 -> 11977, and the schemas lost their class and transition examples, 26435 -> 25573. 2026-12-08, core_object_apply_stimulus names the transitions the account may apply (ADR 0028, Amendment 1): +187 for an administrator of a stock iTop in English (14 labels), measured; 12165. */
+	private const TOTAL_DESCRIPTIONS = 12170;
+	private const TOTAL_INPUT_SCHEMAS = 25580;
 
-	/** The server's instructions for an unrestricted caller, before an instance adds its date formats. */
-	private const INSTRUCTIONS = 3200;
+	/**
+	 * Stand-ins for the transition labels an instance gives `core_object_apply_stimulus`, as many and as long as an
+	 * administrator of a stock iTop is given in English: 14, 149 bytes once joined.
+	 */
+	protected function setUp(): void
+	{
+		$aLabels = array_map(static fn (int $i): string => str_repeat(chr(ord('a') + $i), $i < 11 ? 9 : 8), range(0, 13));
+		// Every tool served, so that no other description drops a sentence for want of one.
+		MCPRegistry::Clear();
+		CoreExtensions::RegisterServiceProvider();
+		$aTools = array_keys(MCPRegistry::GetTools());
+		MCPRegistry::Clear();
+		ServedAccess::Remember(
+			static fn (): array => ['toolsets' => [], 'tools' => $aTools, 'capabilities' => [], 'prompts' => []],
+			static fn (): array => [],
+			null,
+			static fn (): array => $aLabels
+		);
+	}
+
+	protected function tearDown(): void
+	{
+		ServedAccess::Forget();
+	}
+
+	/** The server's instructions for an unrestricted caller; ServerInstructionsTest holds every combination to it. */
+	private const INSTRUCTIONS = 2000;
 
 	/** @return array<string, string> Short class name => class. */
 	private static function coreTools(): array
@@ -151,7 +178,7 @@ class ContextBudgetTest extends TestCase
 	/**
 	 * What a portal user is told: the tools portal mode serves, in portal mode,
 	 * where descriptions and schemas differ from the console's. Measured with
-	 * core_my_activity (doc/adr/0010), core_object_get_document and core_object_attach (doc/adr/0011) served there: 8087 -> 8812 bytes of descriptions (budget 8100 -> 8850), 6757 -> 8010 of input schemas (6800 -> 8050). 2.1.0: core_my_activity says what written is, 8812 -> 8910 (budget 8850 -> 8950). 2.2.0: the portal count says where a list's columns are, 8975 (budget 8980). B3's working example, 9040 (budget 9060). Per-class counts, 9159 (budget 9180). Batch 3: the time zone and the time now in core_current_user, 9202 (budget 9210). The prompt's tool twin, +235, 9437 (budget 9440). S4: core_class_schema no longer repeats the class list's description, -864, 8573 (budget 8580); the portal's input schemas 8265 (budget 8270).
+	 * core_my_activity (doc/adr/0010), core_object_get_document and core_object_attach (doc/adr/0011) served there: 8087 -> 8812 bytes of descriptions (budget 8100 -> 8850), 6757 -> 8010 of input schemas (6800 -> 8050). 2.1.0: core_my_activity says what written is, 8812 -> 8910 (budget 8850 -> 8950). 2.2.0: the portal count says where a list's columns are, 8975 (budget 8980). B3's working example, 9040 (budget 9060). Per-class counts, 9159 (budget 9180). Batch 3: the time zone and the time now in core_current_user, 9202 (budget 9210). The prompt's tool twin, +235, (budget 9440). Portal create action wording, 9500 (budget 9510), the create action properties in the schema, 9620 (budget 9630). S4: core_class_schema no longer repeats the class list's description, -864, 8573 (budget 8580); the portal's input schemas 8265 (budget 8270). 2.2.0, core_object_allowed_values served in portal mode, +858, 9431 (budget 9440). 2026-12-07: the create action guidance, the lists and the date format moved from the instructions onto the portal's tools, and the rest was trimmed: 9500 -> 9228, schemas 9620 -> 9277.
 	 */
 	public function testThePortalSurfaceDoesNotGrowPastItsBudget(): void
 	{
@@ -173,8 +200,8 @@ class ContextBudgetTest extends TestCase
 			MCPRegistry::Clear();
 		}
 
-		$this->assertLessThanOrEqual(8580, $iDescriptions, 'the portal descriptions together grew: '.$iDescriptions);
-		$this->assertLessThanOrEqual(8270, $iSchemas, 'the portal input schemas together grew: '.$iSchemas);
+		$this->assertLessThanOrEqual(9230, $iDescriptions, 'the portal descriptions together grew: '.$iDescriptions);
+		$this->assertLessThanOrEqual(9280, $iSchemas, 'the portal input schemas together grew: '.$iSchemas);
 	}
 
 	public function testTheInstructionsDoNotGrowPastTheirBudget(): void

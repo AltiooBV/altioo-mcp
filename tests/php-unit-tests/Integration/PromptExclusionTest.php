@@ -58,10 +58,13 @@ class PromptExclusionTest extends ItopDataTestCaseAlias
 		return (new MyOpenTickets())->get()[0]['content']['text'];
 	}
 
-	public function testTheBaselineIsOfferedAndSearchesTicketsByBothContacts(): void
+	public function testTheBaselineIsOfferedAndSearchesTheTicketsILodged(): void
 	{
 		$this->assertTrue((new MyOpenTickets())->isAvailable());
-		$this->assertStringContainsString('agent_id = :current_contact_id OR caller_id = :current_contact_id', $this->text());
+		$this->assertStringContainsString('caller_id = :current_contact_id', $this->text());
+		$this->assertStringNotContainsString('agent_id = :current_contact_id', $this->text(), 'assigned tickets are no longer part of the recipe');
+		$this->assertStringNotContainsString('requester', $this->text(), 'the requester is me');
+		$this->assertStringContainsString('who it is assigned to', $this->text());
 		$this->assertStringContainsString("operational_status = 'ongoing'", $this->text());
 	}
 
@@ -72,20 +75,21 @@ class PromptExclusionTest extends ItopDataTestCaseAlias
 		$this->assertFalse((new MyOpenTickets())->isAvailable());
 	}
 
-	public function testAnExcludedContactAttributeIsNotAskedFor(): void
+	public function testAnExcludedAgentAttributeIsNotNamed(): void
 	{
 		$this->exclude([], ['Ticket' => ['agent_id']]);
 
 		$this->assertTrue((new MyOpenTickets())->isAvailable());
 		$this->assertStringNotContainsString('agent_id', $this->text());
+		$this->assertStringNotContainsString('assigned to', $this->text());
 		$this->assertStringContainsString('caller_id = :current_contact_id', $this->text());
 	}
 
-	public function testThePromptIsAbsentWhenNeitherContactAttributeIsServed(): void
+	public function testThePromptIsAbsentWhenTheCallerAttributeIsNotServed(): void
 	{
-		$this->exclude([], ['Ticket' => ['agent_id', 'caller_id']]);
+		$this->exclude([], ['Ticket' => ['caller_id']]);
 
-		$this->assertFalse((new MyOpenTickets())->isAvailable());
+		$this->assertFalse((new MyOpenTickets())->isAvailable(), 'the agent attribute alone no longer suffices');
 	}
 
 	public function testAnExcludedStatusIsLeftOutOfTheQueryAndTheModelIsToldToReadTheLifecycle(): void
@@ -104,7 +108,7 @@ class PromptExclusionTest extends ItopDataTestCaseAlias
 		$this->assertSame((new MyOpenTickets())->get(), $aTool['messages']);
 		$this->assertTrue((new MyOpenTicketsTool())->isAvailable());
 
-		foreach ([[['Ticket'], []], [[], ['Ticket' => ['agent_id', 'caller_id']]]] as [$aClasses, $aAttributes]) {
+		foreach ([[['Ticket'], []], [[], ['Ticket' => ['caller_id']]]] as [$aClasses, $aAttributes]) {
 			$this->exclude($aClasses, $aAttributes);
 			$this->assertFalse((new MyOpenTickets())->isAvailable());
 			$this->assertFalse((new MyOpenTicketsTool())->isAvailable(), 'the twin is served where the prompt is not, and would hand out its recipe');
