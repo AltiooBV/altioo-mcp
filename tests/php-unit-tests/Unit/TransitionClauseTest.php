@@ -43,7 +43,7 @@ class TransitionClauseTest extends TestCase
 	{
 		$sDescription = $this->descriptionWith(3);
 
-		$this->assertStringContainsString('may apply: label-01, label-02, label-03. ', $sDescription);
+		$this->assertStringEndsWith('may apply: label-01, label-02, label-03.', $sDescription);
 		$this->assertStringNotContainsString('…', $sDescription);
 	}
 
@@ -51,7 +51,7 @@ class TransitionClauseTest extends TestCase
 	{
 		$sDescription = $this->descriptionWith(17);
 
-		$this->assertStringContainsString('label-15, … ', $sDescription);
+		$this->assertStringEndsWith('label-15, …', $sDescription);
 		$this->assertStringNotContainsString('label-16', $sDescription);
 		$this->assertStringNotContainsString('…', $this->descriptionWith(15));
 	}

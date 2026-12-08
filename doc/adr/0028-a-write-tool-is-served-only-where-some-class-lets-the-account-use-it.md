@@ -82,7 +82,7 @@ stimulus (state transition)", which is nobody's way of asking for one.
 
 **The decision.** No fixed word in any description, because another iTop has other transitions; the instance's own labels instead.
 In console mode the tool's description lists the labels (`ObjectStimulus::GetLabel()`, in the account's language) of the transitions
-this account may apply, from the classes and rights the rule above walks: each label once, sorted, at most fifteen, then "…". A class
+this account may apply, from the classes and rights the rule above walks: each label once, sorted, at most fifteen, then "…". The list ends the description, so the steps it gives (`core_class_schema` first, the dry run) come before it however long it is. A class
 the channel does not serve and a state attribute that is excluded give none ([0012](0012-this-channel-can-exclude-classes-and-attributes.md)).
 A stimulus iTop declares internal (`StimulusInternal`) is not listed: no person asks for one. Portal mode is unchanged, since
 `core_class_list` gives the labels there. Like the tool list, it is fixed when the client connects.
