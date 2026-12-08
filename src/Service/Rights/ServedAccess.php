@@ -40,14 +40,22 @@ final class ServedAccess
 	/** @var array<int, string>|null The served tools, asked of the server once per request. */
 	private static ?array $aServedTools = null;
 
+	private static ?\Closure $fTransitionLabels = null;
+
+	/** @var array<int, string>|null The labels, asked of the server once per request. */
+	private static ?array $aTransitionLabels = null;
+
 	/**
 	 * @param \Closure(): array{toolsets: array<int, string>, tools: array<int, string>, capabilities: array<int, string>, prompts: array<int, string>} $fAccess
 	 * @param \Closure(AccessPolicy): array<int, string>                                                                                       $fPrompts
 	 * @param \Closure(): ?string|null $fWritesWithheld Why no write tool is served (WRITES_* below), null when one is; see WritesWithheldBy().
+	 * @param \Closure(): array<int, string>|null $fTransitionLabels See TransitionLabels().
 	 * @internal Request state, set and cleared by Service\Server\RequestScope; a pack never calls it.
 	 */
-	public static function Remember(\Closure $fAccess, \Closure $fPrompts, ?\Closure $fWritesWithheld = null): void
+	public static function Remember(\Closure $fAccess, \Closure $fPrompts, ?\Closure $fWritesWithheld = null, ?\Closure $fTransitionLabels = null): void
 	{
+		self::$fTransitionLabels = $fTransitionLabels;
+		self::$aTransitionLabels = null;
 		self::$fAccess = $fAccess;
 		self::$fPrompts = $fPrompts;
 		self::$fWritesWithheld = $fWritesWithheld;
@@ -62,6 +70,8 @@ final class ServedAccess
 	 */
 	public static function Forget(): void
 	{
+		self::$fTransitionLabels = null;
+		self::$aTransitionLabels = null;
 		self::$fAccess = null;
 		self::$fPrompts = null;
 		self::$fWritesWithheld = null;
@@ -150,6 +160,23 @@ final class ServedAccess
 	public static function ServesWrites(): bool
 	{
 		return self::WritesWithheldBy() === null;
+	}
+
+	/**
+	 * The labels of the transitions this account may apply, in its language, sorted, each once: what the console
+	 * description of `core_object_apply_stimulus` lists (ADR 0028, Amendment 1). Empty when no server is asking.
+	 *
+	 * @return array<int, string>
+	 *
+	 * @since 2.2.0
+	 */
+	public static function TransitionLabels(): array
+	{
+		if (self::$fTransitionLabels === null) {
+			return [];
+		}
+
+		return self::$aTransitionLabels ??= (self::$fTransitionLabels)();
 	}
 
 	/**

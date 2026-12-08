@@ -13,6 +13,7 @@ use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use AttachmentPlugIn;
 use AttributeBlob;
 use MetaModel;
+use StimulusInternal;
 use Throwable;
 use UserRights;
 
@@ -140,19 +141,74 @@ final class WriteReach
 	 */
 	private static function mayApplyATransitionOn(string $sClass): bool
 	{
-		if (!MetaModel::HasLifecycle($sClass) || ExclusionPolicy::ExcludesAttribute($sClass, MetaModel::GetStateAttributeCode($sClass))) {
+		if (!self::hasServedLifecycle($sClass)) {
 			return false;
 		}
 
+		return self::allowedStimuli($sClass)->valid();
+	}
+
+	/** @return \Generator<int, string> The stimuli some transition of the class uses that iTop's grants let this account apply. */
+	private static function allowedStimuli(string $sClass): \Generator
+	{
+		$aAsked = [];
 		foreach (array_keys(MetaModel::EnumStates($sClass)) as $sState) {
-			foreach (array_keys(MetaModel::EnumTransitions($sClass, (string)$sState)) as $sStimulus) {
+			/** @var array<string, array<string, mixed>> $aTransitions Stimulus code => transition. */
+			$aTransitions = MetaModel::EnumTransitions($sClass, (string)$sState);
+			foreach (array_keys($aTransitions) as $sStimulus) {
+				if (isset($aAsked[$sStimulus])) {
+					continue;
+				}
+				$aAsked[$sStimulus] = true;
 				if (UserRights::IsStimulusAllowed($sClass, (string)$sStimulus)) {
-					return true;
+					yield $sStimulus;
 				}
 			}
 		}
+	}
 
-		return false;
+	/**
+	 * The labels, in the account's language, of the transitions this account may apply: from the classes and the
+	 * rights `core_object_apply_stimulus` is served by, each label once, sorted. Read from the instance's own
+	 * dictionaries, so no word of one iTop is assumed of another (ADR 0028, Amendment 1).
+	 *
+	 * Left out: a stimulus iTop declares internal (`StimulusInternal`), which the console offers to nobody and
+	 * nobody asks for by name. A class the channel does not serve, and one whose state attribute is excluded, give
+	 * none (ADR 0012).
+	 *
+	 * @return array<int, string>
+	 */
+	public static function TransitionLabels(): array
+	{
+		if (!class_exists('MetaModel') || !class_exists('UserRights')) {
+			return [];
+		}
+
+		$aLabels = [];
+		foreach (self::classes() as $sClass) {
+			if (!self::allows($sClass, UR_ACTION_MODIFY) || !self::hasServedLifecycle($sClass)) {
+				continue;
+			}
+			$aStimuli = MetaModel::EnumStimuli($sClass);
+			foreach (self::allowedStimuli($sClass) as $sStimulus) {
+				$oStimulus = $aStimuli[$sStimulus] ?? null;
+				if ($oStimulus === null || $oStimulus instanceof StimulusInternal) {
+					continue;
+				}
+				$sLabel = trim((string)preg_replace('/\s+/u', ' ', (string)$oStimulus->GetLabel()));
+				if ($sLabel !== '') {
+					$aLabels[$sLabel] = $sLabel;
+				}
+			}
+		}
+		sort($aLabels, SORT_STRING | SORT_FLAG_CASE);
+
+		return $aLabels;
+	}
+
+	private static function hasServedLifecycle(string $sClass): bool
+	{
+		return MetaModel::HasLifecycle($sClass) && !ExclusionPolicy::ExcludesAttribute($sClass, MetaModel::GetStateAttributeCode($sClass));
 	}
 
 	/**

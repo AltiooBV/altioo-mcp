@@ -24,6 +24,7 @@ use Altioo\iTop\Extension\MCP\Service\Rights\AccessGrants;
 use Altioo\iTop\Extension\MCP\Service\Rights\WriteCap;
 use Altioo\iTop\Extension\MCP\Service\Rights\ChangeLogReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
+use Altioo\iTop\Extension\MCP\Service\Rights\ServedAccess;
 use Altioo\iTop\Extension\MCP\Service\Write\EditPolicy;
 use Altioo\iTop\Extension\MCP\Service\Write\DryRun;
 use Altioo\iTop\Extension\MCP\Service\Write\WritePlan;
@@ -77,10 +78,28 @@ class ObjectApplyStimulus extends AbstractMCPTool implements PortalAware
 			return self::PORTAL_DESCRIPTION.' '.FilterDate::InstanceHint(false);
 		}
 
-		return 'Apply a lifecycle stimulus (state transition) to an object. core_class_schema first: it reports the states, the stimuli and what each state requires. '
+		return 'Apply a lifecycle stimulus (state transition) to an object.'.self::transitionsClause().' core_class_schema first: it reports the states, the stimuli and what each state requires. '
 			.'The dry run checks the transition against the current state and reports what is missing. '
 			.'Read `overridden` as carefully as `changes`: a derived attribute is recomputed, so setting it changes nothing.'
 			.' '.FilterDate::InstanceHint(false);
+	}
+
+	/** The most transition labels the description names; "…" says there are more. */
+	private const TRANSITIONS_LISTED = 15;
+
+	/**
+	 * The transitions this account may apply, by the instance's own labels, so that a person's words for one lead
+	 * here: no word of ours would be another iTop's (ADR 0028, Amendment 1). Console only; nothing when none.
+	 */
+	private static function transitionsClause(): string
+	{
+		$aLabels = ServedAccess::TransitionLabels();
+		if ($aLabels === []) {
+			return '';
+		}
+
+		return ' Transitions this account may apply: '.implode(', ', array_slice($aLabels, 0, self::TRANSITIONS_LISTED))
+			.(count($aLabels) > self::TRANSITIONS_LISTED ? ', …' : '.');
 	}
 
 	public function getOutputSchema(): ?array

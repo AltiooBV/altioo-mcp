@@ -1,6 +1,6 @@
 {
     "_about": "What a client is served, compared by tests/php-unit-tests/Integration/ToolSurfaceSnapshotTest.php. Regenerate, read the diff, commit: see CONTRIBUTING.md.",
-    "generated": "2026-12-07",
+    "generated": "2026-12-08",
     "sdk": "v0.10.0",
     "surface": {
         "protocolVersion": "2025-06-18",
@@ -379,7 +379,7 @@
                         "stimulus"
                     ]
                 },
-                "description": "Apply a lifecycle stimulus (state transition) to an object. core_class_schema first: it reports the states, the stimuli and what each state requires. The dry run checks the transition against the current state and reports what is missing. Read `overridden` as carefully as `changes`: a derived attribute is recomputed, so setting it changes nothing. Dates use iTop's format, not RFC 3339 (date-time 2026-09-16 14:30:00, date 2026-09-16).",
+                "description": "Apply a lifecycle stimulus (state transition) to an object. Transitions this account may apply: <the labels of this instance>. core_class_schema first: it reports the states, the stimuli and what each state requires. The dry run checks the transition against the current state and reports what is missing. Read `overridden` as carefully as `changes`: a derived attribute is recomputed, so setting it changes nothing. Dates use iTop's format, not RFC 3339 (date-time 2026-09-16 14:30:00, date 2026-09-16).",
                 "annotations": {
                     "title": "Apply Stimulus",
                     "readOnlyHint": false,

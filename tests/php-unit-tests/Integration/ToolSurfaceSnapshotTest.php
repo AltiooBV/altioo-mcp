@@ -13,6 +13,7 @@ use Altioo\iTop\Extension\MCP\Api\MCPRegistry;
 use Altioo\iTop\Extension\MCP\Helper\CoreElement;
 use Altioo\iTop\Extension\MCP\Helper\PortalMode;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessPolicy;
+use Altioo\iTop\Extension\MCP\Service\Rights\ServedAccess;
 use Altioo\iTop\Extension\MCP\Service\Server\MCPService;
 use Altioo\iTop\Extension\MCP\Service\Server\RequestScope;
 use Altioo\iTop\Extension\MCP\Service\Server\ServedElements;
@@ -48,6 +49,9 @@ require_once __DIR__.'/../bootstrap.php';
  * the prompts the caller is served, so an instance with a pack that adds a
  * prompt renders a different block. The copy is taken on an instance with this
  * module and nothing else, which is what CI installs.
+ *
+ * The transition labels `core_object_apply_stimulus` names are the instance's own words (ADR 0028, Amendment 1) and
+ * are written as a placeholder: the copy holds that the clause is there, `TransitionDescriptionTest` what it lists.
  *
  * Not in it, deliberately: the module version (it moves every release and says
  * nothing about what an agent does), the order the registry happens to scan
@@ -191,11 +195,32 @@ class ToolSurfaceSnapshotTest extends ItopDataTestCaseAlias
 			'capabilities'      => $aInit->capabilities ?? null,
 			'serverName'        => $aInit->serverInfo->name ?? null,
 			'instructions'      => $aInit->instructions ?? null,
-			'tools'             => $this->listing($oServer, 'tools/list', 'tools', 'name', $aOwn['tools'], $sSession),
+			'tools'             => self::withoutTheInstancesLabels($this->listing($oServer, 'tools/list', 'tools', 'name', $aOwn['tools'], $sSession)),
 			'resources'         => $this->listing($oServer, 'resources/list', 'resources', 'uri', $aOwn['resources'], $sSession),
 			'resourceTemplates' => $this->listing($oServer, 'resources/templates/list', 'resourceTemplates', 'uriTemplate', $aOwn['templates'], $sSession),
 			'prompts'           => $this->listing($oServer, 'prompts/list', 'prompts', 'name', $aOwn['prompts'], $sSession),
 		]];
+	}
+
+	/**
+	 * @param array<int, object> $aTools
+	 *
+	 * @return array<int, object>
+	 */
+	private static function withoutTheInstancesLabels(array $aTools): array
+	{
+		$aLabels = ServedAccess::TransitionLabels();
+		if ($aLabels === []) {
+			return $aTools;
+		}
+		$sListed = implode(', ', array_slice($aLabels, 0, 15)).(count($aLabels) > 15 ? ', …' : '.');
+		foreach ($aTools as $oTool) {
+			if ($oTool->name === 'core_object_apply_stimulus') {
+				$oTool->description = str_replace($sListed, '<the labels of this instance>.', (string)$oTool->description);
+			}
+		}
+
+		return $aTools;
 	}
 
 	/**

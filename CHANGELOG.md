@@ -57,6 +57,9 @@ entry itself, not left to be inferred from it.
 
 ### Changed
 
+- **`core_object_apply_stimulus` names the transitions the account may apply** (profile pass 2026-12-04, PF-2; [ADR 0028](doc/adr/0028-a-write-tool-is-served-only-where-some-class-lets-the-account-use-it.md), Amendment 1). Its console description lists their labels, in the account's language, read from the instance's own dictionaries: each once, sorted, at most fifteen and then "…". A person's words for a transition now lead to the tool, and no word of one iTop is assumed of another. Excluded classes and state attributes give none. About 190 bytes for an administrator of a stock iTop in English. The portal's description is unchanged. For a tool pack: `ServedAccess::TransitionLabels()` is new.
+- **`core_current_user` no longer says `write` to an account that can change no object.** Its `capabilities` counted `core_set_obsolete_data`, which stores the person's own preference and every account keeps. That tool is still served and listed in `tools`; it no longer adds the grade. For a tool pack: `ServedAccess::Current()['capabilities']` changes in the same way.
+
 - **The server instructions are 2,000 characters at most, and what concerns one tool is in that tool's description**
   (profile pass of 2026-12-04, PF-8: the Claude desktop app keeps about 2,050, so the date format, the "Writing"
   section, history and the prompts were lost). Console text for an unrestricted caller: about 3,800 → 1,460; portal:

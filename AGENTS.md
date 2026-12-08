@@ -130,7 +130,8 @@ Settings agent skills read here.
   Also: in console mode each of this module's own object-writing tools is served only when some class would let the account past the
   rights that tool asks of a class, every profile counted together (`Service\Server\WriteReach`, asked from `ServedElements::cannotSucceedForThisCaller()`);
   `core_set_obsolete_data` and portal mode are not asked, nor is a pack's tool, and a read-only database serves as before. Name no profile,
-  class or transition in the rule, and a tool whose own checks change changes `WriteReach` with it ([0028](doc/adr/0028-a-write-tool-is-served-only-where-some-class-lets-the-account-use-it.md)).
+  class or transition in the rule or in a description (the transition tool lists the instance's own labels: Amendment 1), and a tool
+  whose own checks change changes `WriteReach` with it ([0028](doc/adr/0028-a-write-tool-is-served-only-where-some-class-lets-the-account-use-it.md)).
   Also: a pack throws `Api\ToolRefusal::Because()` and `Api\ResourceRefusal::Because()`, never the SDK's exception classes (they are `final`, and the SDK moves
   them); the SDK's 0.9 names are aliases in `sdk-aliases.php` until 3.0, and an SDK release that renames another name a pack can reach adds it there with its
   test ([0024](doc/adr/0024-the-pack-contract-names-this-modules-exceptions.md)).
