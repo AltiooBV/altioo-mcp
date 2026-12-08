@@ -260,7 +260,7 @@ final class WriteOutcome
 			}
 
 			// The name of an object is made of its attributes: not served where one of them is excluded (doc/adr/0012).
-			$aAfter['friendlyname'] = ExclusionPolicy::ExcludesAttribute($sClass, 'friendlyname') ? null : $oObject->GetName();
+			$aAfter['friendlyname'] = ExclusionPolicy::ExcludesAttribute($sClass, 'friendlyname') ? null : $oObject->GetRawName();
 
 			// What the write changed or filled beyond what was sent, read back with it (review 2026-11-23, B4).
 			$aAttCodes = array_values(array_unique(array_merge($aAttCodes, $aAlsoRead)));

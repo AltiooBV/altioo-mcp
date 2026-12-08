@@ -57,6 +57,9 @@ entry itself, not left to be inferred from it.
 
 ### Changed
 
+- **`core_object_apply_stimulus` names the transitions the account may apply** (profile pass 2026-12-04, PF-2; [ADR 0028](doc/adr/0028-a-write-tool-is-served-only-where-some-class-lets-the-account-use-it.md), Amendment 1). Its console description lists their labels, in the account's language, read from the instance's own dictionaries: each once, sorted, at most fifteen and then "…". A person's words for a transition now lead to the tool, and no word of one iTop is assumed of another. Excluded classes and state attributes give none. About 190 bytes for an administrator of a stock iTop in English. The portal's description is unchanged. For a tool pack: `ServedAccess::TransitionLabels()` is new.
+- **`core_current_user` no longer says `write` to an account that can change no object.** Its `capabilities` counted `core_set_obsolete_data`, which stores the person's own preference and every account keeps. That tool is still served and listed in `tools`; it no longer adds the grade. For a tool pack: `ServedAccess::Current()['capabilities']` changes in the same way.
+
 - **The server instructions are 2,000 characters at most, and what concerns one tool is in that tool's description**
   (profile pass of 2026-12-04, PF-8: the Claude desktop app keeps about 2,050, so the date format, the "Writing"
   section, history and the prompts were lost). Console text for an unrestricted caller: about 3,800 → 1,460; portal:
@@ -116,6 +119,8 @@ entry itself, not left to be inferred from it.
   descriptions are unchanged byte for byte.
 
 ### Fixed
+
+- **Names were HTML-escaped in answers** (profile pass 2026-12-04, the rest of PF-6). `R&D` came back as `R&amp;D` in the group labels of `core_object_count`, the objects of `core_object_get_related`, `after.friendlyname` of a write, a deletion plan, and in portal mode the history's names and the rows of a link set. All are now as stored.
 
 - **The schema of `Change` failed** (profile pass 2026-12-04, PF-1). `core_class_schema {"class":"Change"}` and `itop://core/class/Change`
   answered "Error while executing tool" on iTop 3.2 and 3.3, for every account, though it is the class every change transition

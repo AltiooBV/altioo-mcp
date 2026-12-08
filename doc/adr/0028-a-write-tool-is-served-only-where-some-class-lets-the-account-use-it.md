@@ -2,7 +2,7 @@
 
 - Date: 2026-12-04
 - Decided by: Guy Couronne, 2026-12-04 (on the profile pass's PF-9, then extended to delete and the bulk tools)
-- Status: accepted
+- Status: accepted, amended 2026-12-08 (the transition tool names the account's transitions)
 
 **Context.** The profile pass of 2026-12-04, run on stock iTop 3.2.3 and 3.3.0 with one account per profile, found that an account is
 served write tools no class lets it use (PF-9). iTop 3.3's *Configuration ReadOnly*, *Ticket ReadOnly* and *Service Catalog ReadOnly*
@@ -72,3 +72,22 @@ by another profile of the same account, portal mode, a pack's tool, a read-only 
 before), `WriteReachContractTest` (unit: the rights each tool asks in its own source are the ones `WriteReach` mirrors), and
 `NoWriteToolServedTest` (unit) for the instructions. The mirror is kept by hand: a tool whose own checks change changes `WriteReach`
 with it, and the contract test fails until it does.
+
+## Amendment 1 (2026-12-08): the transition tool names what the account may apply
+
+- Decided by: Guy Couronne, 2026-12-08 (profile pass of 2026-12-04, PF-2)
+
+**Context.** A person's words for a transition led to no tool: `core_object_apply_stimulus` is described as applying "a lifecycle
+stimulus (state transition)", which is nobody's way of asking for one.
+
+**The decision.** No fixed word in any description, because another iTop has other transitions; the instance's own labels instead.
+In console mode the tool's description lists the labels (`ObjectStimulus::GetLabel()`, in the account's language) of the transitions
+this account may apply, from the classes and rights the rule above walks: each label once, sorted, at most fifteen, then "…". The list ends the description, so the steps it gives (`core_class_schema` first, the dry run) come before it however long it is. A class
+the channel does not serve and a state attribute that is excluded give none ([0012](0012-this-channel-can-exclude-classes-and-attributes.md)).
+A stimulus iTop declares internal (`StimulusInternal`) is not listed: no person asks for one. Portal mode is unchanged, since
+`core_class_list` gives the labels there. Like the tool list, it is fixed when the client connects.
+
+**Cost.** One more pass over the classes per request, and on a stock iTop about 190 bytes of description for an administrator.
+
+Enforced by: `TransitionDescriptionTest` (integration, labels read from the running iTop), `TransitionClauseTest` and
+`ContextBudgetTest` (unit).

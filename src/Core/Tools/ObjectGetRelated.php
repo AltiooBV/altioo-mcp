@@ -314,7 +314,7 @@ class ObjectGetRelated extends AbstractMCPTool
 				'class'        => $sClass,
 				MetaModel::DBGetKey($sClass)           => ObjectId::Normalise($oObject->GetKey()),
 				// Not served where a part of the name is excluded (doc/adr/0012, Amendment 3).
-				'friendlyname' => ExclusionPolicy::ExcludesAttribute($sClass, 'friendlyname') ? null : $oObject->GetName(),
+				'friendlyname' => ExclusionPolicy::ExcludesAttribute($sClass, 'friendlyname') ? null : $oObject->GetRawName(),
 			];
 
 			// Stats per class

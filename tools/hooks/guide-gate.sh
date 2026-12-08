@@ -11,7 +11,9 @@
 # Two modes, wired to two hooks in .claude/settings.json:
 #
 #   record   PostToolUse on Read. Marks the session when the guide is the file
-#            that was read. Always exits 0: it observes, it never blocks.
+#            that was read: this checkout's copy, or the copy of a worktree of
+#            it under .claude/worktrees/. Always exits 0: it observes, it never
+#            blocks.
 #   gate     PreToolUse on Write|Edit. Denies, with the reason, until that mark
 #            exists. Files outside this repository are never gated - a
 #            scratchpad write is nobody's business but the caller's.
@@ -67,10 +69,27 @@ absolute() {
 	fi
 }
 
+# The guide as a worktree of this checkout holds it. The hook runs from the main
+# checkout, so a session working in .claude/worktrees/<name>/ reads that copy.
+is_worktree_guide() {
+	local sRoot sName
+	sRoot="$(readlink -f "$ROOT" 2>/dev/null || printf '%s' "$ROOT")"
+	case "$1" in
+		"$sRoot"/.claude/worktrees/*/doc/itop-extension-guide.md) ;;
+		*) return 1 ;;
+	esac
+	sName="${1#"$sRoot"/.claude/worktrees/}"
+	sName="${sName%/doc/itop-extension-guide.md}"
+	case "$sName" in
+		*/*) return 1 ;;
+	esac
+	[ -f "$1" ]
+}
+
 case "$MODE" in
 record)
 	sRead="$(absolute "$sFilePath")" || exit 0
-	if [ "$sRead" = "$(readlink -f "$GUIDE" 2>/dev/null || printf '%s' "$GUIDE")" ]; then
+	if [ "$sRead" = "$(readlink -f "$GUIDE" 2>/dev/null || printf '%s' "$GUIDE")" ] || is_worktree_guide "$sRead"; then
 		mkdir -p "$MARKER_DIR" && : > "$sMarker"
 	fi
 	exit 0

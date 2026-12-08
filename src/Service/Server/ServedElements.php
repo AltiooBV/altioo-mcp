@@ -54,7 +54,8 @@ final class ServedElements
 		ServedAccess::Remember(
 			static fn (): array => self::ServedAccess(),
 			static fn (AccessPolicy $oServedPolicy): array => self::servedPromptNames($oServedPolicy),
-			static fn (): ?string => self::writesWithheldBy()
+			static fn (): ?string => self::writesWithheldBy(),
+			static fn (): array => WriteReach::TransitionLabels()
 		);
 		self::rememberSuggestions();
 	}
@@ -137,7 +138,7 @@ final class ServedElements
 		$aRegistry = MCPRegistry::GetTools();
 		foreach ($aServedTools as $sName) {
 			$oTool = $aRegistry[$sName] ?? null;
-			if ($oTool === null || ($sName === 'core_set_obsolete_data' && CoreElement::IsOwn($oTool))) {
+			if ($oTool === null || self::isThePreferenceTool($sName, $oTool)) {
 				continue;
 			}
 			[$bReadOnly, $bDestructive] = self::annotatedHints($oTool);
@@ -147,6 +148,15 @@ final class ServedElements
 		}
 
 		return false;
+	}
+
+	/**
+	 * Whether this is this module's own `core_set_obsolete_data`: graded write, and a write of the person's own
+	 * preference only, so it neither counts as a write tool nor gives the account the `write` capability.
+	 */
+	private static function isThePreferenceTool(string $sIdentifier, object $oTool): bool
+	{
+		return $sIdentifier === 'core_set_obsolete_data' && CoreElement::IsOwn($oTool);
 	}
 
 	/** Whether no class lets this account past the rights of any of this module's writing tools. */
@@ -367,7 +377,9 @@ final class ServedElements
 					$aToolsets[$oElement->getToolset()] = true;
 					if ($oElement instanceof AbstractMCPTool) {
 						[$bReadOnly, $bDestructive] = self::annotatedHints($oElement);
-						$aServedGrades[AccessPolicy::CapabilityOf($bReadOnly, $bDestructive)] = true;
+						if (!self::isThePreferenceTool((string)$sIdentifier, $oElement)) {
+							$aServedGrades[AccessPolicy::CapabilityOf($bReadOnly, $bDestructive)] = true;
+						}
 						$aTools[] = (string)$sIdentifier;
 					}
 				}

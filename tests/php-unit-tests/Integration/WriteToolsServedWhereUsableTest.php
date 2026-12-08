@@ -353,6 +353,21 @@ class WriteToolsServedWhereUsableTest extends ItopDataTestCaseAlias
 		}
 	}
 
+	/** `core_current_user` says `write` only to an account served a tool that changes an object: not for its preference. */
+	public function testTheWriteCapabilityIsReportedOnlyWhereAnObjectCanBeChanged(): void
+	{
+		$aSurvey = $this->survey();
+		$sProfile = $this->profileWhere($aSurvey, static fn (array $a): bool => !in_array(true, $a, true), 'no write at all');
+		$this->loginWith([$sProfile]);
+		$this->assertContains('core_set_obsolete_data', $this->listed());
+		$this->assertSame(['read'], ServedAccess::Current()['capabilities'], "{$sProfile} may change no object");
+		UserRights::Logoff();
+
+		$this->loginWith(['Administrator']);
+		$this->listed();
+		$this->assertContains('write', ServedAccess::Current()['capabilities']);
+	}
+
 	/** Every profile of the account counts: a transition granted by the second one is a transition the account may apply. */
 	public function testATransitionGrantedByAnotherProfileOfTheAccountKeepsTheTool(): void
 	{

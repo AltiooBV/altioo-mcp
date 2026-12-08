@@ -203,7 +203,7 @@ class ObjectHistory extends AbstractMCPTool implements PortalAware
 				}
 				ReadSummary::Note(get_class($oTarget), (int)$oTarget->GetKey());
 
-				return (string)$oTarget->GetName();
+				return (string)$oTarget->GetRawName();
 			},
 			// An object a link set's change linked or unlinked, and an attachment's id, are named where this account is
 			// shown the object, the way a read of it would show it (ADR 0012 for the classes the operator excluded, ADR
