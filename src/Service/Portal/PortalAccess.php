@@ -327,7 +327,7 @@ final class PortalAccess extends ObjectAccess
 		foreach ($this->oPolicy->ListColumns($sLinkedClass) as $sCode) {
 			if ($sCode === 'friendlyname') {
 				if (MetaModel::IsValidAttCode($sRowClass, $sCode) && !ExclusionPolicy::ExcludesAttribute($sRowClass, $sCode)) {
-					$aRow[$sCode] = $oRow->GetName();
+					$aRow[$sCode] = $oRow->GetRawName();
 				}
 				continue;
 			}
@@ -356,7 +356,7 @@ final class PortalAccess extends ObjectAccess
 		if ($oRemote !== null && !ExclusionPolicy::ExcludesAttribute($sLinkClass, $sKeyToRemote)) {
 			$aRow[$sKeyToRemote] = ObjectId::Normalise($oRemote->GetKey());
 			if (!ExclusionPolicy::ExcludesAttribute(get_class($oRemote), 'friendlyname')) {
-				$aRow[$sKeyToRemote.'_friendlyname'] = $oRemote->GetName();
+				$aRow[$sKeyToRemote.'_friendlyname'] = $oRemote->GetRawName();
 			}
 			ReadSummary::Note(get_class($oRemote), (int)$oRemote->GetKey());
 		}

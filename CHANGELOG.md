@@ -117,6 +117,8 @@ entry itself, not left to be inferred from it.
 
 ### Fixed
 
+- **Names were HTML-escaped in answers** (profile pass 2026-12-04, the rest of PF-6). `R&D` came back as `R&amp;D` in the group labels of `core_object_count`, the objects of `core_object_get_related`, `after.friendlyname` of a write, a deletion plan, and in portal mode the history's names and the rows of a link set. All are now as stored.
+
 - **The schema of `Change` failed** (profile pass 2026-12-04, PF-1). `core_class_schema {"class":"Change"}` and `itop://core/class/Change`
   answered "Error while executing tool" on iTop 3.2 and 3.3, for every account, though it is the class every change transition
   tells a client to read first (`reject_reason`, `start_date` and `title` are described nowhere else). `Change.child_changes_list`

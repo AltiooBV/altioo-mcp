@@ -726,7 +726,7 @@ class ObjectCount extends AbstractObjectSearch implements PortalAware
 		// The name is the object's text, handed to the model: a read, recorded as every other read is (DO-1).
 		ReadSummary::Note(get_class($oObject), (int)$oObject->GetKey());
 
-		return (string)$oObject->GetName();
+		return (string)$oObject->GetRawName();
 	}
 
 	/** The portal's: a target its scopes show this user, which UserRights does not decide. */
@@ -751,6 +751,6 @@ class ObjectCount extends AbstractObjectSearch implements PortalAware
 
 		ReadSummary::Note(get_class($oObject), (int)$oObject->GetKey());
 
-		return (string)$oObject->GetName();
+		return (string)$oObject->GetRawName();
 	}
 }
