@@ -13,6 +13,7 @@ use Altioo\iTop\Extension\MCP\Api\AbstractMCPTool;
 use Altioo\iTop\Extension\MCP\Api\MCPRegistry;
 use Altioo\iTop\Extension\MCP\Helper\CoreElement;
 use Altioo\iTop\Extension\MCP\Service\Access\ObjectAccess;
+use Altioo\iTop\Extension\MCP\Service\Audit\WriteSummary;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessPolicy;
 use Altioo\iTop\Extension\MCP\Service\Write\DryRun;
 use PhpToken;
@@ -202,6 +203,18 @@ final class ElementContract
 			);
 		}
 
+		// A write iTop keeps no history of (Attachment, KeyValueStore, InlineImage, a user's preferences, an attribute it is told not
+		// to track) is counted, listed and held to the write cap only when the tool says it committed it through WriteSummary
+		// (ADR 0019, Amendment 1). Nothing static can tell which classes a tool writes, so every write tool says what it wrote, as
+		// every core one does; for a class iTop does track it counts nothing twice. A tool that writes no iTop object at all
+		// says so with WriteSummary::NoteNothing().
+		if ($oAnnotations !== null && $oAnnotations->readOnlyHint !== true && !CoreElement::IsOwn($oTool) && !self::saysWhatItWrote($oTool)) {
+			$aWarnings[] = self::WARNING.sprintf(
+				'"%s" writes (it is not read-only) but its own source - nor that of its parent classes outside this module - never calls WriteSummary::Note(), NoteUpdate() or NoteDeletion() (or NoteNothing(), for a tool that writes no iTop object). iTop keeps no history of some writes (Attachment, KeyValueStore, InlineImage, a user\'s preferences, an attribute it is told not to track), so the audit row, core_my_activity and the mcp_max_writes_per_hour cap count them only when the tool says what it committed, once it has (never for a dry run). For a class iTop does track it counts nothing twice. See doc/extending.md, "What iTop keeps no history of".',
+				$oTool->getQualifiedName()
+			);
+		}
+
 		// SDK 0.10 keeps the JSON types of the arguments: a nested object reaches a parameter typed array as an array at every
 		// level, but one typed mixed, object, \stdClass or not at all as a \stdClass. A check written for 0.9, an is_array() on
 		// the value or on anything inside it, then passes an object by instead of refusing it.
@@ -226,6 +239,18 @@ final class ElementContract
 		// assertion this class exists to support.
 
 		return $aWarnings;
+	}
+
+	/** Whether the tool's own code, or a parent's outside this module, calls one of the ways to say what a write committed, or that it wrote no object. */
+	private static function saysWhatItWrote(AbstractMCPTool $oTool): bool
+	{
+		foreach (['Note', 'NoteUpdate', 'NoteDeletion', 'NoteNothing'] as $sMethod) {
+			if (self::asksStatic($oTool, WriteSummary::class, $sMethod)) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**

@@ -84,16 +84,20 @@ Settings agent skills read here.
   copy of a console tool — `core_portal_list` is the only portal-only one ([0006](doc/adr/0006-one-tool-surface-the-portal-is-a-policy.md)).
   Also: a create gives every attribute its form makes mandatory (a single allowed value is filled in and listed in `filled`, and in `defaulted` too), and an
   update does not empty one; each writing tool asks `ObjectAccess::MandatoryOn()` and `EditPolicy` in its own source, and no refusal
-  names an excluded or portal-hidden attribute ([0004](doc/adr/0004-writes-follow-the-console-form.md), Amendment 1).
+  names an excluded or portal-hidden attribute ([0004](doc/adr/0004-writes-follow-the-console-form.md), Amendment 1). A transition into a
+  state that makes an excluded attribute mandatory is refused for every object, and portal mode asks only for what its transition form
+  lets the user set: `ExclusionPolicy::RefusalToTransition()` and `ObjectAccess::MandatoryForStimulus()` (0004, Amendment 2).
   Also: write nothing but iTop's own line into `CMDBChange.userinfo` — no `(MCP: …)` suffix, or the
   anonymizer misses the entry ([0009](doc/adr/0009-the-change-line-is-the-users-plain-name.md)).
   Also: classes and attributes an operator excludes are **absent** on every route, in both modes, for every grade, never refused
   with a different word, and a setting that cannot be honoured stops the endpoint ([0012](doc/adr/0012-this-channel-can-exclude-classes-and-attributes.md)):
-  a new tool or surface that returns object data asks `Service\Rights\ExclusionPolicy` (a key or link set typed on a parent of an excluded class is excluded whole, and so is a friendly name made of an excluded part: Amendment 3; `obsolescence_flag` stays served, a documented limit: Amendment 4). The one lift is an account holding an exempt profile,
+  a new tool or surface that returns object data asks `Service\Rights\ExclusionPolicy` (a key or link set typed on a parent of an excluded class is excluded whole, and so is a friendly name made of an excluded part: Amendment 3; `obsolescence_flag` stays served, a documented limit: Amendment 4; an attribute excluded on a class is excluded on every parent of it, declared there or not: Amendment 5; a key whose accepted values follow excluded data is refused whatever the value, asked in each writing tool's own source before any value, with `ExclusionPolicy::RefusalToSetKeys()`: Amendment 6). The one lift is an account holding an exempt profile,
   never a token scope, a client name or a portal user ([0013](doc/adr/0013-an-exempt-profile-is-served-what-is-excluded.md)).
   Also: in console mode whoever may edit an attachment's host may remove the attachment, and that host check replaces the delete right on
   `Attachment` in `core_object_delete` (per row in the bulk tool, whose own bulk right stays); a frozen host, an unreadable one and a draft with no
-  host refuse, and portal mode still never deletes ([0026](doc/adr/0026-whoever-may-edit-the-host-may-remove-its-attachment.md)).
+  host refuse, and portal mode still never deletes ([0026](doc/adr/0026-whoever-may-edit-the-host-may-remove-its-attachment.md)). No tool that
+  writes an object writes an `Attachment`: each asks `AttachmentReservation::IsReserved()` in its own source, `core_object_attach` refuses one as
+  its object, and a new write tool goes on `WriteRoutesContractTest`'s list (0026, Amendment 1).
   Also: the objects an external key accepts are one tool, `core_object_allowed_values`, and a write refused over a key lists the first ten; both ask
   `AllowedValues::Refusal()` and never answer where an excluded or unreadable field would differ ([0027](doc/adr/0027-the-objects-a-key-accepts-are-a-tool-and-a-refusal-says-them.md)).
   Also: `core_my_activity` is the one thing portal mode serves that the portal has no screen for — an account's own trail, not
@@ -112,7 +116,8 @@ Settings agent skills read here.
   own matrix, and no minor's fix is folded into 1.3.x alone ([0018](doc/adr/0018-a-fix-for-a-1-x-minor-is-made-on-its-own-release-branch.md)).
   Also: the write cap `mcp_max_writes_per_hour` is off by default, counts objects per credential from the audit rows' `written_objects`, and
   refuses every write (never reads) when it cannot be honoured; each writing tool asks `WriteCap::RefusalFor()` in its own source and a gateway
-  is still recommended for call volume ([0019](doc/adr/0019-an-operator-can-cap-committed-writes-per-credential.md)).
+  is still recommended for call volume ([0019](doc/adr/0019-an-operator-can-cap-committed-writes-per-credential.md)). Each writing tool also says
+  what it committed (`WriteSummary`), since iTop keeps no history of some classes, and that only ever adds to the count (0019, Amendment 1); a pack's write tool must say it too, and `ElementContract` warns when it never does (0019, Amendment 2).
   Also: `mcp_token_max_days` bounds a console-mode token's lifetime, off by default, in its own gate; above 0 an application token
   (`UserToken`, no expiry) is refused, and a malformed value refuses every token login, never reads as off ([0020](doc/adr/0020-an-operator-can-bound-how-long-a-console-token-lives.md)).
   Also: an agent that writes with no person reviewing it runs under its own iTop account named as automated; that name is

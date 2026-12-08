@@ -12,6 +12,7 @@ use Altioo\iTop\Extension\MCP\Api\MCPModule;
 use Altioo\iTop\Extension\MCP\Api\ToolOutput;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectGet;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectSearchByClass;
+use Altioo\iTop\Extension\MCP\Core\Tools\ObjectUpdate;
 use Altioo\iTop\Extension\MCP\Helper\PortalMode;
 use Altioo\iTop\Extension\MCP\Service\Portal\PortalPolicy;
 use Altioo\iTop\Extension\MCP\Service\Server\RequestScope;
@@ -115,6 +116,33 @@ class ExclusionExemptionTest extends ItopDataTestCaseAlias
 		$this->assertStringContainsString(self::SENTINEL, json_encode(ToolOutput::Decode(ObjectGet::execute('Person', $this->iPerson, '*'))), 'the exempt account was not served the attribute');
 		$this->assertSame($this->iTeam, ToolOutput::Decode(ObjectGet::execute('Team', $this->iTeam))['object']['id'], 'the exempt account was not served the class');
 		$this->assertContains('Team', array_column(ToolOutput::Decode(ObjectSearchByClass::execute('Contact', [], 200))['objects'], 'class'));
+	}
+
+	/**
+	 * An exempt account has nothing excluded, so a key whose accepted values follow the excluded team is set as it
+	 * always was; the account that is not exempt is refused, whatever the value (doc/adr/0012, Amendment 6).
+	 */
+	public function testAnExemptAccountSetsAKeyWhoseValuesFollowTheExcludedTeam(): void
+	{
+		if (!MetaModel::IsValidClass('WorkOrder') || !MetaModel::IsValidClass('UserRequest') || !MetaModel::IsValidClass('lnkPersonToTeam')) {
+			$this->markTestSkipped('Needs work orders.');
+		}
+		$this->createObject('lnkPersonToTeam', ['team_id' => $this->iTeam, 'person_id' => $this->iPerson]);
+		$iTicket = (int)$this->CreateUserRequest(7, ['org_id' => $this->iOrg, 'caller_id' => $this->iPerson, 'team_id' => $this->iTeam])->GetKey();
+		$iWorkOrder = (int)$this->createObject('WorkOrder', [
+			'name' => 'Exempt work', 'description' => 'x', 'ticket_id' => $iTicket, 'team_id' => $this->iTeam, 'start_date' => '2026-12-02 10:00:00',
+		])->GetKey();
+
+		UserRights::Login($this->sExempt);
+		$this->assertTrue(ToolOutput::Decode(ObjectUpdate::execute('WorkOrder', $iWorkOrder, ['agent_id' => $this->iPerson], true))['valid']);
+
+		UserRights::Login($this->sPlain);
+		try {
+			ObjectUpdate::execute('WorkOrder', $iWorkOrder, ['agent_id' => $this->iPerson], true);
+			$this->fail('an account that is not exempt set a key that follows the excluded team');
+		} catch (ToolCallException $oException) {
+			$this->assertStringContainsString("'agent_id' cannot be set through this channel", $oException->getMessage());
+		}
 	}
 
 	public function testAnAccountThatIsNotExemptGetsTheAbsentAnswer(): void

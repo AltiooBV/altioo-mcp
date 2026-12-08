@@ -46,8 +46,9 @@ class PortalCountPerClassTest extends ItopDataTestCaseAlias
 
 	/**
 	 * What the first user holds, by class: how many tickets and how many of them urgent. Incident is there when
-	 * the instance has it (the ITIL ticket options; iTop's simple ticket management, which the CI installs, has
-	 * the requests only), and the stock portal's scope lets a user see these two kinds and no other.
+	 * the instance has it (the ITIL ticket options, which the CI installs on a leg of its own; its other installs
+	 * are iTop's simple ticket management, with the requests only), and the stock portal's scope lets a user see
+	 * these two kinds and no other.
 	 *
 	 * @var array<string, array{n: int, urgent: int}>
 	 */
@@ -165,6 +166,11 @@ class PortalCountPerClassTest extends ItopDataTestCaseAlias
 		foreach ($aAnswer['groups'] as $aGroup) {
 			$aOut[$aGroup['class']][(string)$aGroup['value'][$sAttCode]] = $aGroup['count'];
 		}
+		// Groups of the same size come in the order the database gives them, which is nobody's to rely on.
+		foreach ($aOut as &$aValues) {
+			ksort($aValues);
+		}
+		unset($aValues);
 		ksort($aOut);
 
 		return $aOut;
@@ -234,7 +240,7 @@ class PortalCountPerClassTest extends ItopDataTestCaseAlias
 	private function requireIncident(): void
 	{
 		if (!isset($this->aPlan['Incident'])) {
-			$this->markTestSkipped('Needs a second kind of ticket the stock portal shows: Incident, of the ITIL ticket options, which the CI install (simple ticket management) lacks.');
+			$this->markTestSkipped('Needs a second kind of ticket the stock portal shows: Incident, of the ITIL ticket options. The CI runs this on its ITIL leg (tools/ci/never-skip.txt).');
 		}
 	}
 
@@ -310,7 +316,9 @@ class PortalCountPerClassTest extends ItopDataTestCaseAlias
 
 		$aCount = $this->counted(['group_by' => ['status']]);
 
-		$this->assertSame(array_map(static fn (array $a): array => ['new' => 1], $this->aPlan), self::byClass($aCount, 'status'));
+		$aOneEach = array_map(static fn (array $a): array => ['new' => 1], $this->aPlan);
+		ksort($aOneEach);
+		$this->assertSame($aOneEach, self::byClass($aCount, 'status'));
 		$this->assertSame(count($this->aPlan), $aCount['total']);
 		$this->assertSame($this->listTotal(), $aCount['total']);
 	}
@@ -328,21 +336,28 @@ class PortalCountPerClassTest extends ItopDataTestCaseAlias
 		$this->assertStringNotContainsString('Incident', json_encode($aCount), 'not named anywhere, the note included');
 	}
 
-	public function testAClassWhoseColumnIsExcludedIsLeftOutWithoutAWord(): void
+	/**
+	 * An attribute excluded on one kind of ticket is excluded on Ticket too (doc/adr/0012, Amendment 5), so the ticket
+	 * lists lose the column and a count by it is refused as by a column that is not there. This test promised that the
+	 * other kind would still be counted, while it never ran (review 2026-11-27, R27-MA-1).
+	 */
+	public function testAColumnExcludedOnOneKindIsGoneFromTheListAndNamesNoClass(): void
 	{
 		$this->requireIncident();
 		$this->exclude([], ['Incident' => ['priority']]);
 
-		$aCount = $this->counted(['group_by' => ['priority']]);
-
-		$this->assertSame($this->expectedPriority(['Incident']), self::byClass($aCount, 'priority'));
-		$this->assertSame($this->expectedTotal(['Incident']), $aCount['total'], 'the total is of what was counted');
-		$this->assertStringNotContainsString('Incident', json_encode($aCount));
-		$this->assertStringContainsString('can be less than the list', $aCount['note'], 'said whatever was left out, or not');
+		try {
+			$this->counted(['group_by' => ['priority']]);
+			$this->fail('a column excluded on one kind of the list was counted');
+		} catch (ToolCallException $oException) {
+			$this->assertStringStartsWith("Unknown attribute 'priority' on list '".self::ONGOING."'", $oException->getMessage());
+			$this->assertStringNotContainsString('Incident', $oException->getMessage());
+		}
+		$this->assertStringNotContainsString('"priority', json_encode(ToolOutput::Decode(PortalList::execute(self::ONGOING))), 'the list shows a column no count may use');
 
 		$aStatus = $this->counted(['group_by' => ['status']]);
 		$this->assertSame($this->expectedStatus(), self::byClass($aStatus, 'status'), 'the other column is not touched');
-		$this->assertSame($aCount['note'], $aStatus['note'], 'one note, whether or not a class was left out');
+		$this->assertStringContainsString('can be less than the list', $aStatus['note'], 'said whatever was left out, or not');
 	}
 
 	public function testAColumnNoClassCanBeCountedByIsRefusedAsAbsent(): void
@@ -376,21 +391,27 @@ class PortalCountPerClassTest extends ItopDataTestCaseAlias
 	public function testTwoColumnsThatNotEveryKindHasAreRefusedInPlainWords(): void
 	{
 		$this->requireIncident();
-		if (!MetaModel::IsValidAttCode('UserRequest', 'user_satisfaction') || (MetaModel::IsValidClass('Incident') && MetaModel::IsValidAttCode('Incident', 'user_satisfaction'))) {
+		// A column of requests that incidents lack: on the ITIL options that is the request type (both kinds there have
+		// a user satisfaction).
+		$sOnly = current(array_filter(
+			['request_type', 'user_satisfaction'],
+			static fn (string $sCode): bool => MetaModel::IsValidAttCode('UserRequest', $sCode) && !MetaModel::IsValidAttCode('Incident', $sCode)
+		));
+		if ($sOnly === false) {
 			$this->markTestSkipped('Needs a column of requests that incidents lack.');
 		}
 		$oPolicy = PortalPolicy::ForCurrentRequest();
 		$oKinds = new \ReflectionMethod(ObjectCount::class, 'kindsToCount');
 
 		try {
-			$oKinds->invoke(null, $oPolicy, self::ONGOING, 'Ticket', ['status', 'user_satisfaction'], ['status', 'user_satisfaction']);
+			$oKinds->invoke(null, $oPolicy, self::ONGOING, 'Ticket', ['status', $sOnly], ['status', $sOnly]);
 			$this->fail('a pair of columns with different kinds was counted');
 		} catch (ToolCallException $oException) {
-			$this->assertStringContainsString("Cannot count list '".self::ONGOING."' per 'status' and 'user_satisfaction' together", $oException->getMessage());
+			$this->assertStringContainsString("Cannot count list '".self::ONGOING."' per 'status' and '{$sOnly}' together", $oException->getMessage());
 			$this->assertStringNotContainsString('UserRequest', $oException->getMessage(), 'no class is named');
 		}
 
-		$this->assertSame(['UserRequest'], $oKinds->invoke(null, $oPolicy, self::ONGOING, 'Ticket', ['user_satisfaction'], ['user_satisfaction']), 'alone, it is the one kind that has it');
+		$this->assertSame(['UserRequest'], $oKinds->invoke(null, $oPolicy, self::ONGOING, 'Ticket', [$sOnly], [$sOnly]), 'alone, it is the one kind that has it');
 	}
 
 	public function testATabAndAParentNarrowTheCountAsTheyNarrowTheList(): void

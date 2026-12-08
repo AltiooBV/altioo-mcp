@@ -431,6 +431,12 @@ final class PortalPolicy
 
 			// With the object in hand an addon has what it needs to answer,
 			// so only a yes is a yes: DEPENDS here is not one.
+			// Not offered what the exclusions always refuse, as a create action is not (MayCreate()): doc/adr/0012, Amendment 6.
+			if (ExclusionPolicy::RefusalToTransition($sClass, $sCode, (string)$aTransitions[$sCode]['target_state'], (string)$oObject->GetState()) !== null
+				|| $this->NeedsExcludedComment($sClass, $sCode, $oObject)) {
+				continue;
+			}
+
 			$mAllowed = UserRights::IsStimulusAllowed($sClass, $sCode, $oInstanceSet);
 			if ($mAllowed === true || $mAllowed === UR_ALLOWED_YES) {
 				$aStimuli[$sCode] = $sLabel;
@@ -458,7 +464,9 @@ final class PortalPolicy
 			/** @var array<string, mixed> $aTransitions */
 			$aTransitions = MetaModel::EnumTransitions($sClass, $sState);
 			foreach (array_map('strval', array_keys($aTransitions)) as $sCode) {
-				if (isset($aFrom[$sCode])) {
+				// Not a state a client is told it applies in, if the exclusions always refuse it there (doc/adr/0012, Amendment 6).
+				if (isset($aFrom[$sCode])
+					&& ExclusionPolicy::RefusalToTransition($sClass, $sCode, (string)((array)$aTransitions[$sCode])['target_state'], $sState) === null) {
 					$aFrom[$sCode][] = $sState;
 				}
 			}
@@ -585,6 +593,16 @@ final class PortalPolicy
 	public function TransitionFields(string $sClass, string $sStimulus, DBObject $oObject): array
 	{
 		return $this->oForms->TransitionFields($sClass, $sStimulus, $oObject);
+	}
+
+	/**
+	 * Whether the portal's transition form makes the user write a case log the operator excluded.
+	 *
+	 * @see PortalForms::NeedsExcludedComment()
+	 */
+	public function NeedsExcludedComment(string $sClass, string $sStimulus, DBObject $oObject): bool
+	{
+		return $this->oForms->NeedsExcludedComment($sClass, $sStimulus, $oObject);
 	}
 
 	/**

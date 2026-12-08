@@ -237,7 +237,7 @@ foreach (['Portal user', 'Altioo MCP Services User'] as $sProfile) {
 }
 $oPortalUser = MetaModel::NewObject('UserLocal');
 $oPortalUser->Set('login', $sPortalLogin);
-$oPortalUser->Set('password', 'Portal-Smoke-'.$sSuffix.'!');
+$oPortalUser->Set('password', 'Portal-Smoke-'.$sSuffix.'-1!');
 $oPortalUser->Set('contactid', $aPeople['Portal']);
 $oPortalUser->Set('language', 'EN US');
 $oPortalUser->Set('profile_list', $oUserProfiles);
@@ -289,7 +289,7 @@ foreach (['Administrator', 'Altioo MCP Services User', $sExemptProfile] as $sPro
 }
 $oExemptUser = MetaModel::NewObject('UserLocal');
 $oExemptUser->Set('login', 'exempt-smoke-'.$sSuffix);
-$oExemptUser->Set('password', 'Exempt-Smoke-'.$sSuffix.'!');
+$oExemptUser->Set('password', 'Exempt-Smoke-'.$sSuffix.'-1!');
 $oExemptUser->Set('contactid', $aPeople['Portal']);
 $oExemptUser->Set('language', 'EN US');
 $oExemptUser->Set('profile_list', $oExemptProfiles);

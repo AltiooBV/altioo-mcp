@@ -30,7 +30,8 @@ use Throwable;
  * touched, summed over the last hour for the credential asking: the personal token, else the
  * application token, else (a console session or Basic) the user's own rows that carry no token.
  * The count is written by the controller from the change iTop recorded, so a tool that forgets to
- * ask is still counted, and the next call is refused.
+ * ask is still counted, and the next call is refused. To it are added the objects iTop keeps no
+ * history of, as the write tool said it committed them ({@see \Altioo\iTop\Extension\MCP\Service\Audit\WriteSummary}).
  *
  * **What it fails closed on.** A malformed setting, an audit trail that does not record successful
  * calls (`log_mcp_service` off, `log_mcp_level` error, `tools/call` not audited), a credential

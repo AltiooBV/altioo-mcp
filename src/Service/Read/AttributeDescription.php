@@ -10,6 +10,7 @@ namespace Altioo\iTop\Extension\MCP\Service\Read;
 
 use Altioo\iTop\Extension\MCP\Helper\InitialState;
 use Altioo\iTop\Extension\MCP\Helper\Settings;
+use Altioo\iTop\Extension\MCP\Service\Rights\AttachmentReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Rights\GateGrades;
 use Altioo\iTop\Extension\MCP\Service\Rights\SecretPolicy;
@@ -95,6 +96,8 @@ final class AttributeDescription
 	public static function attributes(string $sClass): array
 	{
 		$aAttributes = [];
+		// An attachment is not written as an object (ADR 0026, Amendment 1): none of its attributes is "yes" for a write here.
+		$bFiles = AttachmentReservation::IsReserved($sClass);
 
 		foreach (MetaModel::ListAttributeDefs($sClass) as $sAttCode => $oAttDef) {
 			if (UserRights::IsActionAllowedOnAttribute($sClass, $sAttCode, UR_ACTION_READ) === UR_ALLOWED_NO
@@ -119,7 +122,7 @@ final class AttributeDescription
 				'readOnly'      => $oAttDef->IsWritable() === false,
 				// "no" for an attribute nobody writes: readOnly already says why, and "yes" beside it read as a
 				// contradiction (review 2026-11-23, C9). The grade is the caller's answer for what can be written.
-				'modify'        => $oAttDef->IsWritable() ? GateGrades::grade($iModify) : GateGrades::grade(UR_ALLOWED_NO),
+				'modify'        => $oAttDef->IsWritable() && !$bFiles ? GateGrades::grade($iModify) : GateGrades::grade(UR_ALLOWED_NO),
 				'nullable'      => $oAttDef->IsNullAllowed(),
 				'isExternalKey' => $oAttDef->IsExternalKey(),
 				'isScalar'      => $oAttDef->IsScalar(),

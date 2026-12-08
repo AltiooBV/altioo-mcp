@@ -137,6 +137,22 @@ final class ClassRights
 				return $aRights + ['restricted' => ChangeLogReservation::Refusal($sClass)];
 			}
 
+			// The class that holds the files attached to objects is not created or changed as an object, by the four
+			// generic write tools (ADR 0026, Amendment 1), whatever the account's rights on it say; a file is added with
+			// core_object_attach and removed with core_object_delete. Said here so that an agent is not told "yes" and
+			// then refused (review 2026-11-27, A-left-1). Reading is not concerned, and neither are the two delete
+			// gates, which core_object_delete does not take from this class (it asks the host).
+			if (AttachmentReservation::IsReserved($sClass)) {
+				foreach (['create', 'bulkCreate', 'modify', 'bulkModify'] as $sGate) {
+					$aRights[$sGate] = 'no';
+				}
+
+				return $aRights + ['restricted' => AttachmentReservation::Refusal($sClass).' Reading is unaffected.'
+					.(ServedAccess::Serves('core_object_delete')
+						? ' core_object_delete asks whether you may edit the object the file is on, not the delete right on this class, so delete says what the class right says and not what that tool will do.'
+						: '')];
+			}
+
 			$bListed = AccessGrantFamilies::IsOperatorListed($sClass, Settings::GetEscalationClasses());
 			$bBarred = AccessGrantFamilies::IsBarred($sClass);
 			if (!$bBarred && !$bListed) {

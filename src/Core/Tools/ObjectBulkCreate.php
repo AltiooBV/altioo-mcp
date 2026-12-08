@@ -17,7 +17,9 @@ use Altioo\iTop\Extension\MCP\Helper\ErrorReport;
 use Altioo\iTop\Extension\MCP\Helper\JsonPayload;
 use Altioo\iTop\Extension\MCP\Service\Read\ObjectSerializer;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessGrants;
+use Altioo\iTop\Extension\MCP\Service\Rights\AttachmentReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\WriteCap;
+use Altioo\iTop\Extension\MCP\Service\Audit\WriteSummary;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Write\EditPolicy;
 use Altioo\iTop\Extension\MCP\Service\Write\DryRun;
@@ -164,6 +166,10 @@ class ObjectBulkCreate extends AbstractBulkTool
 		// concerned: there is no UR_ACTION_BULK_CREATE, so the bulk gate is
 		// the modify one and the single gate is create.
 		self::checkBulkAllowed($class, UR_ACTION_BULK_MODIFY, UR_ACTION_CREATE, 'create');
+		// An attachment is added to its object, never written as an object of its own (ADR 0026, Amendment 1).
+		if (AttachmentReservation::IsReserved($class)) {
+			throw ToolRefusal::Because(AttachmentReservation::Refusal($class));
+		}
 		$sCreateRefusal = ExclusionPolicy::RefusalToCreate($class);
 		if ($sCreateRefusal !== null) {
 			throw ToolRefusal::Because($sCreateRefusal);
@@ -217,6 +223,13 @@ class ObjectBulkCreate extends AbstractBulkTool
 		$sAccessRefusal = AccessGrants::RefusalFor($sClass, null, $aFields);
 		if ($sAccessRefusal !== null) {
 			return self::outcome(null, $iRow, false, $sAccessRefusal);
+		}
+
+		// A key whose accepted values follow what the operator excluded is not set, whatever the value: asked before any
+		// value is looked at (doc/adr/0012, Amendment 6).
+		$sKeyRefusal = ExclusionPolicy::RefusalToSetKeys($sClass, array_keys($aFields));
+		if ($sKeyRefusal !== null) {
+			return self::outcome(null, $iRow, false, $sKeyRefusal);
 		}
 
 		[$aValues, $aIssues] = self::validatedValues($sClass, $aFields);
@@ -345,6 +358,9 @@ class ObjectBulkCreate extends AbstractBulkTool
 			// refusals, which are what the caller fixes the row with. This one
 			// carries the ORM's, which it does not.
 			return self::outcome(null, $iRow, false, ErrorReport::OpaqueFailure("Row {$iRow} could not be created", $e));
+		} finally {
+			// For the audit row, whether or not iTop keeps a history of the class (ADR 0019): the row, if it was stored.
+			WriteSummary::Note($sClass, WriteOutcome::CommittedId($oObject), WriteSummary::CREATED);
 		}
 	}
 

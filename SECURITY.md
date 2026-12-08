@@ -61,6 +61,8 @@ of the newest one. For the 1.x lines the patch of each supported minor is made o
 `release/1.N` branch ([how](CONTRIBUTING.md#fixing-a-pre-20-line)). The extension follows iTop's own branch policy: a version supported here runs on the iTop branches named in the README, and a
 branch that Combodo has retired is not tested against.
 
+**An exception.** The vulnerabilities in the *Security* section of the 2.2.0 changelog are fixed in 2.2.0 only: no patch of 2.1.x, 2.0.x or 1.x is issued for them. The extension was hardly deployed when they were fixed, and almost no one had installed those versions, so upgrading to 2.2.0 is the fix. Every other fix follows the rule above.
+
 ### Support period
 
 **Five years of security fixes from the release date of a minor version.**
@@ -142,6 +144,12 @@ so a browser cookie cannot be replayed against it. Four gates apply, and all of 
 
 A token scope can only ever make a credential **narrower** than the user's own profiles. It
 never widens anything.
+
+**An attachment is judged by the object it is on.** In console mode removing one asks the right to
+change that object and does not ask the delete right on `Attachment`, and the tools that write
+objects refuse the class, so nothing writes a file past those checks. What each tool asks is in the
+README, [Granting access](README.md#granting-access); the decision is
+[ADR 0026](doc/adr/0026-whoever-may-edit-the-host-may-remove-its-attachment.md).
 
 **Scopes are enforced, not labelled.** The policy is decided per request — instance capabilities,
 narrowed by `mcp_read_only`, narrowed by the calling token's scopes — and a tool the result does

@@ -10,14 +10,19 @@ namespace Altioo\iTop\Extension\MCP\Test\Integration;
 
 use Altioo\iTop\Extension\MCP\Service\Access\ObjectAccess;
 use Altioo\iTop\Extension\MCP\Core\Tools\ClassList;
+use Altioo\iTop\Extension\MCP\Core\Tools\ClassSchema;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectApplyStimulus;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectCreate;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectGet;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectUpdate;
 use Altioo\iTop\Extension\MCP\Core\Tools\PortalList;
+use Altioo\iTop\Extension\MCP\Api\MCPModule;
 use Altioo\iTop\Extension\MCP\Api\ToolOutput;
 use Altioo\iTop\Extension\MCP\Helper\PortalMode;
 use Altioo\iTop\Extension\MCP\Test\Support\CallsToolsOnTheWire;
+use Altioo\iTop\Extension\MCP\Service\Portal\PortalPolicy;
+use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
+use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionSettings;
 use Altioo\iTop\Extension\MCP\Service\Server\RequestScope;
 use Altioo\iTop\Extension\MCP\Test\Support\ItopDataTestCaseAlias;
 use DBObjectSearch;
@@ -58,8 +63,12 @@ class PortalWriteTest extends ItopDataTestCaseAlias
 	/** The user's own request, new. */
 	private int $iNew;
 
-	/** The user's own request, resolved. */
+	/** The user's own request, resolved, with the team and the agent a resolved request has. */
 	private int $iResolved;
+
+	private int $iTeam;
+
+	private int $iAgent;
 
 	/** Someone else's request in the same organisation. */
 	private int $iOther;
@@ -98,13 +107,12 @@ class PortalWriteTest extends ItopDataTestCaseAlias
 		[, $this->iForeignSubcategory] = $this->catalogue('Theirs '.$sSuffix, $iProvider, $iForeign);
 		$this->iForeignContact = (int)$this->CreatePerson(3, $iForeign)->GetKey();
 
+		$this->iAgent = (int)$this->CreatePerson(4, $iProvider)->GetKey();
+		$this->iTeam = (int)$this->createObject('Team', ['name' => 'Team '.$sSuffix, 'org_id' => $iProvider])->GetKey();
+		$this->createObject('lnkPersonToTeam', ['team_id' => $this->iTeam, 'person_id' => $this->iAgent]);
+
 		$this->iNew = (int)$this->CreateUserRequest(1, ['org_id' => $this->iOrg, 'caller_id' => $this->iContact])->GetKey();
-		$this->iResolved = (int)$this->CreateUserRequest(2, ['org_id' => $this->iOrg, 'caller_id' => $this->iContact])->GetKey();
-		$oResolved = MetaModel::GetObject('UserRequest', $this->iResolved);
-		$oResolved->Set('status', 'resolved');
-		$oResolved->Set('resolution_code', 'other');
-		$oResolved->Set('solution', 'Fixed by PortalWriteTest.');
-		$oResolved->DBUpdate();
+		$this->iResolved = $this->resolvedRequest(2, $this->iTeam, $this->iAgent);
 		$this->iOther = (int)$this->CreateUserRequest(3, [
 			'org_id' => $this->iOrg, 'caller_id' => (int)$this->CreatePerson(2, $this->iOrg)->GetKey(),
 		])->GetKey();
@@ -118,6 +126,7 @@ class PortalWriteTest extends ItopDataTestCaseAlias
 
 	protected function tearDown(): void
 	{
+		$this->exclude([]);
 		RequestScope::Close();
 
 		parent::tearDown();
@@ -189,18 +198,14 @@ class PortalWriteTest extends ItopDataTestCaseAlias
 	 */
 	public function testATransitionDoesNotSetWhatThePortalsTransitionFormShowsReadOnlyOrNotAtAll(): void
 	{
+		// A failure and not a skip where the stock portal does not offer it, or asks for more: this test holds a
+		// security property, and one that cannot reach its scenario has stopped holding it (review 2026-11-27, R27-MA-1).
 		$aStimuli = array_column(ToolOutput::Decode(ObjectGet::execute('UserRequest', $this->iResolved))['object']['stimuli']['available'] ?? [], 'stimulus');
-		if (!in_array('ev_reopen', $aStimuli, true)) {
-			$this->markTestSkipped('This portal does not offer ev_reopen on a resolved request.');
-		}
+		$this->assertContains('ev_reopen', $aStimuli, 'the premise: the stock portal offers ev_reopen on a resolved request');
 
 		$aOwn = ['request_type' => 'incident', 'public_log' => 'Reopening, the problem is back.'];
-		try {
-			$aDry = ToolOutput::Decode(ObjectApplyStimulus::execute('UserRequest', $this->iResolved, 'ev_reopen', $aOwn));
-			$this->assertTrue($aDry['simulated'], 'the control: what the portal form lets the user set is accepted');
-		} catch (ToolCallException $oException) {
-			$this->markTestSkipped('This datamodel asks for more on reopening than this test supplies: '.$oException->getMessage());
-		}
+		$aDry = ToolOutput::Decode(ObjectApplyStimulus::execute('UserRequest', $this->iResolved, 'ev_reopen', $aOwn));
+		$this->assertTrue($aDry['simulated'], 'the control: what the portal form lets the user set is accepted');
 
 		foreach (['agent_id' => $this->iContact, 'team_id' => 1] as $sCode => $mValue) {
 			try {
@@ -212,7 +217,211 @@ class PortalWriteTest extends ItopDataTestCaseAlias
 		}
 		$oAfter = MetaModel::GetObject('UserRequest', $this->iResolved, true, true);
 		$this->assertSame('resolved', $oAfter->Get('status'), 'a refused transition moved the request');
-		$this->assertSame(0, (int)$oAfter->Get('agent_id'));
+		$this->assertSame($this->iAgent, (int)$oAfter->Get('agent_id'));
+		$this->assertSame($this->iTeam, (int)$oAfter->Get('team_id'));
+	}
+
+	/**
+	 * Review 2026-11-27, R27-HA-1 (doc/adr/0004, Amendment 2): a reopen named `team_id` and `agent_id`, which the stock
+	 * portal's reopen form hides, and so said whether they held a value. The portal applies the transition with them
+	 * empty, so they are not asked for, and what is missing is said in the same words either way.
+	 */
+	public function testAReopenAsksForNothingThePortalsFormHidesAndNamesNoneOfIt(): void
+	{
+		$iBare = $this->resolvedRequest(5, 0, 0);
+		$this->assertContains('team_id', (new ObjectAccess())->MandatoryForStimulus(MetaModel::GetObject('UserRequest', $iBare), 'ev_reopen', ['team_id', 'agent_id']), 'the control: the console asks for them');
+		$this->assertSame([], ObjectAccess::Current()->MandatoryForStimulus(MetaModel::GetObject('UserRequest', $iBare), 'ev_reopen', ['team_id', 'agent_id']));
+
+		$aRefusals = [$this->refusalOfReopen($iBare, []), $this->refusalOfReopen($this->iResolved, [])];
+		// request_type is what the target state makes mandatory and the form shows; public_log is what the form makes the user write.
+		$this->assertSame("Missing mandatory attribute(s) for applying stimulus 'ev_reopen': request_type, public_log.", $aRefusals[0]);
+		$this->assertSame($aRefusals[0], $aRefusals[1], 'the answer depends on what the hidden fields hold');
+
+		$aOwn = ['request_type' => 'incident', 'public_log' => 'Reopening, the problem is back.'];
+		$this->assertTrue(ToolOutput::Decode(ObjectApplyStimulus::execute('UserRequest', $iBare, 'ev_reopen', $aOwn))['valid']);
+		ObjectApplyStimulus::execute('UserRequest', $iBare, 'ev_reopen', $aOwn, false);
+		$oAfter = MetaModel::GetObject('UserRequest', $iBare, true, true);
+		$this->assertSame('assigned', $oAfter->Get('status'), 'the portal applies it with the hidden fields empty');
+		$this->assertSame(0, (int)$oAfter->Get('team_id'));
+	}
+
+	/**
+	 * The portal's reopen form makes `public_log` must-change, which iTop's form field turns into a mandatory comment: the
+	 * browser's form does not submit without one. The tool asks for the same, whatever the log already holds, and as the
+	 * portal's kernel does not check what the user did not change (see ADR 0004, Amendment 2), nothing else would.
+	 */
+	public function testAReopenAsksForTheCommentThePortalsFormRequires(): void
+	{
+		$iBare = $this->resolvedRequest(7, 0, 0);
+		$this->assertContains('public_log', ObjectAccess::Current()->MustChangeForStimulus(MetaModel::GetObject('UserRequest', $iBare), 'ev_reopen'), 'the premise: the stock reopen form flags it');
+		$this->assertSame([], (new ObjectAccess())->MustChangeForStimulus(MetaModel::GetObject('UserRequest', $iBare), 'ev_reopen'), 'the control: the console form asks nothing the server enforces');
+
+		foreach ([$iBare, $this->iResolved] as $iId) {
+			$sWithout = $this->refusalOfReopen($iId, ['request_type' => 'incident']);
+			$this->assertStringContainsString('public_log', $sWithout, 'a log that already holds entries still wants a new one');
+			foreach (['', '   ', ['add_item' => ['message' => ' ']]] as $mBlank) {
+				$this->assertStringContainsString('public_log', $this->refusalOfReopen($iId, ['request_type' => 'incident', 'public_log' => $mBlank]));
+			}
+			$this->assertTrue(ToolOutput::Decode(ObjectApplyStimulus::execute('UserRequest', $iId, 'ev_reopen', ['request_type' => 'incident', 'public_log' => 'Back again.']))['valid']);
+			$this->assertTrue(ToolOutput::Decode(ObjectApplyStimulus::execute('UserRequest', $iId, 'ev_reopen', ['request_type' => 'incident', 'public_log' => ['add_item' => ['message' => 'Back again.']]]))['valid']);
+		}
+	}
+
+	/**
+	 * ADR 0012, Amendment 6, in portal mode: a reopen the exclusions always refuse is not offered, as a create action is
+	 * not, so a portal user is neither shown it nor told to go to a console. Refused alike, empty or filled, naming nothing.
+	 */
+	public function testAReopenNeedingAnExcludedFieldIsNotOfferedAndNamesNothing(): void
+	{
+		$iBare = $this->resolvedRequest(6, 0, 0);
+		$aOffered = static fn (int $iId): array => array_column(ToolOutput::Decode(ObjectGet::execute('UserRequest', $iId))['object']['stimuli']['available'] ?? [], 'stimulus');
+		$this->assertContains('ev_reopen', $aOffered($iBare), 'the control: without the exclusion the portal offers it');
+		$this->exclude(['Team']);
+		try {
+			$aStill = [$aOffered($iBare), $aOffered($this->iResolved)];
+			$aRefusals = [$this->refusalOfReopen($iBare, []), $this->refusalOfReopen($this->iResolved, [])];
+			$sDirect = (string)ExclusionPolicy::RefusalToTransition('UserRequest', 'ev_reopen', 'assigned');
+		} finally {
+			$this->exclude([]);
+		}
+
+		$this->assertNotContains('ev_reopen', $aStill[0]);
+		$this->assertNotContains('ev_reopen', $aStill[1]);
+		// Alike but for the request's own id, which the refusal names.
+		$this->assertSame(preg_replace('/\d+/', '#', $aRefusals[0]), preg_replace('/\d+/', '#', $aRefusals[1]));
+		$this->assertStringContainsString('does not offer', $aRefusals[0]);
+		foreach ([$aRefusals[0], $sDirect] as $sWords) {
+			$this->assertStringNotContainsStringIgnoringCase('console', $sWords, 'a portal user has no console');
+			foreach (['team', 'agent', 'request_type'] as $sName) {
+				$this->assertStringNotContainsStringIgnoringCase($sName, $sWords);
+			}
+		}
+		$this->assertStringContainsString(ExclusionSettings::SETTING_ATTRIBUTES, $sDirect);
+	}
+
+	/**
+	 * Session C's own 8b, and its limit (doc/adr/0004, Amendment 2): the stock reopen form flags `public_log` must-change, which
+	 * makes the user write a comment. With `UserRequest.public_log` excluded, no comment can be sent and none can be named, so a
+	 * reopen is impossible here: refused for every request whatever the call sent, naming nothing, and not offered, on the object
+	 * and in the class listing. Without the exclusion the same reopen is offered and asks for the comment (the control).
+	 */
+	public function testAReopenThatNeedsAnExcludedCommentIsNotOfferedAndNamesNothing(): void
+	{
+		$iBare = $this->resolvedRequest(8, 0, 0);
+		$fOffered = static fn (int $iId): array => array_column(ToolOutput::Decode(ObjectGet::execute('UserRequest', $iId))['object']['stimuli']['available'] ?? [], 'stimulus');
+		$fListed = static function (): array {
+			foreach (ToolOutput::Decode(ClassList::execute())['classes'] as $aClass) {
+				if ($aClass['class'] === 'UserRequest') {
+					return array_column($aClass['stimuli'], 'from_states', 'code');
+				}
+			}
+
+			return [];
+		};
+		$this->assertContains('ev_reopen', $fOffered($iBare), 'the control: the stock portal offers the reopen');
+		$this->assertContains('resolved', $fListed()['ev_reopen'] ?? [], 'the control: and lists it');
+		$this->assertStringContainsString('public_log', $this->refusalOfReopen($iBare, ['request_type' => 'incident']), 'the control: without the exclusion it asks for the comment');
+
+		$this->exclude([], ['UserRequest' => ['public_log']]);
+		try {
+			$aOffered = [$fOffered($iBare), $fOffered($this->iResolved)];
+			$aListed = $fListed();
+			$aRefusals = [];
+			foreach ([$iBare, $this->iResolved] as $iId) {
+				foreach ([[], ['request_type' => 'incident'], ['request_type' => 'incident', 'public_log' => 'Back again.']] as $aFields) {
+					$aRefusals[] = $this->refusalOfReopen($iId, $aFields);
+				}
+			}
+		} finally {
+			$this->exclude([]);
+		}
+
+		$this->assertNotContains('ev_reopen', $aOffered[0]);
+		$this->assertNotContains('ev_reopen', $aOffered[1]);
+		$this->assertNotContains('resolved', $aListed['ev_reopen'] ?? [], 'the class listing offers it from no state');
+		foreach ($aRefusals as $sRefusal) {
+			$this->assertStringContainsString('does not offer', $sRefusal);
+			foreach (['public_log', 'comment', 'excluded', 'console'] as $sName) {
+				$this->assertStringNotContainsStringIgnoringCase($sName, $sRefusal);
+			}
+		}
+		// The same words whatever the call sent and whichever request, but for the request's own id.
+		$this->assertCount(1, array_unique(array_map(static fn (string $s): string => (string)preg_replace('/UserRequest \d+/', 'UserRequest #', $s), $aRefusals)));
+	}
+
+	/**
+	 * The class-level listing says the same as the object: with `Team` excluded, core_class_list and core_class_schema do not
+	 * list the reopen the portal never offers, and still list what it does (doc/adr/0012, Amendment 6).
+	 */
+	public function testTheClassListAndTheSchemaDoNotListAChangeThePortalWillNeverOffer(): void
+	{
+		$fListed = static function (): array {
+			$aListed = [];
+			foreach (ToolOutput::Decode(ClassList::execute())['classes'] as $aClass) {
+				if ($aClass['class'] === 'UserRequest') {
+					$aListed['list'] = array_column($aClass['stimuli'], 'from_states', 'code');
+				}
+			}
+			$aListed['schema'] = array_column(ToolOutput::Decode(ClassSchema::execute('UserRequest'))['stimuli'], 'from_states', 'code');
+
+			return $aListed;
+		};
+		$aBefore = $fListed();
+		foreach (['list', 'schema'] as $sWhere) {
+			$this->assertContains('resolved', $aBefore[$sWhere]['ev_reopen'] ?? [], "the control: the {$sWhere} lists the reopen without the exclusion");
+		}
+
+		$this->exclude(['Team']);
+		try {
+			$aAfter = $fListed();
+		} finally {
+			$this->exclude([]);
+		}
+
+		foreach (['list', 'schema'] as $sWhere) {
+			$this->assertNotContains('resolved', $aAfter[$sWhere]['ev_reopen'] ?? [], "the {$sWhere} lists a reopen the portal never offers");
+			$this->assertArrayHasKey('ev_close', $aAfter[$sWhere], "the {$sWhere} lost a change the exclusions do not refuse");
+			$this->assertSame($aBefore[$sWhere]['ev_close'], $aAfter[$sWhere]['ev_close']);
+		}
+	}
+
+	/** @param array<string, mixed> $aFields */
+	private function refusalOfReopen(int $iId, array $aFields): string
+	{
+		try {
+			ObjectApplyStimulus::execute('UserRequest', $iId, 'ev_reopen', $aFields);
+		} catch (ToolCallException $oException) {
+			return $oException->getMessage();
+		}
+		$this->fail('the reopen was accepted');
+	}
+
+	/**
+	 * @param array<int, string>                $aClasses
+	 * @param array<string, array<int, string>> $aAttributes
+	 */
+	private function exclude(array $aClasses, array $aAttributes = []): void
+	{
+		$oConfig = MetaModel::GetConfig();
+		$oConfig->SetModuleSetting(MCPModule::MODULE_NAME, ExclusionSettings::SETTING_CLASSES, $aClasses);
+		$oConfig->SetModuleSetting(MCPModule::MODULE_NAME, ExclusionSettings::SETTING_ATTRIBUTES, $aAttributes);
+		ExclusionPolicy::Forget();
+		PortalPolicy::Forget();
+	}
+
+	/** A resolved request of the portal user's, with this team and agent, 0 for none. */
+	private function resolvedRequest(int $iNum, int $iTeam, int $iAgent): int
+	{
+		$iId = (int)$this->CreateUserRequest($iNum, ['org_id' => $this->iOrg, 'caller_id' => $this->iContact])->GetKey();
+		$oResolved = MetaModel::GetObject('UserRequest', $iId);
+		$oResolved->Set('status', 'resolved');
+		$oResolved->Set('resolution_code', 'other');
+		$oResolved->Set('solution', 'Fixed by PortalWriteTest.');
+		$oResolved->Set('team_id', $iTeam);
+		$oResolved->Set('agent_id', $iAgent);
+		$oResolved->DBUpdate();
+
+		return $iId;
 	}
 
 	/**

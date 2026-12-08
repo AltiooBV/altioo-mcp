@@ -7,7 +7,10 @@ a verification date.
 ```
 VERIFIED    iTop 3.2.2 source, paths cited inline
 AS OF       August 2026
-RE-VERIFIED 2026-11-20, for 2.1.0, against Combodo/iTop's tag list and the raw source of tags
+RE-VERIFIED 2026-12-02, for 2.2.0, §13 only: the `itop-attachments` internals the attachment tools
+            replay, read in the source of 3.2.2-1 and in the installed 3.2.3-3 (module 3.2.3) and
+            3.3.0-1 (module 3.3.0). Nothing else in this file was read again on that date.
+            2026-11-20, for 2.1.0, against Combodo/iTop's tag list and the raw source of tags
             3.2.3-3 and 3.3.0-1: no newer tag exists on any branch (3.3.0-1 is still the
             newest 3.3, 3.2.3-3 the newest 3.2, 3.1.3, 3.0.4 and 2.7.13 the last of their
             lines, nothing above 3.3), so branch status (§1) holds as written; `PHP_MIN_VERSION`
@@ -304,6 +307,22 @@ re-check every row on each branch targeted.
 | `create_from_this` with a factory method | `ObjectController::CreateFromFactoryAction()` calls the method with the origin object and keeps only `get_class()` of what it returns; the stock one is `\Ticket::CreateFromServiceSubcategory` (itop-full-itil). The portal takes the method name from its URL and checks only `is_callable()`, so code reusing this action should take the name from configuration, never from a request (read in 3.2.2) |
 | Attachments in a portal form | Added to every form but a transition's when `AttachmentPlugIn::IsAttachmentAllowedForObject()` answers true, whether or not the layout names them (`ObjectFormManager::Build()` fallback); listed with `AllowAllData()` by host object (`BsFileUploadFieldRenderer`) (read in 3.2.2) |
 | Picking an external key or a link's remote object | `ObjectController::SearchFromAttributeAction()` searches the target class through its read scope and answers "does not exist" when the class has none: the stock portal declares no scope on `Contact`, so a portal user cannot add one to `contacts_list` there (read in 3.2.2) |
+
+---
+
+## 13. `itop-attachments` internals the attachment tools replay — `itop-extension-guide.md` §3.2
+
+Verified 2026-12-02 in the source of 3.2.2-1 and in the installed 3.2.3-3 (module `itop-attachments` 3.2.3) and 3.3.0-1
+(module 3.3.0), paths relative to `datamodels/2.x/itop-attachments/`. None of this is in §6's catalogue of extension
+points: it is the module's own public static helper, event and change-op class, called from somewhere else, so re-check
+every row on each branch targeted. The module is optional, and each use below is guarded by what the row says; the first is the one whose absence is refused rather than let through.
+
+| What | Status |
+|---|---|
+| `AttachmentPlugIn::IsReadonlyState($oObject, $sState, $sGUI = ENUM_GUI_ALL)` (`main.itop-attachments.php`) | `public static`, same signature on 3.2.2, 3.2.3 and 3.3.0. Answers from the module setting `readonly_states` (default `Ticket => closed`). Asked with `AttachmentPlugIn::ENUM_GUI_BACKOFFICE` (`'backoffice'`, a public constant on all three) by `ObjectDelete` and `ObjectBulkDelete`, to refuse removing a file from a host the console freezes. Guarded by `class_exists()` and `method_exists()`, and **refused when it is gone**: with the module present and the method absent, `ObjectDelete` and `ObjectBulkDelete` refuse the removal of an attachment (per row in the bulk tool) instead of skipping the freeze, which would have made every closed ticket's files removable (decided by Guy Couronne, 2026-12-03, "Yes, both"; ADR 0026, Amendment 2). A removed constant fails loudly, as an `Error` |
+| `AttachmentPlugIn::IsAttachmentAllowedForObject(cmdbAbstractObject $oObject): bool` | `public static`, on 3.2.2, 3.2.3 and 3.3.0. The extension's code says it is absent before 3.2.1 (not re-read on 3.2.0 and 3.2.1). `ObjectAttach` guards it with `class_exists()` and `method_exists()` and skips the question where it is absent, so a release that removes it makes `core_object_attach` accept a file on any class, filed where no console user would see it (a hygiene check, not a right). `PortalForms::ShowsAttachments()` guards the class only, and would fail with an undefined method instead |
+| `EVENT_REMOVE_ATTACHMENT_FROM_OBJECT` | Not a PHP constant of the module's source: declared as `<event id="EVENT_REMOVE_ATTACHMENT_FROM_OBJECT" _delta="define">` in `datamodel.itop-attachments.xml` (line 290 on all three) and compiled into `const EVENT_REMOVE_ATTACHMENT_FROM_OBJECT` in `env-production/itop-attachments/model.itop-attachments.php`. Fired by the module's edit form on the host (`$oObject->FireEvent(…, ['attachment' => $oAttachment])`, before `DBDelete()`), by the portal's form, and by `DeletionCascade::AttachmentRemoving()`. 3.3.0 also registers a listener of its own (`src/Hook/EventListener.php`). A listener that throws stops the removal. Used unguarded: a release that drops the event makes every removal here fail with an undefined constant, not skip it |
+| `CMDBChangeOpAttachmentRemoved` (`main.itop-attachments.php`) | Class extending `CMDBChangeOp`, on all three; `filename`, `objclass` and `objkey` are what `DeletionCascade::AttachmentRemoved()` sets to leave the console's "attachment removed" line in the host's history. Guarded by `class_exists()`: where it is absent, the removal happens and leaves no such history line (the module's own audit row is written either way) |
 
 ---
 

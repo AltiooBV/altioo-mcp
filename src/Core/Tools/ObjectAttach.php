@@ -20,7 +20,9 @@ use Altioo\iTop\Extension\MCP\Service\Portal\PortalAware;
 use Altioo\iTop\Extension\MCP\Service\Read\DocumentAccess;
 use Altioo\iTop\Extension\MCP\Service\Read\ObjectQuery;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessGrants;
+use Altioo\iTop\Extension\MCP\Service\Rights\AttachmentReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\WriteCap;
+use Altioo\iTop\Extension\MCP\Service\Audit\WriteSummary;
 use Altioo\iTop\Extension\MCP\Service\Rights\ChangeLogReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Write\DryRun;
@@ -256,6 +258,11 @@ class ObjectAttach extends AbstractMCPTool implements PortalAware
 
 		if (ChangeLogReservation::IsReserved($sClass)) {
 			throw ToolRefusal::Because(ChangeLogReservation::Refusal($sClass));
+		}
+		// An attachment is not a host, and its file is not replaced through att_code: that wrote the file of an attachment
+		// with no check of the object it belongs to, which a closed ticket's file relies on (ADR 0026, Amendment 1).
+		if (AttachmentReservation::IsReserved($sClass)) {
+			throw ToolRefusal::Because(AttachmentReservation::Refusal($sClass));
 		}
 		$sAccessRefusal = AccessGrants::RefusalFor($sClass, $iId);
 		if ($sAccessRefusal !== null) {
@@ -493,6 +500,11 @@ class ObjectAttach extends AbstractMCPTool implements PortalAware
 					),
 				]
 				+ self::mimeTypeNote($sMimeTypeNote));
+		} finally {
+			// For the audit row: an attachment, once stored, counts as the object it was added to (ADR 0019).
+			if (WriteOutcome::CommittedId($oAttachment) !== null) {
+				WriteSummary::Note($sClass, $iId, WriteSummary::ATTACHED);
+			}
 		}
 	}
 
@@ -584,6 +596,9 @@ class ObjectAttach extends AbstractMCPTool implements PortalAware
 		// be answered from a key - but a failure while describing the write is
 		// still not a failed write, and answering as though it were sends the
 		// caller to store the file a second time.
+		// What is about to be written, for the audit row, whether or not iTop keeps a history of it (ADR 0019).
+		$aPending = array_keys($oTarget->ListChanges());
+
 		try {
 			$oTarget->DBUpdate();
 
@@ -598,6 +613,11 @@ class ObjectAttach extends AbstractMCPTool implements PortalAware
 				+ self::mimeTypeNote($sMimeTypeNote));
 		} catch (\Throwable $e) {
 			throw ToolRefusal::Because(ErrorReport::OpaqueFailure('Failed to store the document', $e));
+		} finally {
+			// iTop clears the pending values once the row is written, so a failure after that is still said.
+			if ($oTarget->ListChanges() === []) {
+				WriteSummary::NoteUpdate($sClass, $iId, $aPending);
+			}
 		}
 	}
 }

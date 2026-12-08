@@ -11,6 +11,8 @@ namespace Altioo\iTop\Extension\MCP\Service\Write;
 use Altioo\iTop\Extension\MCP\Helper\ErrorReport;
 use Altioo\iTop\Extension\MCP\Helper\PortalMode;
 use Altioo\iTop\Extension\MCP\Service\Access\ObjectAccess;
+use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
+use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionSearches;
 use AttributeCaseLog;
 use AttributeExternalKey;
 use AttributeLinkedSet;
@@ -214,22 +216,18 @@ final class EditPolicy
 			}
 
 			$sFilter = (string)$oAttDef->GetValuesDef()->GetFilterExpression();
-			if (PortalMode::Current() !== null) {
-				// The datamodel's query is staff vocabulary, and an end user cannot act on it: the log keeps it (review
-				// 2026-11-18, RT-13; the same split ADR 0007 makes for a portal that is refused).
-				ErrorReport::Log(sprintf("Refused %s %d as '%s' of a %s for a portal user: the datamodel limits it to: %s", $oAttDef->GetTargetClass(), $iValue, $sAttCode, $sClass, $sFilter));
-				$aRefusals[$sAttCode] = sprintf("%s %d is not a value '%s' accepts on this %s.", $oAttDef->GetTargetClass(), $iValue, $sAttCode, $sClass);
+			$sRefusal = sprintf("%s %d is not a value '%s' accepts on this %s.", $oAttDef->GetTargetClass(), $iValue, $sAttCode, $sClass);
+
+			// The datamodel's query is not quoted to a portal user, for whom it is staff vocabulary they cannot act on
+			// (review 2026-11-18, RT-13; the same split ADR 0007 makes for a portal that is refused), nor to anyone when
+			// it names what the operator excluded (doc/adr/0012). The log keeps it.
+			if (PortalMode::Current() !== null || ExclusionSearches::QueryNamesExcluded($sFilter, $sClass)) {
+				ErrorReport::Log($sRefusal.' Not quoted in the answer, the datamodel limits it to: '.$sFilter);
+				$aRefusals[$sAttCode] = $sRefusal;
 				continue;
 			}
 
-			$aRefusals[$sAttCode] = sprintf(
-				"%s %d is not a value '%s' accepts on this %s. The datamodel limits it to: %s",
-				$oAttDef->GetTargetClass(),
-				$iValue,
-				$sAttCode,
-				$sClass,
-				$sFilter
-			);
+			$aRefusals[$sAttCode] = $sRefusal.' The datamodel limits it to: '.$sFilter;
 		}
 
 		return $aRefusals;
@@ -254,6 +252,9 @@ final class EditPolicy
 			$bMore = false;
 			foreach ($aMandatory as $sAttCode) {
 				if (in_array($sAttCode, $aFilled, true) || $oObject->HasAValue($sAttCode)
+					// A key whose accepted values follow what is excluded is not filled in: the one value left would tell what the
+					// excluded data holds (doc/adr/0012, Amendment 6).
+					|| ExclusionPolicy::RefusalToSetKey($sClass, $sAttCode) !== null
 					|| UserRights::IsActionAllowedOnAttribute($sClass, $sAttCode, UR_ACTION_MODIFY) === UR_ALLOWED_NO
 					|| UserRights::IsActionAllowedOnAttribute($sClass, $sAttCode, UR_ACTION_READ) === UR_ALLOWED_NO) {
 					continue;
@@ -438,8 +439,9 @@ final class EditPolicy
 
 	/**
 	 * Whether the stimulus's form would ask for $sAttCode: iTop's
-	 * DisplayStimulusForm() prompts for what the target state flags
-	 * must-change or must-prompt, and for what it makes mandatory while empty.
+	 * DisplayStimulusForm() prompts for what the target state or the transition itself flags
+	 * must-change or must-prompt, and for what either makes mandatory while empty
+	 * (MetaModel::GetTransitionAttributes() merges both, as that form reads them).
 	 */
 	private static function isPromptedBy(DBObject $oObject, string $sAttCode, string $sStimulus): bool
 	{
@@ -449,8 +451,7 @@ final class EditPolicy
 		if (!isset($aTransitions[$sStimulus])) {
 			return false;
 		}
-		$aStates = MetaModel::EnumStates($sClass);
-		$iExpected = $aStates[$aTransitions[$sStimulus]['target_state']]['attribute_list'][$sAttCode] ?? 0;
+		$iExpected = (int)(MetaModel::GetTransitionAttributes($sClass, $sStimulus, $sState)[$sAttCode] ?? 0);
 
 		return ($iExpected & (OPT_ATT_MUSTCHANGE | OPT_ATT_MUSTPROMPT)) !== 0
 			|| (($iExpected & OPT_ATT_MANDATORY) !== 0 && !$oObject->HasAValue($sAttCode));

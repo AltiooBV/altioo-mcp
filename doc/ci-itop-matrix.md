@@ -19,7 +19,7 @@ on a schedule, which matters more: nothing in this repository changes when Combo
 | A row in `priv_extension_install`, `source = extensions` | The module arriving by some route other than the one a user's install takes |
 | `env-production/altioo-mcp` exists | Recorded as installed, but not compiled to where iTop loads it from |
 | iTop's `ModuleIntegration` suite ([`module-validation.sh`](https://github.com/AltiooBV/altioo-mcp/blob/main/tools/ci/module-validation.sh)) | Dictionary entries that do not resolve in the compiled environment. Combodo's test, run against our module |
-| The module's own `Integration` suite | Everything that needs a live `MetaModel`, `UserRights` and a database |
+| The module's own `Integration` suite | Everything that needs a live `MetaModel`, `UserRights` and a database. [`check-never-skip.php`](https://github.com/AltiooBV/altioo-mcp/blob/main/tools/ci/check-never-skip.php) then fails the step when a test on [`never-skip.txt`](https://github.com/AltiooBV/altioo-mcp/blob/main/tools/ci/never-skip.txt) skipped or did not run, since a skip reads as green |
 | `itop-smoke.php` | Module settings, the audit class, the token scopes and the profile — the pieces the security model is made of, checked in the instance rather than in a fixture |
 | `http-smoke.sh` | The endpoint over the wire: refused without a credential — asked of both the compiled URL and the one under `extensions/`, since a boot that fatals answers `500` there and `401` nowhere — then `initialize` and `tools/list` with a credential; then, through `checks/portal-smoke.sh`, a portal-only user with a personal token — served the portal's tools and none of the console's (`core_object_delete` absent though the token holds `MCP-delete`), no request but their own, nothing the portal's form leaves read-only, and a `portal_id` they may not enter refused rather than replaced. Its fixture is made by `checks/module-smoke.php` and handed over as `PORTAL_SMOKE` |
 
@@ -90,6 +90,7 @@ Cheapest and most decisive gate first, so that a failure costs the minutes it de
 | `installable` | PHP, the iTop archive — **no database** | would the setup select this extension at all |
 | `install` | + MariaDB | does the setup compile and install it, and does it then work |
 | `example-pack` | + MariaDB | does a tool pack built as `doc/example-pack` says install beside it, and do its tools, prompt and toolset scope work |
+| `itil` | + MariaDB | do the tests that need a second kind of ticket on the portal pass on an install with the ITIL ticket options |
 
 `unit` repeats the unit suite that `ci.yml` already runs across the PHP matrix, on one PHP
 version. The duplication is deliberate and should not be tidied away: `ci.yml` is a different
@@ -126,6 +127,13 @@ installed there too, pinned by commit in
 `acme_precanned_reply_render` reads their class: `PrecannedReplyRenderTest` runs, a skipped case fails
 the job, and `pack-smoke.sh` calls the tool. What is no longer exercised is its absence on an iTop
 without the module, which the pack's unit suite still asks of it.
+
+`itil` installs the ITIL options, user requests, incidents and change management, in place of the simple
+ticket and change management that `installation.xml` defaults to (`ITOP_PROFILE=itil`; why the defaults are
+rewritten rather than the choices named is [the trap below](#the-trap-in-the-response-file)). It
+runs once, on the first branch of the support file at the floor of its PHP list, and runs only the
+classes `never-skip.txt` lists for that profile (`PortalCountPerClassTest`, and `ExcludedKeyValuesTest` for a change's
+keys): on the default install they skip.
 
 One thing the dry run makes obvious, and it is the reason the verdict later comes from the
 database: **`--install=0` prints `installed!` at the end, exactly like a real run.** That string
@@ -208,6 +216,7 @@ tools/ci/local/run.sh unit 8.4        # the same, on the ceiling of the range
 tools/ci/local/run.sh matrix          # itop-matrix.yml, iTop 3.2, on 8.2
 tools/ci/local/run.sh matrix 3.2 8.4  # the same branch, on the ceiling
 tools/ci/local/run.sh pack            # the example-pack job, iTop 3.2, on 8.2
+tools/ci/local/run.sh itil            # the itil job, iTop 3.2, on 8.2
 tools/ci/local/run.sh integration     # the integration suite alone, seconds
 tools/ci/local/run.sh down            # remove the containers, the volume, the network
 ```

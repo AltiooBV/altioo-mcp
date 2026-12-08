@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Altioo\iTop\Extension\MCP\Service\Server;
 
 use Altioo\iTop\Extension\MCP\Service\Rights\ChangeLogReservation;
+use Altioo\iTop\Extension\MCP\Service\Rights\AttachmentReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use AttachmentPlugIn;
 use AttributeBlob;
@@ -113,17 +114,19 @@ final class WriteReach
 	private static function passes(string $sIdentifier, string $sClass): bool
 	{
 		return match ($sIdentifier) {
-			// core_object_create: the class is created, and read as every tool reads it.
-			'core_object_create' => self::allows($sClass, UR_ACTION_CREATE),
+			// core_object_create: the class is created, and read as every tool reads it. None of the four takes an
+			// attachment as its object (ADR 0026, Amendment 1), whatever the rights say.
+			'core_object_create' => !AttachmentReservation::IsReserved($sClass) && self::allows($sClass, UR_ACTION_CREATE),
 			// A bulk create asks the single right (create) and, as no bulk create right exists, the bulk modify one.
-			'core_object_bulk_create' => self::allows($sClass, UR_ACTION_CREATE) && self::allows($sClass, UR_ACTION_BULK_MODIFY),
-			'core_object_update' => self::allows($sClass, UR_ACTION_MODIFY),
-			'core_object_bulk_update' => self::allows($sClass, UR_ACTION_MODIFY) && self::allows($sClass, UR_ACTION_BULK_MODIFY),
+			'core_object_bulk_create' => !AttachmentReservation::IsReserved($sClass) && self::allows($sClass, UR_ACTION_CREATE) && self::allows($sClass, UR_ACTION_BULK_MODIFY),
+			'core_object_update' => !AttachmentReservation::IsReserved($sClass) && self::allows($sClass, UR_ACTION_MODIFY),
+			'core_object_bulk_update' => !AttachmentReservation::IsReserved($sClass) && self::allows($sClass, UR_ACTION_MODIFY) && self::allows($sClass, UR_ACTION_BULK_MODIFY),
 			'core_object_delete' => self::allows($sClass, UR_ACTION_DELETE),
 			'core_object_bulk_delete' => self::allows($sClass, UR_ACTION_DELETE) && self::allows($sClass, UR_ACTION_BULK_DELETE),
 			// A transition changes the object, so the modify right comes with it.
 			'core_object_apply_stimulus' => self::allows($sClass, UR_ACTION_MODIFY) && self::mayApplyATransitionOn($sClass),
-			'core_object_attach' => self::allows($sClass, UR_ACTION_MODIFY) && self::mayAttachTo($sClass),
+			// An attachment is not a host (ADR 0026, Amendment 1).
+			'core_object_attach' => !AttachmentReservation::IsReserved($sClass) && self::allows($sClass, UR_ACTION_MODIFY) && self::mayAttachTo($sClass),
 			default => true,
 		};
 	}

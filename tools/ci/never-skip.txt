@@ -1,0 +1,53 @@
+# The security regression tests that may never skip in CI (review 2026-11-27, R27-AR-2).
+#
+# A test that cannot reach its scenario skips, PHPUnit marks it with an arrow among hundreds of ticks, and the run reads
+# green: that is how two of these stopped running without anybody being told. tools/ci/check-never-skip.php reads the
+# integration suite's JUnit log and fails the step when a test listed here skipped, did not run, or did not pass.
+#
+# One entry per line, three fields:
+#
+#   <profile> <iTop branch or *> <TestClass>[::<testMethod>]
+#
+#   profile       the install the test runs on: `default`, iTop's installation.xml defaults (simple ticket management),
+#                 which every install leg runs; or `itil`, the ITIL request, incident and change options, which the ITIL leg
+#                 installs (tools/ci/install-itop.sh, ITOP_PROFILE=itil). The ITIL leg runs the classes listed for it.
+#   iTop branch   `*`, or the one minor the test can run on, such as 3.3.
+#   test          a class, meaning every test in it, or one method of it. A data provider's cases are all of them.
+
+# The exclusions (ADR 0012), on every route.
+default * ExclusionRoutesTest
+default * ExclusionPortalTest
+default * ExclusionParentTypedTest
+default * MandatoryFieldsWriteTest::testAnExcludedMandatoryFieldStopsTheCreateAndIsNotNamed
+default * ExternalKeyRefusalExclusionTest
+
+# What a transition may set and may say (ADR 0005, and 0004 Amendment 2).
+default * PortalWriteTest::testATransitionDoesNotSetWhatThePortalsTransitionFormShowsReadOnlyOrNotAtAll
+default * PortalWriteTest::testAReopenAsksForNothingThePortalsFormHidesAndNamesNoneOfIt
+default * PortalWriteTest::testAReopenNeedingAnExcludedFieldIsNotOfferedAndNamesNothing
+default * PortalWriteTest::testAReopenThatNeedsAnExcludedCommentIsNotOfferedAndNamesNothing
+default * PortalWriteTest::testTheClassListAndTheSchemaDoNotListAChangeThePortalWillNeverOffer
+default * TransitionExclusionTest
+default * TransitionOwnFlagsTest::testAnExcludedFieldTheTransitionMakesMandatoryRefusesItWhateverTheObjectHolds
+
+# Attachments and what is counted (ADR 0026 Amendment 1, and 0019 Amendment 1).
+default * AttachmentRoutesTest
+
+# A key whose accepted values follow excluded data is refused alike for every value (ADR 0012, Amendment 6).
+default * ExcludedKeyValuesTest::testWithNothingExcludedTheKeyAcceptsAMemberAndRefusesTheOthers
+default * ExcludedKeyValuesTest::testAWorkOrdersAgentIsRefusedInTheSameWordsForEveryValue
+default * ExcludedKeyValuesTest::testATicketsAgentIsRefusedInTheSameWordsForEveryValue
+default * ExcludedKeyValuesTest::testTheRefusalNamesTheKeyAndTheSettingsAndNothingExcluded
+default * ExcludedKeyValuesTest::testAnExcludedAttributeTheQueryReadsIsTheSameAnswerAsAnExcludedClass
+default * ExcludedKeyValuesTest::testAKeyWhoseQueryReadsNothingExcludedIsAsItWas
+default * ExcludedKeyValuesTest::testAWordIsNotARead
+default * ExclusionExemptionTest::testAnExemptAccountSetsAKeyWhoseValuesFollowTheExcludedTeam
+itil    * ExcludedKeyValuesTest::testAChangesSupervisorAndManagerAreRefusedInTheSameWordsForEveryValue
+
+# The portal's counts per class: what is excluded or hidden is absent from them.
+default * PortalCountPerClassTest::testAColumnNoClassCanBeCountedByIsRefusedAsAbsent
+default * PortalCountPerClassTest::testAColumnTheListHidesIsStillRefusedAloneAndBesideOneItShows
+itil    * PortalCountPerClassTest::testAClassTheOperatorExcludedIsAbsentAndNotInTheTotal
+itil    * PortalCountPerClassTest::testAColumnExcludedOnOneKindIsGoneFromTheListAndNamesNoClass
+itil    * PortalCountPerClassTest::testTwoColumnsThatNotEveryKindHasAreRefusedInPlainWords
+itil    * PortalCountPerClassTest::testAColumnNoClassCanBeCountedByIsRefusedAsAbsent

@@ -131,7 +131,8 @@ If you would rather not keep an iTop of your own, `tools/ci/install-itop.sh` dow
 packaged release, adds the harness from the matching tag, and installs this module into it with
 iTop's unattended setup — the same script CI uses. [doc/ci-itop-matrix.md](doc/ci-itop-matrix.md) has the commands.
 
-New behaviour comes with a test. A fix comes with the test that would have caught it.
+New behaviour comes with a test. A fix comes with the test that would have caught it. A security regression test
+that must never skip in CI goes on the list in [`tools/ci/never-skip.txt`](https://github.com/AltiooBV/altioo-mcp/blob/main/tools/ci/never-skip.txt), whose header gives the format.
 
 **If you reword a tool description or change a schema, an annotation or the server
 instructions, the integration suite fails on purpose.** `ToolSurfaceSnapshotTest` compares what

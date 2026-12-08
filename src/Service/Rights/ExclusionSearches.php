@@ -14,7 +14,8 @@ use Throwable;
 /**
  * What the exclusions do to a search (doc/adr/0012): the subclasses and the files filed under an
  * excluded class that a search leaves out, the full-text condition without excluded attributes,
- * the relation queries that lead to an excluded class, and the OQL that cannot be checked.
+ * the relation queries that lead to an excluded class, the OQL that cannot be checked, and the
+ * datamodel's queries that no answer may quote.
  *
  * Every method asks {@see ExclusionPolicy} what is excluded and decides nothing about it. It was
  * the search half of `ExclusionPolicy` in 1.x.
@@ -304,6 +305,216 @@ final class ExclusionSearches
 		} catch (Throwable $e) {
 			throw new \LogicException('A query this channel cannot read the classes of.', 0, $e);
 		}
+	}
+
+	/**
+	 * Whether a query the datamodel declares names something the operator excluded, so that no answer quotes it
+	 * (doc/adr/0012): a class, an attribute of a class it is about, or one of the object `:this` stands for.
+	 *
+	 * Every word of the text is asked about, quoted values included (`finalclass IN ('Server')` names a class), against
+	 * each class the query selects, joins or sub-queries and against $sThisClass. That can withhold a query that was safe
+	 * to say, where one of its classes excludes a word it uses of another; it errs towards not saying. True as well when
+	 * it cannot be told: a query that does not parse, or a parameter other than `:this->attribute`, which reads an object
+	 * whose class the query does not give. Decided by the query, the datamodel and the setting, never by an object's
+	 * values.
+	 *
+	 * @internal
+	 * @since 2.2.0
+	 */
+	public static function QueryNamesExcluded(string $sOql, string $sThisClass): bool
+	{
+		if (!ExclusionPolicy::IsActive()) {
+			return false;
+		}
+
+		try {
+			if (self::readsAnUnsaidClass($sOql)) {
+				return true;
+			}
+			$aClasses = array_unique(array_merge([$sThisClass], self::ClassesNamed($sOql)));
+
+			preg_match_all('/\w+/', $sOql, $aWords);
+			foreach (array_unique($aWords[0]) as $sWord) {
+				if (ExclusionPolicy::ExcludesClass($sWord)) {
+					return true;
+				}
+				foreach ($aClasses as $sClass) {
+					if (ExclusionPolicy::ExcludesAttribute($sClass, $sWord)) {
+						return true;
+					}
+				}
+			}
+		} catch (Throwable $e) {
+			return true;
+		}
+
+		return false;
+	}
+
+	/** Whether the query has a parameter that is not one attribute of `:this`: `:current_contact_id`, `:this->a->b`. */
+	private static function readsAnUnsaidClass(string $sOql): bool
+	{
+		preg_match_all('/:([\w>-]+)/', $sOql, $aParameters);
+		foreach ($aParameters[1] as $sParameter) {
+			if (preg_match('/^this->\w+$/', $sParameter) !== 1) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Whether the query that decides which values an external key accepts reads something the operator excluded
+	 * (doc/adr/0012, Amendment 6): it selects or joins an excluded class, or one that has an excluded subclass; it reads an
+	 * excluded attribute in a join or a condition; or it reads `:this->attribute`, through one more key if it says so, where
+	 * that attribute is excluded on $sThisClass, the class of the object the key is on. The values the key accepts then
+	 * follow data this channel never serves, so no value is told from another.
+	 *
+	 * Decided from the query as iTop parses it, not from its words: a name that is only a value (`name = 'Team'`) reads
+	 * nothing. True as well when it cannot be told, which is the other direction from {@see QueryNamesExcluded()}: a query
+	 * that does not parse, an alias it does not declare, an argument that is not `:this`, a class the datamodel lacks. It
+	 * is decided by the query, the datamodel and the setting, never by an object or a value.
+	 *
+	 * @internal
+	 * @since 2.2.0
+	 */
+	public static function FilterReadsExcluded(string $sOql, string $sThisClass): bool
+	{
+		if (!ExclusionPolicy::IsActive()) {
+			return false;
+		}
+
+		try {
+			if (!class_exists('OqlInterpreter')) {
+				require_once(APPROOT.'core/oql/check_oql.php');
+			}
+
+			return self::queryReadsExcluded((new \OqlInterpreter($sOql))->ParseQuery(), $sThisClass, []);
+		} catch (Throwable $e) {
+			return true;
+		}
+	}
+
+	/**
+	 * @param array<string, string> $aOuter The aliases of the queries around this one, which a sub-query may read.
+	 *
+	 * @psalm-suppress TypeDoesNotContainType
+	 * @psalm-suppress RedundantCondition
+	 * @psalm-suppress RedundantCast
+	 */
+	private static function queryReadsExcluded(\OqlQuery $oQuery, string $sThisClass, array $aOuter): bool
+	{
+		if ($oQuery instanceof \OqlUnionQuery) {
+			foreach ($oQuery->GetQueries() as $oBranch) {
+				if (self::queryReadsExcluded($oBranch, $sThisClass, $aOuter)) {
+					return true;
+				}
+			}
+
+			return false;
+		}
+		if (!$oQuery instanceof \OqlObjectQuery) {
+			throw new \LogicException('A query of a kind this channel does not know.');
+		}
+
+		$sMain = (string)$oQuery->GetClassAlias();
+		$aAliases = $aOuter;
+		$aAliases[$sMain] = (string)$oQuery->GetClassDetails()->GetValue();
+		$aJoins = (array)$oQuery->GetJoins();
+		foreach ($aJoins as $oJoin) {
+			$aAliases[(string)$oJoin->GetClassAlias()] = (string)$oJoin->GetClass();
+		}
+
+		foreach ($aAliases as $sClass) {
+			if (!MetaModel::IsValidClass($sClass)) {
+				throw new \LogicException('A class the datamodel does not have.');
+			}
+			// A class with an excluded subclass returns that subclass's rows: it is as much a read of what is excluded.
+			if (ExclusionPolicy::ExcludesClass($sClass) || self::ExcludedBelow($sClass) !== []) {
+				return true;
+			}
+		}
+
+		foreach ($aJoins as $oJoin) {
+			foreach ([$oJoin->GetLeftField(), $oJoin->GetRightField()] as $oField) {
+				if (self::fieldIsExcluded($oField, $aAliases, $sMain)) {
+					return true;
+				}
+			}
+		}
+
+		$oCondition = $oQuery->GetCondition();
+		if (!$oCondition instanceof \Expression) {
+			return false;
+		}
+
+		$bExcluded = false;
+		$aNested = [];
+		$oCondition->Browse(static function ($oExpression) use (&$bExcluded, &$aNested, $aAliases, $sMain, $sThisClass): void {
+			if ($oExpression instanceof \FieldOqlExpression) {
+				$bExcluded = $bExcluded || self::fieldIsExcluded($oExpression, $aAliases, $sMain);
+			} elseif ($oExpression instanceof \VariableOqlExpression) {
+				$bExcluded = $bExcluded || self::argumentIsExcluded((string)$oExpression->GetName(), $sThisClass);
+			} elseif ($oExpression instanceof \NestedQueryOqlExpression) {
+				$aNested[] = $oExpression->GetOQLObjectQuery();
+			}
+		});
+		if ($bExcluded) {
+			return true;
+		}
+		foreach ($aNested as $oNested) {
+			if (self::queryReadsExcluded($oNested, $sThisClass, $aAliases)) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * @param array<string, string> $aAliases
+	 *
+	 * @psalm-suppress RedundantCast
+	 */
+	private static function fieldIsExcluded(\FieldOqlExpression $oField, array $aAliases, string $sMain): bool
+	{
+		$sParent = (string)$oField->GetParent();
+		$sAlias = $sParent === '' ? $sMain : $sParent;
+		if (!isset($aAliases[$sAlias])) {
+			throw new \LogicException('An alias the query does not declare.');
+		}
+
+		return ExclusionPolicy::ExcludesAttribute($aAliases[$sAlias], (string)$oField->GetName());
+	}
+
+	/** `:this->a` and `:this->a->b`, read on the class of the object the key is on; a plain argument reads no object. */
+	private static function argumentIsExcluded(string $sName, string $sThisClass): bool
+	{
+		$aPath = explode('->', $sName);
+		if (count($aPath) === 1) {
+			return false;
+		}
+		if ($aPath[0] !== 'this') {
+			throw new \LogicException('An object this channel cannot tell the class of.');
+		}
+
+		$sClass = $sThisClass;
+		$iLast = count($aPath) - 1;
+		for ($i = 1; $i <= $iLast; $i++) {
+			if (ExclusionPolicy::ExcludesAttribute($sClass, $aPath[$i])) {
+				return true;
+			}
+			if ($i < $iLast) {
+				$oAttDef = MetaModel::GetAttributeDef($sClass, $aPath[$i]);
+				if (!$oAttDef instanceof \AttributeExternalKey) {
+					throw new \LogicException('A path through something that is not a key.');
+				}
+				$sClass = $oAttDef->GetTargetClass();
+			}
+		}
+
+		return false;
 	}
 
 	private const UNPROVEN_QUERY ='This query cannot be checked against what this channel serves, so it is refused. Select from one class and filter on its attributes.';

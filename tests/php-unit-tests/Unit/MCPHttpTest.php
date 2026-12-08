@@ -527,4 +527,78 @@ class MCPHttpTest extends TestCase
 		$this->assertArrayNotHasKey('HTTP_AUTHORIZATION', $_SERVER);
 		$this->assertArrayNotHasKey('REDIRECT_HTTP_AUTHORIZATION', $_SERVER);
 	}
+
+	/**
+	 * Review 2026-11-27, R27-RT-1: what an iTop token looks like, so that none of them is refused. The first is the
+	 * size a Sodium token has on iTop 3.2.3-3 (88 bytes of base64 text, base64 again: 120 characters), the second and third
+	 * the hexadecimal form iTop used before and still reads, the last one base64 without its padding.
+	 *
+	 * @return array<string, array{0: string}>
+	 */
+	public static function readableTokenProvider(): array
+	{
+		return [
+			'a Sodium token, as iTop 3.2 and 3.3 issue it' => [base64_encode(str_repeat('k', 88))],
+			'a hexadecimal token' => [bin2hex(str_repeat("\x07", 40))],
+			'the shortest hexadecimal one, in capitals' => [strtoupper(bin2hex(str_repeat("\xab", 16)))],
+			'the shortest base64 one' => [base64_encode(str_repeat('a', 16))],
+			'base64 with no padding' => [rtrim(base64_encode(str_repeat('b', 41)), '=')],
+		];
+	}
+
+	/** @dataProvider readableTokenProvider */
+	public function testATokenOfTheFormITopIssuesIsReadable(string $sToken): void
+	{
+		$this->assertTrue(MCPHttp::IsReadableToken($sToken));
+
+		$_SERVER['HTTP_AUTHORIZATION'] = 'Bearer '.$sToken;
+		MCPHttp::PromoteBearerToAuthToken();
+		$this->assertFalse(MCPHttp::CarriesAnUnreadableToken());
+	}
+
+	/**
+	 * What reached authent-token's hex2bin() before: a word, a placeholder a client never filled in, characters of no
+	 * alphabet, a value cut to nothing, one that is hexadecimal but odd, and one past any token.
+	 *
+	 * @return array<string, array{0: string}>
+	 */
+	public static function unreadableTokenProvider(): array
+	{
+		return [
+			'a word' => ['nope'],
+			'undefined' => ['undefined'],
+			'a placeholder with a dash' => ['not-a-token'],
+			'spaces and a bang' => ['no pe!'],
+			'one short of one block, base64' => [base64_encode(str_repeat('a', 15))],
+			'hexadecimal, odd' => [str_repeat('ab', 16).'c'],
+			'hexadecimal, ten bytes' => [str_repeat('ab', 10)],
+			'a very long one' => [str_repeat('x', 5000)],
+			'four characters past the bound' => [str_repeat('A', 1028)],
+		];
+	}
+
+	/** @dataProvider unreadableTokenProvider */
+	public function testAWordNoTokenLoginCanReadIsRefusedBeforeIt(string $sToken): void
+	{
+		$this->assertFalse(MCPHttp::IsReadableToken($sToken));
+
+		$_SERVER['HTTP_AUTHORIZATION'] = 'Bearer '.$sToken;
+		MCPHttp::PromoteBearerToAuthToken();
+		$this->assertTrue(MCPHttp::CarriesAnUnreadableToken(), 'a bearer');
+
+		unset($_SERVER['HTTP_AUTHORIZATION']);
+		$_SERVER['HTTP_AUTH_TOKEN'] = $sToken;
+		MCPHttp::PromoteBearerToAuthToken();
+		$this->assertTrue(MCPHttp::CarriesAnUnreadableToken(), 'an Auth-Token header');
+	}
+
+	public function testARequestWithNoTokenCarriesNoUnreadableOne(): void
+	{
+		MCPHttp::PromoteBearerToAuthToken();
+		$this->assertFalse(MCPHttp::CarriesAnUnreadableToken());
+
+		$_SERVER['HTTP_AUTHORIZATION'] = 'Basic '.base64_encode('user:pass');
+		MCPHttp::PromoteBearerToAuthToken();
+		$this->assertFalse(MCPHttp::CarriesAnUnreadableToken(), 'Basic is not a token');
+	}
 }

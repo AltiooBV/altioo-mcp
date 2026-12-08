@@ -145,6 +145,77 @@ clients read and does not close the gap: switching `core_set_obsolete_data` and 
 it would also mean ignoring that preference for those classes and dropping the stale-id guard, so that a write to an obsolete object
 goes through without a warning.
 
+## Amendment 5 — a parent loses an attribute excluded on one of its subclasses, declared there or not
+
+**Decided by Guy Couronne, 2026-11-30 ("Yes, keep it")**, after the tests of the portal's counts per class first ran on an
+install with incidents (review 2026-11-27, R27-MA-1).
+
+"Decisions" above says an attribute is also excluded "on the parents that declare it". What is served is wider, and stays:
+an attribute listed on a class is excluded on every parent of that class, **whether or not the parent declares it**.
+
+- **Where it shows.** The stock portal's ticket lists are on `Ticket`, which declares no `priority`: that column is
+  `UserRequest`'s and `Incident`'s. With `Incident.priority` excluded the ticket lists lose `priority` for every row, user
+  requests included: it is not shown or searched there, and a count by it is refused as an unknown attribute. A user
+  request read on its own still has it.
+- **The cost is the operator's to know**, as in Amendment 3.
+
+Rejected: keeping the column for the kinds that do not exclude it, and counting those. Nothing leaks as it is, and the
+other way narrows an exclusion rule, so that a list on a parent would have to decide row by row what it may show.
+
+## Amendment 6 — a key whose accepted values follow excluded data cannot be set here
+
+**Decided by Guy Couronne, 2026-12-02 ("Yes, refuse them")**, after the fix of the refusal that quoted a datamodel's query
+(review 2026-11-27, R27-FB-1) left which values a key accepts open.
+
+An external key's accepted values are decided by a query the datamodel gives it. When that query reads something excluded, a
+call that sets the key tells, by accepting or refusing a value, what the excluded data holds. With `Team` excluded,
+`WorkOrder.agent_id` accepted only the hidden team's members, and a dry run, which is free and never counted by the write
+cap, told a member from a stranger from an id nobody holds. **A key whose query does any of these is refused, whatever the
+value:**
+
+- it selects or joins an excluded class, or a class that has an excluded subclass (Amendment 3's reason);
+- it reads an excluded attribute in a join or a condition, of any class it names, a sub-query's included;
+- it reads `:this->attribute`, or `:this->key->attribute`, where that attribute is excluded on the object's class (or, through
+  the key, on its target).
+
+A query that cannot be parsed, names an alias it does not declare or a class the datamodel lacks, or reads an argument other
+than `:this` is refused too: it fails closed. The query is **parsed, not scanned**, so a value that only spells a class name
+(`name = 'Team'`) reads nothing; `QueryNamesExcluded()`, which withholds a quote when unsure, is too wide for refusing a write.
+A key that is itself excluded stays absent, as before.
+
+- **One sentence for every value**, a member, a stranger and an id nobody holds alike, dry run and real, that names the key
+  and the two settings and never what is excluded, and does not vary with whether a class or an attribute is: *'agent_id'
+  cannot be set through this channel, because the values it accepts follow something excluded by 'mcp_excluded_classes' or
+  'mcp_excluded_attributes': set it in the iTop console.* A portal user gets it without the console.
+- **Asked before any value is looked at** (`ExclusionPolicy::RefusalToSetKeys()`, given the class and the keys the caller
+  sent, never an object or a value), in each tool's own source: `core_object_create`, `core_object_update`, both bulk tools
+  (the whole call, for the update) and `core_object_apply_stimulus` (ADR 0014). It comes before the existence check of the
+  value, which would otherwise answer an id nobody holds in other words.
+- **The key is not filled in** for a create that leaves it empty (`EditPolicy::FillOnlyValues()`): the one value left would say
+  what the excluded data holds.
+- **A mandatory key of this kind is an excluded mandatory field**: a create of its class, and a state change into a state that
+  makes it mandatory, are refused as Amendment 1 and ADR 0004 Amendment 2 refuse them (`RefusalToCreate()`,
+  `RefusalToTransition()`), and neither mode offers a change that is always refused (`ObjectGrades::StimuliOn()`, `PortalPolicy`). A portal refusal never sends anyone to a
+  console.
+- **The refusals of a create and of a state change name both settings**, in one fixed sentence, whether a class or an attribute
+  is excluded or the field is a key of this kind: with only `Team` in `mcp_excluded_classes`, no attribute is excluded, and
+  naming `mcp_excluded_attributes` alone would point at an empty setting.
+- **The portal's class listing says what the object does**: `core_class_list` and `core_class_schema` leave out, per state, a
+  state change the exclusions always refuse there, and the change itself once no state is left.
+- **Both modes; an exempt account (ADR 0013) is unaffected**, having nothing excluded.
+- **The items of a link set are not covered**: the tools check them for existence and readability, not against the allowed
+  values, so there is nothing to follow.
+
+**The cost is the operator's to know.** With `Team` excluded, on the stock datamodel: `agent_id` of `Ticket` (user requests,
+incidents), `Change`, `Problem` and `WorkOrder`; with the ITIL change management also `Change.supervisor_id` and
+`Change.manager_id`. They can be set in the console only. A class whose mandatory key is one of these cannot be created here.
+An operator who wants those keys settable through this channel does not exclude what their query reads.
+
+Rejected: keeping it as a documented limit, as Amendment 4 did for `obsolescence_flag`. There the value is a flag every
+route serves and the gap cannot be closed without breaking it; here the answer would vary with data this channel never
+serves, which is what "excluded is absent" forbids, and refusing is cheap and complete.
+Rejected: refusing only a value that would tell, which needs the value, and so is the oracle.
+
 ## Consequences
 
 An operator who excludes `Person.phone` loses it from every read, filter, sort and write on this channel, including the
@@ -156,8 +227,9 @@ value as `***` as sensitive attributes are (it confirms the attribute exists and
 unknown entry (a security setting that does nothing is worse than one that stops the service).
 
 Amendment 1 (the "Not covered" section) and Amendment 2 are the maintainer's, 2026-11-09; Amendment 3 is the maintainer's, 2026-11-19;
-Amendment 4 is the maintainer's, 2026-11-25.
+Amendment 4 is the maintainer's, 2026-11-25; Amendment 5 is the maintainer's, 2026-11-30; Amendment 6 is the maintainer's, 2026-12-02.
 
 Enforced by: `ExclusionPolicyTest`, `ExclusionRoutesTest` (every tool × route, hidden equals absent), `ExclusionParentTypedTest` (Amendment 3,
 with `Person` and with `Server`), `ExclusionPortalTest`, `ObsolescenceExclusionTest`
-(the condition of Amendment 4; nothing holds that the flag stays served) and the HTTP smoke.
+(the condition of Amendment 4; nothing holds that the flag stays served), `PortalCountPerClassTest` (Amendment 5, on the
+CI's ITIL leg), `KeyFollowsExcludedContractTest` and `ExcludedKeyValuesTest` (Amendment 6; its change cases on the ITIL leg) and the HTTP smoke.

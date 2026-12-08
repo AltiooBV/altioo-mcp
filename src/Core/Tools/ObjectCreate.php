@@ -20,7 +20,9 @@ use Altioo\iTop\Extension\MCP\Service\Access\AllowedValues;
 use Altioo\iTop\Extension\MCP\Service\Portal\PortalAware;
 use Altioo\iTop\Extension\MCP\Service\Read\ClassCatalog;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessGrants;
+use Altioo\iTop\Extension\MCP\Service\Rights\AttachmentReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\WriteCap;
+use Altioo\iTop\Extension\MCP\Service\Audit\WriteSummary;
 use Altioo\iTop\Extension\MCP\Service\Rights\ChangeLogReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Write\EditPolicy;
@@ -215,6 +217,10 @@ class ObjectCreate extends AbstractMCPTool implements PortalAware
 		if (!UserRights::IsActionAllowed($class, UR_ACTION_READ)) {
 			throw ToolRefusal::Because(ClassRefusal::Unreadable($class)); // exists, but not for this account to read
 		}
+		// An attachment is added to its object, never written as an object of its own (ADR 0026, Amendment 1).
+		if (AttachmentReservation::IsReserved($class)) {
+			throw ToolRefusal::Because(AttachmentReservation::Refusal($class));
+		}
 
 		if (MetaModel::DBIsReadOnly()) {
 			throw ToolRefusal::Because("The database is in read-only mode, cannot create objects.");
@@ -234,6 +240,14 @@ class ObjectCreate extends AbstractMCPTool implements PortalAware
 		$sModeRefusal = self::portalRefusal(static fn () => $oAccess->RefusalToSet($oObject, $fields));
 		if ($sModeRefusal !== null) {
 			throw ToolRefusal::Because($sModeRefusal);
+		}
+
+		// A key whose accepted values follow what the operator excluded is not set, whatever the value: asked before any
+		// value is looked at, so that a member, a non-member and an id that does not exist are answered alike
+		// (doc/adr/0012, Amendment 6).
+		$sKeyRefusal = ExclusionPolicy::RefusalToSetKeys($class, array_keys($fields));
+		if ($sKeyRefusal !== null) {
+			throw ToolRefusal::Because($sKeyRefusal);
 		}
 
 		// Validate fields before applying any changes. Every rule a value has
@@ -396,6 +410,9 @@ class ObjectCreate extends AbstractMCPTool implements PortalAware
 						$e
 					),
 				]);
+		} finally {
+			// For the audit row, whether or not iTop keeps a history of the class (ADR 0019): the row, if it was stored.
+			WriteSummary::Note($class, WriteOutcome::CommittedId($oObject), WriteSummary::CREATED);
 		}
 	}
 

@@ -229,7 +229,7 @@ class MyActivity extends AbstractMCPTool implements PortalAware
 			'portal'     => (string)$oRow->Get('portal'),
 			'credential' => (int)$oRow->Get('personal_token_id') > 0 ? 'personal token' : ((int)$oRow->Get('user_token_id') > 0 ? 'application token' : null),
 			'reason'     => (string)$oRow->Get('change_comment') === '' ? null : (string)$oRow->Get('change_comment'),
-			// How many objects the call's own change touched (created, changed, deleted, attached to): a
+			// How many objects the call touched (created, changed, deleted, attached to), as its audit row holds it: a
 			// count and nothing else, so it names nothing the hidden count did not already imply (ADR 0010).
 			// A row written before 2.0.0 has no such column value: it reads 0 whatever it changed, and the tool says so.
 			'written'    => max(0, (int)$oRow->Get('written_objects')),

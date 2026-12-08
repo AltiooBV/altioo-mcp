@@ -43,6 +43,8 @@ class PortalAttachmentsTest extends ItopDataTestCaseAlias
 	private int $iContact;
 	private int $iOwn;
 	private int $iForeign;
+	/** The user's own request with no file on it. */
+	private int $iBare;
 	private int $iOwnFile;
 	private int $iForeignFile;
 	private int $iDraft;
@@ -70,6 +72,7 @@ class PortalAttachmentsTest extends ItopDataTestCaseAlias
 		$iForeignContact = (int)$this->CreatePerson(2, $this->iForeignOrg)->GetKey();
 
 		$this->iOwn = (int)$this->CreateUserRequest(1, ['org_id' => $this->iOrg, 'caller_id' => $this->iContact])->GetKey();
+		$this->iBare = (int)$this->CreateUserRequest(3, ['org_id' => $this->iOrg, 'caller_id' => $this->iContact])->GetKey();
 		$this->iForeign = (int)$this->CreateUserRequest(2, ['org_id' => $this->iForeignOrg, 'caller_id' => $iForeignContact])->GetKey();
 
 		$this->iOwnFile = $this->file('UserRequest', $this->iOwn, 'mine.txt', "Mine.\n");
@@ -181,6 +184,20 @@ class PortalAttachmentsTest extends ItopDataTestCaseAlias
 
 		$aClass = current(array_filter(ToolOutput::Decode(ClassList::execute())['classes'], static fn (array $a): bool => $a['class'] === 'UserRequest'));
 		$this->assertTrue($aClass['attach']);
+	}
+
+	/**
+	 * Review 2026-11-27, R27-HA-3: a file's name is text its uploader chose, and the read lists the names, so the marker
+	 * names the list as it names a title. A request with no file has nothing to mark.
+	 */
+	public function testTheListOfFilesIsMarkedAsTextOthersWrote(): void
+	{
+		$aRead = ToolOutput::Decode(ObjectGet::execute('UserRequest', $this->iOwn));
+		$this->assertContains('attachments', $aRead['untrusted_text']['fields']);
+
+		$aBare = ToolOutput::Decode(ObjectGet::execute('UserRequest', $this->iBare));
+		$this->assertSame([], $aBare['object']['attachments']);
+		$this->assertNotContains('attachments', $aBare['untrusted_text']['fields'] ?? []);
 	}
 
 	public function testAFileIsRehearsedThenAddedWithThePortalsTrace(): void

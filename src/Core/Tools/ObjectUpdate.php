@@ -20,7 +20,9 @@ use Altioo\iTop\Extension\MCP\Service\Access\AllowedValues;
 use Altioo\iTop\Extension\MCP\Service\Portal\PortalAware;
 use Altioo\iTop\Extension\MCP\Service\Read\ObjectQuery;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessGrants;
+use Altioo\iTop\Extension\MCP\Service\Rights\AttachmentReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\WriteCap;
+use Altioo\iTop\Extension\MCP\Service\Audit\WriteSummary;
 use Altioo\iTop\Extension\MCP\Service\Rights\ChangeLogReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Write\EditPolicy;
@@ -175,6 +177,10 @@ class ObjectUpdate extends AbstractMCPTool implements PortalAware
 		if (!UserRights::IsActionAllowed($class, UR_ACTION_READ)) {
 			throw ToolRefusal::Because(ClassRefusal::Unreadable($class)); // exists, but not for this account to read
 		}
+		// An attachment is never edited as an object, in the console or here (ADR 0026, Amendment 1).
+		if (AttachmentReservation::IsReserved($class)) {
+			throw ToolRefusal::Because(AttachmentReservation::Refusal($class));
+		}
 
 		if (MetaModel::DBIsReadOnly()) {
 			throw ToolRefusal::Because("The database is in read-only mode, cannot update objects.");
@@ -227,6 +233,14 @@ class ObjectUpdate extends AbstractMCPTool implements PortalAware
 		$sModeRefusal = self::portalRefusal(static fn () => $oAccess->RefusalToChange($oObject) ?? $oAccess->RefusalToSet($oObject, $fields));
 		if ($sModeRefusal !== null) {
 			throw ToolRefusal::Because($sModeRefusal);
+		}
+
+		// A key whose accepted values follow what the operator excluded is not set, whatever the value: asked before any
+		// value is looked at, so that a member, a non-member and an id that does not exist are answered alike
+		// (doc/adr/0012, Amendment 6).
+		$sKeyRefusal = ExclusionPolicy::RefusalToSetKeys($class, array_keys($fields));
+		if ($sKeyRefusal !== null) {
+			throw ToolRefusal::Because($sKeyRefusal);
 		}
 
 		// Get the object
@@ -334,6 +348,9 @@ class ObjectUpdate extends AbstractMCPTool implements PortalAware
 		// write itself and reads what was last said.
 		ChangeTracking::Explain($comment);
 
+		// What is about to be written, for the audit row, whether or not iTop keeps a history of it (ADR 0019).
+		$aPending = array_keys($oObject->ListChanges());
+
 		try {
 			$oObject->DBUpdate();
 
@@ -351,6 +368,11 @@ class ObjectUpdate extends AbstractMCPTool implements PortalAware
 				+ WriteOutcome::LinksKept($class, array_keys($aValidatedValues)));
 		} catch (\Throwable $e) {
 			throw ToolRefusal::Because(ErrorReport::OpaqueFailure("Failed to update {$class}::{$id}", $e));
+		} finally {
+			// iTop clears the pending values once the row is written, so a failure after that is still said.
+			if ($oObject->ListChanges() === []) {
+				WriteSummary::NoteUpdate($class, $id, $aPending);
+			}
 		}
 	}
 }

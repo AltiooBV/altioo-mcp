@@ -48,6 +48,12 @@
 # module in extensions/, write the response file, and check afterwards that the
 # module is actually installed.
 #
+# Set ITOP_PROFILE=itil to install the ITIL options - user requests, incidents, the portal and
+# the ITIL change management - in place of the simple ticket and change management
+# installation.xml defaults to. The portal then shows a second kind of ticket, and a change has
+# a supervisor and a manager, which some tests need (tools/ci/never-skip.txt).
+# Anything else, or nothing, is the default install.
+#
 # Set PACK_SRC to a tool pack's directory (doc/example-pack) to install it beside
 # the module, the way its README tells a pack author to: copied under
 # extensions/, its module.*.php.tpl renamed, `composer package` run in it. The
@@ -62,6 +68,7 @@
 # Usage: ITOP_ZIP_URL=... tools/ci/install-itop.sh
 #        ITOP_ZIP_URL=... DRY_RUN_ONLY=1 tools/ci/install-itop.sh
 #        ITOP_ZIP_URL=... PACK_SRC=doc/example-pack tools/ci/install-itop.sh
+#        ITOP_ZIP_URL=... ITOP_PROFILE=itil tools/ci/install-itop.sh
 #
 # @copyright   Copyright (C) 2026 Altioo
 # @license     https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
@@ -92,6 +99,14 @@ export DB_HOST DB_PORT DB_NAME DB_USER DB_PWD
 # to be present and syntactically sane, because the response file is the same
 # one a real install uses - which is the point of running the same script.
 DRY_RUN_ONLY="${DRY_RUN_ONLY:-}"
+
+ITOP_PROFILE="${ITOP_PROFILE:-default}"
+case "$ITOP_PROFILE" in
+  default) PROFILE_MODULES= ;;
+  # What has to be in the computed list, or the install is not the one asked for.
+  itil)    PROFILE_MODULES='itop-request-mgmt-itil itop-incident-mgmt-itil itop-change-mgmt-itil' ;;
+  *)       echo "::error::ITOP_PROFILE is 'default' or 'itil', not '$ITOP_PROFILE'"; exit 1 ;;
+esac
 
 # The pack's module code is its file name, as the setup reads it: a pack ships
 # no extension.xml, and the module file is a .tpl until it is placed.
@@ -191,6 +206,12 @@ if [ -n "${EXTRA_EXTENSIONS_DIR:-}" ]; then
 fi
 
 echo "::group::Unattended install"
+INSTALLATION_XML="$ITOP_DIR/datamodels/2.x/installation.xml"
+if [ "$ITOP_PROFILE" = itil ]; then
+  php "$(dirname "${BASH_SOURCE[0]}")/itil-installation.php" "$INSTALLATION_XML" "$ITOP_DIR/ci-installation-itil.xml"
+  INSTALLATION_XML="$ITOP_DIR/ci-installation-itil.xml"
+fi
+
 # No <selected_extensions>, which means the default choices from
 # installation.xml. Two things follow from that, both wanted.
 #
@@ -259,7 +280,7 @@ rm -rf "$ITOP_DIR/data/.maintenance" "$ITOP_DIR/data/.readonly"
 # the database rather than from here.
 php "$ITOP_DIR/setup/unattended-install/unattended-install.php" \
   --param-file="$RESPONSE_FILE" \
-  --installation_xml="$ITOP_DIR/datamodels/2.x/installation.xml" \
+  --installation_xml="$INSTALLATION_XML" \
   --install=0 \
   > "$ITOP_DIR/ci-dryrun.log" 2>&1 \
   || { echo "::error::the setup refused the run before installing anything"; cat "$ITOP_DIR/ci-dryrun.log"; exit 1; }
@@ -270,7 +291,7 @@ php "$ITOP_DIR/setup/unattended-install/unattended-install.php" \
 # whole rather than the single line after the heading, and split on both commas
 # and newlines. The field is then matched whole: a substring test would be
 # satisfied by any module whose name merely starts the same way.
-for CODE in "$MODULE_CODE" $PACK_CODE $EXTRA_CODES; do
+for CODE in "$MODULE_CODE" $PACK_CODE $PROFILE_MODULES $EXTRA_CODES; do
   if ! awk '/^(Computed modules to install|Modules to install)/{f=1} f{print} f&&/^[[:space:]]*$/{f=0}' \
          "$ITOP_DIR/ci-dryrun.log" \
        | tr ',' '\n' | tr -d '[:blank:]' | grep -qx "$CODE"; then
@@ -292,7 +313,7 @@ fi
 set +e
 php "$ITOP_DIR/setup/unattended-install/unattended-install.php" \
   --param-file="$RESPONSE_FILE" \
-  --installation_xml="$ITOP_DIR/datamodels/2.x/installation.xml" \
+  --installation_xml="$INSTALLATION_XML" \
   --clean=1 \
   2>&1 | tee "$ITOP_DIR/ci-install.log"
 INSTALL_RC=${PIPESTATUS[0]}

@@ -1,5 +1,8 @@
 <?php
 //
+// @copyright Copyright (C) 2026 Acme
+// @license   https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
+//
 // iTop module definition file — RENAME THIS to module.acme-servicedesk.php
 //
 // It ships with a .tpl suffix on purpose. iTop's setup walks every directory

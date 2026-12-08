@@ -16,6 +16,7 @@ use Altioo\iTop\Extension\MCP\Core\Tools\ObjectCreate;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectDelete;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectUpdate;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessPolicy;
+use Altioo\iTop\Extension\MCP\Service\Rights\AttachmentReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\ChangeLogReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Rights\ServedAccess;
@@ -237,7 +238,7 @@ class WriteToolsServedWhereUsableTest extends ItopDataTestCaseAlias
 	{
 		$sUnreadable = null;
 		foreach (MetaModel::GetClasses() as $sClass) {
-			if (MetaModel::IsAbstract($sClass) || !ExclusionPolicy::Serves($sClass) || ChangeLogReservation::IsReserved($sClass) || !MetaModel::HasCategory($sClass, 'bizmodel')) {
+			if (MetaModel::IsAbstract($sClass) || !ExclusionPolicy::Serves($sClass) || ChangeLogReservation::IsReserved($sClass) || AttachmentReservation::IsReserved($sClass) || !MetaModel::HasCategory($sClass, 'bizmodel')) {
 				continue;
 			}
 			if (!UserRights::IsActionAllowed($sClass, UR_ACTION_READ)) {
@@ -497,7 +498,7 @@ class WriteToolsServedWhereUsableTest extends ItopDataTestCaseAlias
 			}
 			$sReadable = null;
 			foreach (MetaModel::GetClasses() as $sClass) {
-				if (!MetaModel::IsAbstract($sClass) && ExclusionPolicy::Serves($sClass) && !ChangeLogReservation::IsReserved($sClass) && MetaModel::HasCategory($sClass, 'bizmodel') && UserRights::IsActionAllowed($sClass, UR_ACTION_READ)) {
+				if (!MetaModel::IsAbstract($sClass) && ExclusionPolicy::Serves($sClass) && !ChangeLogReservation::IsReserved($sClass) && !AttachmentReservation::IsReserved($sClass) && MetaModel::HasCategory($sClass, 'bizmodel') && UserRights::IsActionAllowed($sClass, UR_ACTION_READ)) {
 					$sReadable = $sClass;
 					break;
 				}

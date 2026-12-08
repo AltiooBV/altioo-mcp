@@ -129,6 +129,10 @@ the [README](../README.md#what-the-install-changes):
 scope can only ever make a credential *narrower* than its owner, never wider; the instance
 capability grading (`mcp_capabilities` / `mcp_read_only`) and the toolset filter; and iTop's own
 `UserRights`, checked per class, per object, per attribute and per stimulus inside every tool.
+For attachments in console mode the right asked on a removal is the one to change the object the
+file is on, **not the delete right on `Attachment`**, and the tools that write objects refuse that
+class (README, [Granting access](../README.md#granting-access);
+[ADR 0026](adr/0026-whoever-may-edit-the-host-may-remove-its-attachment.md)).
 On top of all of these, the classes and attributes an operator lists in `mcp_excluded_classes` and
 `mcp_excluded_attributes` are absent on every route, in both modes, whatever the caller's rights,
 and a setting that cannot be honoured stops the endpoint rather than serving around it (ADR 0012). The only

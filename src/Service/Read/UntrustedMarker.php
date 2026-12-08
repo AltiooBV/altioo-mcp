@@ -131,7 +131,29 @@ final class UntrustedMarker
 			}
 		}
 
+		// The files the portal lists beside an object (PortalAccess::AttachmentsOf()) are named by whoever uploaded them: a
+		// requester or an agent chose each `filename` (review 2026-11-27, R27-HA-3). The console lists none in a read, and a
+		// class with an attribute of that name has been judged by the loop above.
+		if (!in_array('attachments', $aFields, true) && self::listsNamedFiles($aData['attachments'] ?? null)) {
+			$aFields[] = 'attachments';
+		}
+
 		return $aFields;
+	}
+
+	/** Whether this is a list of files, at least one of which has a name. */
+	private static function listsNamedFiles(mixed $mAttachments): bool
+	{
+		if (!is_array($mAttachments)) {
+			return false;
+		}
+		foreach ($mAttachments as $aAttachment) {
+			if (is_array($aAttachment) && is_string($aAttachment['filename'] ?? null) && $aAttachment['filename'] !== '') {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**

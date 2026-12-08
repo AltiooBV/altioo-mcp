@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Altioo\iTop\Extension\MCP\Controller\Gate;
 
 use Altioo\iTop\Extension\MCP\Exception\MCPAuthException;
+use Altioo\iTop\Extension\MCP\Helper\ErrorReport;
 use Altioo\iTop\Extension\MCP\Helper\MCPHttp;
 use Altioo\iTop\Extension\MCP\Model\MCPResult;
 use ExecutionKPI;
@@ -55,6 +56,18 @@ final class CredentialPresentedGate implements iGate
 	public function Check(ExecutionKPI $oKPI): bool
 	{
 		MCPHttp::PromoteBearerToAuthToken();
+
+		// A token no token login can read is refused here, in the words of one iTop did not know, so that the
+		// warning authent-token raises on it never runs (review 2026-11-27, R27-RT-1). Neither value is logged.
+		if (MCPHttp::CarriesAnUnreadableToken()) {
+			ErrorReport::Log('Refused an MCP request whose token is not in a form authent-token can read, before the login.');
+
+			throw new MCPAuthException(
+				'The token was not accepted: it is not in the form this instance issues. Refresh it, or connect again.',
+				MCPResult::UNAUTHORIZED,
+				'invalid_token'
+			);
+		}
 
 		if (MCPHttp::CarriesACredential()) {
 			return true;

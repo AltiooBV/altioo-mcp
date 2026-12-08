@@ -16,6 +16,7 @@ use Altioo\iTop\Extension\MCP\Service\Read\ObjectQuery;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessGrants;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Rights\WriteCap;
+use Altioo\iTop\Extension\MCP\Service\Audit\WriteSummary;
 use Altioo\iTop\Extension\MCP\Service\Write\DryRun;
 use Altioo\iTop\Extension\MCP\Service\Write\DeletionCascade;
 use Altioo\iTop\Extension\MCP\Service\Write\WriteOutcome;
@@ -216,8 +217,13 @@ class ObjectBulkDelete extends AbstractBulkTool
 					$sHostRefusal = 'The object this attachment belongs to was not found.';
 				} elseif (UserRights::IsActionAllowed(get_class($oAttachmentHost), UR_ACTION_MODIFY, $oHostSet) !== UR_ALLOWED_YES) {
 					$sHostRefusal = 'Access denied: cannot edit the object this attachment belongs to, so cannot remove its attachments.';
+				} elseif (class_exists('AttachmentPlugIn') && !method_exists('AttachmentPlugIn', 'IsReadonlyState')) {
+					// The question the console asks before it lets a file go from a frozen object (closed tickets by default) is no
+					// longer there to ask. Skipping it would make every frozen object's files removable, so nothing is removed until
+					// this extension is updated for the iTop installed (review 2026-11-27, R27-CF-1; ADR 0026, Amendment 2).
+					$sHostRefusal = 'Attachments cannot be removed here: this iTop\'s attachments module no longer offers the check that freezes the files of a closed object, which this endpoint asks before removing one. Remove it in the console, or update this extension.';
 				} elseif ($oAttachmentHost->IsReadOnly()
-					|| (class_exists('AttachmentPlugIn') && method_exists('AttachmentPlugIn', 'IsReadonlyState')
+					|| (class_exists('AttachmentPlugIn')
 						&& \AttachmentPlugIn::IsReadonlyState($oAttachmentHost, $oAttachmentHost->GetState(), \AttachmentPlugIn::ENUM_GUI_BACKOFFICE))) {
 					$sHostRefusal = 'The object this attachment belongs to is read-only in its current state, so its attachments cannot be removed.';
 				}
@@ -263,10 +269,23 @@ class ObjectBulkDelete extends AbstractBulkTool
 			try {
 				$oPlan = new DeletionPlan();
 				$oObject->DBDelete($oPlan);
+				// What was removed, for the audit row: an attachment counts as the object it belonged to (ADR 0019).
 				if ($oAttachmentHost !== null) {
+					WriteSummary::Note(get_class($oAttachmentHost), $oAttachmentHost->GetKey(), WriteSummary::DETACHED);
 					DeletionCascade::AttachmentRemoved($oAttachmentHost, $sRemovedFile);
+				} else {
+					WriteSummary::NoteDeletion($oPlan);
 				}
 			} catch (\Throwable $e) {
+				// A row that is gone all the same is a write that happened.
+				if (WriteOutcome::IsGone($sClass, $iId)) {
+					if ($oAttachmentHost !== null) {
+						WriteSummary::Note(get_class($oAttachmentHost), $oAttachmentHost->GetKey(), WriteSummary::DETACHED);
+					} else {
+						WriteSummary::Note($sClass, $iId, WriteSummary::DELETED);
+					}
+				}
+
 				// CheckToDelete() above already reported everything the caller
 				// could act on, with the plan's own wording.
 				return self::outcome($iId, $iRow, false, ErrorReport::OpaqueFailure("{$sClass}::{$iId} could not be deleted", $e));

@@ -339,6 +339,36 @@ class ObjectAccess
 		return $aMandatory;
 	}
 
+	/**
+	 * Of the attributes a transition makes mandatory (its target state's and the ones it flags itself), those this mode asks the caller to have filled
+	 * before it applies the stimulus (doc/adr/0004, Amendment 2). On the console, every one given. Asked of the object
+	 * before the caller's values are set, as a form is built from the object as it stands.
+	 *
+	 * @param array<int, string> $aAmong
+	 *
+	 * @return array<int, string>
+	 *
+	 * @since 2.2.0
+	 */
+	public function MandatoryForStimulus(DBObject $oObject, string $sStimulus, array $aAmong): array
+	{
+		return $aAmong;
+	}
+
+	/**
+	 * The case logs this mode makes the caller write a new entry in before it applies a stimulus: on the console none, on
+	 * the portal those its transition form flags must-change and lets the user write (a stock reopen asks for a comment).
+	 * Asked of the form and not of the object: a new entry is what is asked, whatever the log already holds.
+	 *
+	 * @return array<int, string>
+	 *
+	 * @since 2.2.0
+	 */
+	public function MustChangeForStimulus(DBObject $oObject, string $sStimulus): array
+	{
+		return [];
+	}
+
 	/** Why this mode refuses a change to the object UserRights allows, or null. */
 	public function RefusalToChange(DBObject $oObject): ?string
 	{

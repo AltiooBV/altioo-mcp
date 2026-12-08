@@ -17,6 +17,7 @@ use Altioo\iTop\Extension\MCP\Service\Read\ObjectQuery;
 use Altioo\iTop\Extension\MCP\Service\Read\ObjectGrades;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessGrants;
 use Altioo\iTop\Extension\MCP\Service\Rights\WriteCap;
+use Altioo\iTop\Extension\MCP\Service\Audit\WriteSummary;
 use Altioo\iTop\Extension\MCP\Service\Rights\ChangeLogReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Write\DryRun;
@@ -232,8 +233,13 @@ class ObjectDelete extends AbstractMCPTool
 					$sHostRefusal = 'The object this attachment belongs to was not found.';
 				} elseif (UserRights::IsActionAllowed(get_class($oAttachmentHost), UR_ACTION_MODIFY, $oHostSet) !== UR_ALLOWED_YES) {
 					$sHostRefusal = 'Access denied: cannot edit the object this attachment belongs to, so cannot remove its attachments.';
+				} elseif (class_exists('AttachmentPlugIn') && !method_exists('AttachmentPlugIn', 'IsReadonlyState')) {
+					// The question the console asks before it lets a file go from a frozen object (closed tickets by default) is no
+					// longer there to ask. Skipping it would make every frozen object's files removable, so nothing is removed until
+					// this extension is updated for the iTop installed (review 2026-11-27, R27-CF-1; ADR 0026, Amendment 2).
+					$sHostRefusal = 'Attachments cannot be removed here: this iTop\'s attachments module no longer offers the check that freezes the files of a closed object, which this endpoint asks before removing one. Remove it in the console, or update this extension.';
 				} elseif ($oAttachmentHost->IsReadOnly()
-					|| (class_exists('AttachmentPlugIn') && method_exists('AttachmentPlugIn', 'IsReadonlyState')
+					|| (class_exists('AttachmentPlugIn')
 						&& \AttachmentPlugIn::IsReadonlyState($oAttachmentHost, $oAttachmentHost->GetState(), \AttachmentPlugIn::ENUM_GUI_BACKOFFICE))) {
 					$sHostRefusal = 'The object this attachment belongs to is read-only in its current state, so its attachments cannot be removed.';
 				}
@@ -293,8 +299,12 @@ class ObjectDelete extends AbstractMCPTool
 			try {
 				$oDeletionPlan = new DeletionPlan();
 				$oObject->DBDelete($oDeletionPlan);
+				// What was removed, for the audit row: an attachment counts as the object it belonged to (ADR 0019).
 				if ($oAttachmentHost !== null) {
+					WriteSummary::Note(get_class($oAttachmentHost), $oAttachmentHost->GetKey(), WriteSummary::DETACHED);
 					DeletionCascade::AttachmentRemoved($oAttachmentHost, $sRemovedFile);
+				} else {
+					WriteSummary::NoteDeletion($oDeletionPlan);
 				}
 			} catch (\Throwable $e) {
 				// A throw here does not mean the row is still there. DBDelete()
@@ -312,6 +322,11 @@ class ObjectDelete extends AbstractMCPTool
 				// opposite mistake says a thing is gone when it is not.
 				if (!WriteOutcome::IsGone($class, $id)) {
 					throw ToolRefusal::Because(ErrorReport::OpaqueFailure("Failed to delete {$class}::{$id}", $e));
+				}
+				if ($oAttachmentHost !== null) {
+					WriteSummary::Note(get_class($oAttachmentHost), $oAttachmentHost->GetKey(), WriteSummary::DETACHED);
+				} else {
+					WriteSummary::Note($class, $id, WriteSummary::DELETED);
 				}
 
 				$aPlan = DeletionCascade::SerializeDeletionPlan($oDeletionPlan, $class, $id, $aPlanNames);

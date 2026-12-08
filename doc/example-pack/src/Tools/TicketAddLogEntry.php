@@ -12,6 +12,7 @@ use Altioo\iTop\Extension\MCP\Api\AbstractMCPTool;
 use Altioo\iTop\Extension\MCP\Api\ChangeTracking;
 use Altioo\iTop\Extension\MCP\Api\ToolOutput;
 use Altioo\iTop\Extension\MCP\Helper\ClassRefusal;
+use Altioo\iTop\Extension\MCP\Service\Audit\WriteSummary;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Read\ObjectQuery;
 use Altioo\iTop\Extension\MCP\Service\Rights\WriteCap;
@@ -235,7 +236,13 @@ class TicketAddLogEntry extends AbstractMCPTool
 			// it and the caller's reason goes to the audit row.
 			ChangeTracking::Explain($comment);
 
+			// What the write changes, taken before it: DBUpdate() empties the list.
+			$aChanged = array_keys($oTicket->ListChanges());
 			$oTicket->DBUpdate();
+			// Said once it is committed, and never for a dry run: iTop keeps no history of some writes, and the audit row, the
+			// activity list and the cap count them only when the tool says so (ADR 0019, Amendment 1). For a ticket, whose
+			// change iTop records, it counts nothing twice. ElementContract warns about a write tool that never says it.
+			WriteSummary::NoteUpdate('UserRequest', $id, $aChanged);
 		}
 
 		// StructuredWrite() adds forced_by_credential and forced_reason to the answer, so a caller whose credential

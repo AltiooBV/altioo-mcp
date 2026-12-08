@@ -827,6 +827,41 @@ final class PortalAccess extends ObjectAccess
 	}
 
 	/**
+	 * Those the portal's transition form lets the user set (it adds an empty mandatory field its definition leaves out).
+	 * One it hides or shows read only is not one: the portal applies the transition with such a field empty (iTop checks
+	 * only the values the user sent), and no refusal names it (doc/adr/0004, Amendment 2).
+	 */
+	#[\Override]
+	public function MandatoryForStimulus(DBObject $oObject, string $sStimulus, array $aAmong): array
+	{
+		if ($aAmong === []) {
+			return [];
+		}
+		$sClass = get_class($oObject);
+
+		return array_values(array_intersect($aAmong, self::Settable($sClass, $this->oPolicy->TransitionFields($sClass, $sStimulus, $oObject))));
+	}
+
+	/**
+	 * The case logs the portal's transition form flags must-change and lets the user write: its form makes such a field
+	 * mandatory, so that a reopen asks for a comment, and an assistant is asked for the same. Only a case log: iTop's form
+	 * field implements must-change for nothing else. A server-side check the portal does not make (it validates only what
+	 * the user changed), so this is what the form asks and not what the portal's kernel enforces.
+	 */
+	#[\Override]
+	public function MustChangeForStimulus(DBObject $oObject, string $sStimulus): array
+	{
+		$sClass = get_class($oObject);
+		$aFlags = $this->oPolicy->TransitionFields($sClass, $sStimulus, $oObject);
+
+		return array_values(array_filter(
+			self::Settable($sClass, $aFlags),
+			static fn (string $sAttCode): bool => ($aFlags[$sAttCode] & OPT_ATT_MUSTCHANGE) !== 0
+				&& MetaModel::GetAttributeDef($sClass, $sAttCode) instanceof \AttributeCaseLog
+		));
+	}
+
+	/**
 	 * A field the portal's edit form does not leave settable - or, for a
 	 * transition, one its transition form does not leave editable either. Named,
 	 * each with why, before any value is converted: a field the form hides or

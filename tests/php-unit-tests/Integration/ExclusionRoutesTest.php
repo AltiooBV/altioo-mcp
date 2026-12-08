@@ -289,6 +289,7 @@ class ExclusionRoutesTest extends ItopDataTestCaseAlias
 			ObjectCreate::execute('Person', ['name' => 'N', 'first_name' => 'F'], false);
 			$this->fail('created');
 		} catch (ToolCallException $e) {
+			$this->assertStringContainsString(ExclusionSettings::SETTING_CLASSES, $e->getMessage());
 			$this->assertStringContainsString(ExclusionSettings::SETTING_ATTRIBUTES, $e->getMessage());
 			$this->assertStringNotContainsString('org_id', $e->getMessage());
 		}

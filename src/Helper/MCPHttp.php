@@ -48,6 +48,16 @@ final class MCPHttp
 	private const BEARER_PREFIX = 'Bearer ';
 
 	/**
+	 * The shortest a token authent-token issued can be once decoded: what it hides is `<id>:<class>:<8 random bytes>`, at
+	 * least 20 bytes, and no cipher it can be configured with returns less than it was given, so 16 (one block) is a floor
+	 * a real token is far above (iTop 3.2.3-3 on Sodium: 88 bytes) and a word is far below.
+	 */
+	private const TOKEN_MIN_BYTES = 16;
+
+	/** The longest, in characters: a real one is a hundred and some, and this is where a bearer stops being one. */
+	private const TOKEN_MAX_CHARACTERS = 1024;
+
+	/**
 	 * The one media type a JSON-RPC POST may carry.
 	 *
 	 * Not a formality: the three types a browser can send from a form or from
@@ -240,6 +250,48 @@ final class MCPHttp
 		}
 
 		return false;
+	}
+
+	/**
+	 * Whether the credential this request presented is a token that authent-token could not possibly read.
+	 *
+	 * authent-token tries every token as base64 and, when that does not give a token, as hexadecimal: its
+	 * `hex2bin()` raises a warning on anything that is not. With `display_errors` on, that warning is the response -
+	 * a 200 in HTML naming iTop's install path, with a session cookie - and with it off it is one line in the PHP log
+	 * per request (review 2026-11-27, R27-RT-1). A caller that brought `Bearer nope` is refused here, before the login,
+	 * with the 401 a token iTop did not know gets.
+	 *
+	 * This reads the form and nothing else. A token is encrypted by iTop's library of the moment (iTop 3.2 and 3.3: a
+	 * base64 text, itself base64 of what the library wrote; before that, hexadecimal), so what can be said without the
+	 * key is: it is base64, it is not shorter than one block of any cipher, and it is not longer than a token of any
+	 * of them. A string of that shape that iTop never issued, or one that was revoked or cut short, still
+	 * reaches authent-token and is refused there, warning and all: only iTop can tell those apart.
+	 *
+	 * Call after PromoteBearerToAuthToken(): it reads the credential that method captured.
+	 *
+	 * @since 2.2.0
+	 */
+	public static function CarriesAnUnreadableToken(): bool
+	{
+		return self::$sAuthToken !== null && !self::IsReadableToken(self::$sAuthToken);
+	}
+
+	/**
+	 * Whether a token has the form authent-token can read - see CarriesAnUnreadableToken().
+	 *
+	 * @since 2.2.0
+	 */
+	public static function IsReadableToken(string $sToken): bool
+	{
+		if ($sToken === '' || strlen($sToken) > self::TOKEN_MAX_CHARACTERS) {
+			return false;
+		}
+
+		// Its first reading, the same function with the same flag. Hexadecimal is inside base64's alphabet and PHP does
+		// not insist on the padding, so a legacy token passes here too, and what this refuses is what neither can read.
+		$sDecoded = base64_decode($sToken, true);
+
+		return $sDecoded !== false && strlen($sDecoded) >= self::TOKEN_MIN_BYTES;
 	}
 
 	/** The Auth-Token header as it arrived, or null when there is none. */
