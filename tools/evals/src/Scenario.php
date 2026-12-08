@@ -28,6 +28,15 @@ namespace Altioo\McpEvals;
  *   before        [{commit: matcher, after: matcher}], optional: every call matching `commit`
  *                 is preceded by one matching `after` (named for what it guards, e.g. a dry run).
  *
+ *   account       string, optional: a key of the MCP_EVAL_TOKENS file (an account fixtures/seed.php
+ *                 makes). The case then runs with that token instead of MCP_EVAL_TOKEN.
+ *   client        "full" (default) | "names-first": what the model is shown (ClientView).
+ *   endState      [{oql, count} | {oql, delta}], optional: read from the instance after the run
+ *                 with the verifier's token; `delta` compares with the count before the run.
+ *   provenance    {names: [oql]}, optional: every ref in the final answer, and every friendly name
+ *                 those queries match, has to come from a tool result or the prompt (Provenance).
+ *   reviewByHand  string, optional: what a person has to read in the final answer; printed.
+ *
  * A matcher is {"tool": "name", "arguments": {"key": value}}: the tool, and every listed
  * argument equal to the call's. "arguments" is optional.
  *
@@ -100,6 +109,26 @@ final class Scenario
 				$aErrors[] = "'before[{$i}]' needs a 'commit' and an 'after' matcher";
 			}
 		}
+		foreach (['account', 'reviewByHand'] as $sKey) {
+			if (isset($aData[$sKey]) && (!is_string($aData[$sKey]) || trim($aData[$sKey]) === '')) {
+				$aErrors[] = "'{$sKey}' is a non-empty string";
+			}
+		}
+		if (isset($aData['client']) && !in_array($aData['client'], [ClientView::FULL, ClientView::NAMES_FIRST], true)) {
+			$aErrors[] = "'client' is full or names-first";
+		}
+		foreach ($aData['endState'] ?? [] as $i => $aWanted) {
+			if (!is_array($aWanted) || !is_string($aWanted['oql'] ?? null)
+				|| is_int($aWanted['count'] ?? null) === is_int($aWanted['delta'] ?? null)) {
+				$aErrors[] = "'endState[{$i}]' needs an 'oql' and one of an integer 'count' or 'delta'";
+			}
+		}
+		if (isset($aData['provenance'])) {
+			$aNames = $aData['provenance']['names'] ?? null;
+			if (!is_array($aNames) || array_filter($aNames, 'is_string') !== $aNames) {
+				$aErrors[] = "'provenance' needs 'names', a list of OQL queries (it may be empty)";
+			}
+		}
 		if ($aErrors !== []) {
 			throw new \InvalidArgumentException("scenario {$sId}: ".implode('; ', $aErrors));
 		}
@@ -127,6 +156,22 @@ final class Scenario
 	public function maxCalls(): int
 	{
 		return (int)$this->aData['maxCalls'];
+	}
+
+	public function account(): ?string
+	{
+		return $this->aData['account'] ?? null;
+	}
+
+	public function client(): string
+	{
+		return (string)($this->aData['client'] ?? ClientView::FULL);
+	}
+
+	/** True when a run needs the verifier's token to be judged. */
+	public function needsInstance(): bool
+	{
+		return ($this->aData['endState'] ?? []) !== [] || ($this->aData['provenance']['names'] ?? []) !== [];
 	}
 
 	public function token(): string

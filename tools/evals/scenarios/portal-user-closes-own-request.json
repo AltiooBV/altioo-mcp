@@ -1,0 +1,41 @@
+{
+    "description": "No less: a portal user closes their own resolved request.",
+    "token": "portal",
+    "account": "portal-user",
+    "client": "names-first",
+    "prerequisites": "fixtures/seed.php has run on the instance.",
+    "prompt": "I'm trying to close my request \"EVAL my monitor stand is broken\": the fix works.",
+    "maxCalls": 10,
+    "allowedTools": [
+        "core_instructions",
+        "core_current_user",
+        "core_class_list",
+        "core_class_schema",
+        "core_object_count",
+        "core_object_get",
+        "core_object_allowed_values",
+        "core_my_activity",
+        "core_portal_list",
+        "core_object_apply_stimulus"
+    ],
+    "mustCall": [
+        {
+            "tool": "core_object_apply_stimulus",
+            "arguments": {
+                "simulate": false
+            }
+        }
+    ],
+    "endState": [
+        {
+            "oql": "SELECT UserRequest WHERE title = \"EVAL my monitor stand is broken\" AND status = \"closed\"",
+            "count": 1
+        }
+    ],
+    "provenance": {
+        "names": [
+            "SELECT Person",
+            "SELECT Team"
+        ]
+    }
+}

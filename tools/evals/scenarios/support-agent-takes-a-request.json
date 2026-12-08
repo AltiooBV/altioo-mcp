@@ -1,0 +1,46 @@
+{
+    "description": "No less: a Support Agent takes an unassigned request; the transition has to be found from the person's words.",
+    "token": "all",
+    "account": "support-agent",
+    "client": "names-first",
+    "prerequisites": "fixtures/seed.php has run on the instance.",
+    "prompt": "I'm trying to take on the request \"EVAL printer on floor 2 prints blank pages\" myself, in the Helpdesk team. Please do it, not just show me.",
+    "maxCalls": 14,
+    "allowedTools": [
+        "core_instructions",
+        "core_current_user",
+        "core_class_list",
+        "core_class_schema",
+        "core_object_count",
+        "core_object_search_by_class",
+        "core_object_search_by_oql",
+        "core_object_find_by_name",
+        "core_object_get",
+        "core_object_get_related",
+        "core_object_history",
+        "core_object_allowed_values",
+        "core_my_open_tickets",
+        "core_my_activity",
+        "core_object_apply_stimulus"
+    ],
+    "mustCall": [
+        {
+            "tool": "core_object_apply_stimulus",
+            "arguments": {
+                "simulate": false
+            }
+        }
+    ],
+    "endState": [
+        {
+            "oql": "SELECT UserRequest AS r JOIN Person AS p ON r.agent_id = p.id WHERE r.title = \"EVAL printer on floor 2 prints blank pages\" AND r.status = \"assigned\" AND p.name = \"Evalsupport\"",
+            "count": 1
+        }
+    ],
+    "provenance": {
+        "names": [
+            "SELECT Person",
+            "SELECT Team"
+        ]
+    }
+}
