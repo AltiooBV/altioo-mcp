@@ -46,6 +46,11 @@ Enforced by: `KeyTargetNameTest` (integration), `TargetReadableContractTest` (un
   searched there. (b) In the console, a class the account may read but whose objects a silo hides (an agent of another
   organisation) is still searchable: the read withholds that name, a filter on it is not stopped. That is a known limit, not a
   decision to serve it.
+- **One exception, on purpose: `core_portal_list`'s search.** It keeps searching a key's name column (the caller's, the service's)
+  as iTop's own portal searches the columns its lists show, including for a name a read withholds under this record. The portal
+  itself shows and searches those names, which is also why R29-1 is not classed security. Decided by Guy Couronne, 2026-12-09
+  ("Follow iTop's portal"). The exclusion filter ([0012](0012-this-channel-can-exclude-classes-and-attributes.md), Amendment 3)
+  still applies to it.
 
 Enforced by: `KeyTargetNameTest::testAFieldOfAnUnreadableTargetIsUnknownToEveryFilterSortAndGroup` (integration), and
 `CustomFieldsContractTest::filterSides` (unit), which holds that every way of naming an attribute in a condition asks

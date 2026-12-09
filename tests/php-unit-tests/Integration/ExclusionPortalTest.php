@@ -118,10 +118,7 @@ class ExclusionPortalTest extends ItopDataTestCaseAlias
 	/** A column a list shows is excluded: no cell, no column, and a word that is only in it finds nothing. */
 	public function testAnExcludedColumnIsNotShownNorSearchedByAPortalList(): void
 	{
-		// R29-1 (doc/adr/0030, Amendment 1): the name of a key's target is not a column a portal search looks in, because a row
-		// shows it only where the portal shows the target and a match is a question about the name. The caller's name finds nothing,
-		// excluded or not.
-		$this->assertSame([], ToolOutput::Decode(PortalList::execute(self::ONGOING, '', 0, self::CALLER))['objects'] ?? [], 'a portal search matched a key\'s target by its name');
+		$this->assertNotSame([], ToolOutput::Decode(PortalList::execute(self::ONGOING, '', 0, self::CALLER))['objects'] ?? [], 'the control: the caller\'s name finds the request');
 
 		$this->exclude([], ['UserRequest' => ['caller_id']]);
 

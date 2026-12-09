@@ -14,7 +14,6 @@ use Altioo\iTop\Extension\MCP\Service\Portal\PortalBricks;
 use Altioo\iTop\Extension\MCP\Service\Portal\PortalPolicy;
 use Altioo\iTop\Extension\MCP\Service\Portal\PortalRows;
 use Altioo\iTop\Extension\MCP\Service\Read\UntrustedMarker;
-use Altioo\iTop\Extension\MCP\Service\Read\ObjectSerializer;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionSearches;
 use DBObjectSet;
@@ -228,10 +227,9 @@ class PortalList extends AbstractPortalTool
 			$aAttCodes,
 			// Nor a name an exclusion reaches (doc/adr/0012, Amendment 3): a search over it is a search of what it quotes.
 			static fn (string $sAttCode): bool => MetaModel::IsValidAttCode($sClass, $sAttCode) && !ExclusionPolicy::ExcludesAttribute($sClass, $sAttCode)
-				// Nor the name of a key's target, which a row shows only where the portal shows the target: a search that
-				// matches it is a question about a name the row withholds (R29-1, doc/adr/0030, Amendment 1).
-				&& !ObjectSerializer::IsUnsearchable(MetaModel::GetAttributeDef($sClass, $sAttCode), $sClass)
 		)));
+		// A key's name stays a column the search looks in, as iTop's own portal searches the columns its lists show, a name
+		// the read withholds included (doc/adr/0030, Amendment 1; decided by Guy Couronne, 2026-12-09).
 		if ($aAttCodes === []) {
 			throw ToolRefusal::Because('This list shows no column a search can look in.');
 		}
