@@ -169,11 +169,32 @@ final class PortalDescription
 		}
 
 		foreach (self::offeredClasses($oPolicy) as $sClass) {
-			if ($oPolicy->WriteSet($sClass) === null) {
+			// Cheap answers first: this is asked on every request, and building a class's write set is not cheap.
+			if (UserRights::IsActionAllowed($sClass, UR_ACTION_MODIFY) === UR_ALLOWED_NO) {
 				continue;
 			}
-			if ($oPolicy->Stimuli($sClass) !== []) {
+			$bStimulus = false;
+			foreach (MetaModel::EnumStimuli($sClass) as $oStimulus) {
+				if ($oStimulus instanceof \StimulusUserAction) {
+					$bStimulus = true;
+					break;
+				}
+			}
+			$bKey = false;
+			foreach (MetaModel::ListAttributeDefs($sClass) as $oAttDef) {
+				if ($oAttDef->IsExternalKey()) {
+					$bKey = true;
+					break;
+				}
+			}
+			if (!$bStimulus && !$bKey) {
+				continue;
+			}
+			if ($bStimulus && $oPolicy->Stimuli($sClass) !== []) {
 				return true;
+			}
+			if (!$bKey || $oPolicy->WriteSet($sClass) === null) {
+				continue;
 			}
 			foreach (PortalAccess::Settable($sClass, $oPolicy->Fields($sClass, PortalPolicy::MODE_EDIT)) as $sAttCode) {
 				if (MetaModel::IsValidAttCode($sClass, $sAttCode) && MetaModel::GetAttributeDef($sClass, $sAttCode)->IsExternalKey()) {

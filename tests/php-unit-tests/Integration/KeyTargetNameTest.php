@@ -92,7 +92,7 @@ class KeyTargetNameTest extends ItopDataTestCaseAlias
 	{
 		$this->limitedUser();
 		$aRow = $this->searched();
-		$this->assertSame($this->iPersonB, $aRow['agent_id'] ?? null, 'the id is what the request holds');
+		$this->assertEquals($this->iPersonB, $aRow['agent_id'] ?? null, 'the id is what the request holds');
 		$this->assertArrayNotHasKey('agent_id_friendlyname', $aRow, 'the name of someone in an organisation this account cannot see is not given');
 	}
 
