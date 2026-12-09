@@ -10,6 +10,11 @@
  * Run it on two releases and diff the output; run it on a release and compare
  * the hash of a tool with the hash of what a connection returns.
  *
+ * Each definition is the object `tools/list` serves, member for member: a key the server omits
+ * (an `outputSchema` a tool does not declare) is omitted here, not stored as null, so the digest
+ * of a tool taken exactly as a connection returns it, run through the `digest` recipe below, is
+ * the digest printed here.
+ *
  * Needs no iTop, no database and no network: the tools are plain classes and
  * the unit suite (ContextBudgetTest) instantiates them the same way. Needs
  * vendor/ (the MCP SDK's ToolAnnotations), so `composer install` first.
@@ -39,6 +44,8 @@
  */
 
 declare(strict_types=1);
+
+use Mcp\Schema\Tool;
 
 $sRoot = dirname(__DIR__);
 
@@ -91,15 +98,21 @@ foreach (glob($sRoot.'/src/Core/Tools/*.php') ?: [] as $sFile) {
 	$sClass = 'Altioo\\iTop\\Extension\\MCP\\Core\\Tools\\'.$sShort;
 	$oTool = new $sClass();
 
-	$aDefinition = [
-		'name'         => $oTool->getQualifiedName(),
-		'title'        => $oTool->getTitle(),
-		'description'  => $oTool->getDescription(),
-		'inputSchema'  => $oTool->getInputSchema(),
-		'outputSchema' => $oTool->getOutputSchema(),
-		'annotations'  => $oTool->getAnnotations(),
-	];
-	$aDefinition = normalise($aDefinition);
+	// The definition as tools/list serves it: the SDK's own Tool, built from the same arguments
+	// MCPService::registerTools() hands the SDK, serialised by the SDK. A member that is null is
+	// not there (an outputSchema, icons, _meta), and the schemas are the SDK's normalised ones.
+	// Written by hand, the manifest stored "outputSchema": null for fourteen tools that the
+	// server never sends, so the hash of a tool exactly as served matched none of them (R29-3).
+	$aDefinition = normalise(new Tool(
+		name: $oTool->getQualifiedName(),
+		title: $oTool->getTitle(),
+		inputSchema: $oTool->getInputSchema(),
+		description: $oTool->getDescription(),
+		annotations: $oTool->getAnnotations(),
+		icons: $oTool->getIcons(),
+		meta: $oTool->getMeta(),
+		outputSchema: $oTool->getOutputSchema(),
+	));
 
 	$aTools[$aDefinition['name']] = [
 		'sha256'     => hash('sha256', canonical($aDefinition)),
@@ -113,7 +126,7 @@ $aManifest = [
 	'version'   => $sVersion,
 	'mode'      => 'console',
 	// What the per-tool digests are over, so a client can recompute one.
-	'digest'    => 'sha256 of the definition member, JSON-encoded with keys sorted at every depth, unescaped slashes and unicode, no whitespace (decode as objects, not arrays: an empty object must stay {})',
+	'digest'    => 'sha256 of the definition member, JSON-encoded with keys sorted at every depth (lists keep their order), unescaped slashes and unicode, no whitespace (decode as objects, not arrays: an empty object must stay {}). The definition is the tool as tools/list serves it: take the tool object from a connection, sort its keys the same way and the same digest comes out',
 	'tools'     => $aTools,
 ];
 
