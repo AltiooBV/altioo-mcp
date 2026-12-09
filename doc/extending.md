@@ -148,6 +148,11 @@ calls them. Read the tags rather than this table: the tags are what a test enfor
   `ExclusionPolicy::ExcludesAttribute()` names, and narrows a search with
   `ExclusionSearches::Narrowed()`. Reading through `ObjectSerializer`, or extending
   `AbstractObjectSearch` as the example pack does, already does the attribute half.
+- **Conditions.** A tool that lets a caller name an attribute in a filter, a sort, a group or an OQL condition refuses
+  one `ObjectSerializer::IsUnsearchable()` names (a masked value, a custom-fields value, a key's label whose target the
+  account may not read) as it refuses a name the class does not have: a condition on a value the read withholds reads it
+  one prefix at a time. A search by name through `ExclusionSearches::AddFullText()` passes it as the third argument;
+  the two-argument call leaves out only what is excluded. Extending `AbstractObjectSearch` does the filter and sort half.
 - **Access-granting classes and the change log.** A write asks `AccessGrants::RefusalFor()` and
   `ChangeLogReservation::IsReserved()`, as every core write does.
 - **Attachments.** A write tool that takes a class from the caller refuses `AttachmentReservation::IsReserved($sClass)`,

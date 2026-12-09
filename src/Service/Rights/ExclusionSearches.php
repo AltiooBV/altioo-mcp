@@ -66,14 +66,31 @@ final class ExclusionSearches
 	 * iTop's full-text condition, over every attribute it would search but the
 	 * ones the operator excluded: a word found only in an excluded attribute
 	 * matches nothing, as it would if the attribute did not exist.
+	 *
+	 * **Exclusions are all this asks.** A value the endpoint masks on output, or a
+	 * key's label whose target the account may not read, is still matched unless
+	 * the caller leaves it out: a full-text search is a condition, and a condition
+	 * on a withheld value reads it one prefix at a time (review 2026-12-09,
+	 * R30-RT-2; RT-3 of 2026-11-18). This layer cannot tell which those are, so a
+	 * tool passes $fWithheld, and asks it in its own source (doc/adr/0014):
+	 * `core_object_find_by_name` passes `ObjectSerializer::IsUnsearchable()`, and so
+	 * should a pack's search by name.
+	 *
+	 * @param (\Closure(\AttributeDefinition, string): bool)|null $fWithheld Attribute and class to whether the
+	 *        attribute is left out of the search; null leaves out only what is excluded.
+	 *
+	 * @since 2.2.0 $fWithheld.
 	 */
-	public static function AddFullText(\DBObjectSearch $oSearch, string $sNeedle): void
+	public static function AddFullText(\DBObjectSearch $oSearch, string $sNeedle, ?\Closure $fWithheld = null): void
 	{
 		$sClass = $oSearch->GetClass();
 		$aCodes = [];
 		foreach (MetaModel::ListAttributeDefs($sClass) as $sAttCode => $oAttDef) {
 			if (!$oAttDef->IsScalar() || $oAttDef->IsExternalKey() || !$oAttDef->IsSearchable()
 				|| ExclusionPolicy::ExcludesAttribute($sClass, (string)$sAttCode)) {
+				continue;
+			}
+			if ($fWithheld !== null && $fWithheld($oAttDef, $sClass)) {
 				continue;
 			}
 			$aCodes[] = (string)$sAttCode;

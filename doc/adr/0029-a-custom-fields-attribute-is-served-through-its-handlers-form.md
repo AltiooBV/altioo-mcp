@@ -58,5 +58,6 @@ upgrading*). Ships in 2.2.0 only; classified security because it served data the
 (SECURITY.md: almost no installs, no patch of 1.x, no advisory).
 
 Enforced by: `CustomFieldsServedTest` (integration, on `tools/ci/never-skip.txt`: a read, a form that throws, what a write answers, the history, and
-the filters, with a stand-in handler) and `CustomFieldsContractTest` (unit: the form is the one source, the five places that ask `IsUnsearchable()`,
-the history step, and nothing else in `src/` calls `GetForJSON()` but `StoredValue`).
+the filters, with a stand-in handler) and `CustomFieldsContractTest` (unit: the form is the one source,
+the history step, and nothing else in `src/` calls `GetForJSON()` but `StoredValue`); `ConditionRoutesContractTest` (unit: every route that
+builds a condition asks `IsUnsearchable()` or says why it need not, review 2026-12-09).
