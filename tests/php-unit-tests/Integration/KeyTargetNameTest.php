@@ -14,6 +14,8 @@ use Altioo\iTop\Extension\MCP\Core\Tools\ObjectFindByName;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectGet;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectSearchByOQL;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectSearchByClass;
+use Altioo\iTop\Extension\MCP\Service\Audit\WriteSummary;
+use Altioo\iTop\Extension\MCP\Service\Read\TargetReadable;
 use Altioo\iTop\Extension\MCP\Service\Server\RequestScope;
 use Altioo\iTop\Extension\MCP\Test\Support\ItopDataTestCaseAlias;
 use DBObjectSearch;
@@ -208,5 +210,38 @@ class KeyTargetNameTest extends ItopDataTestCaseAlias
 		if ($sContact !== '' && UserRights::IsActionAllowed('Person', UR_ACTION_READ)) {
 			$this->assertContains($iFile, $fFound($sContact), 'the uploader\'s contact, which the account may read, is no longer matched');
 		}
+	}
+
+	/**
+	 * R30-RT-1: whether a key's target is readable is asked once per account and object in a request, and asked again after a
+	 * write or for another account, never answered from what another account or the time before a write was allowed.
+	 */
+	public function testWhetherATargetIsReadableIsAskedOncePerAccountUntilAWrite(): void
+	{
+		$iAsked = 0;
+		$fAsk = static function () use (&$iAsked): bool {
+			$iAsked++;
+
+			return true;
+		};
+
+		TargetReadable::Known('Person', 1, $fAsk);
+		TargetReadable::Known('Person', 1, $fAsk);
+		$this->assertSame(1, $iAsked, 'the same target, asked twice in one request');
+
+		TargetReadable::Known('Person', 2, $fAsk);
+		$this->assertSame(2, $iAsked, 'another object is its own question');
+
+		WriteSummary::Note('UserRequest', $this->iRequest, WriteSummary::UPDATED);
+		TargetReadable::Known('Person', 1, $fAsk);
+		$this->assertSame(3, $iAsked, 'a write the request recorded drops what was known');
+
+		$this->limitedUser();
+		TargetReadable::Known('Person', 1, $fAsk);
+		$this->assertSame(4, $iAsked, 'another account is asked again');
+
+		RequestScope::Close();
+		TargetReadable::Known('Person', 1, $fAsk);
+		$this->assertSame(5, $iAsked, 'nothing is kept across requests');
 	}
 }

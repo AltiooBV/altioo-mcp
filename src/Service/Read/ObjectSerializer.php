@@ -323,15 +323,18 @@ final class ObjectSerializer
 			if (!ExclusionPolicy::Serves($sTarget) || ChangeLogReservation::IsReserved($sTarget)) {
 				return true;
 			}
-			$bInPortal = TargetReadable::InPortal($sTarget, $iTarget);
-			if ($bInPortal !== null) {
-				return !$bInPortal;
-			}
 
-			// The class right, then the object through the query a read by id runs, which is
-			// where iTop's silo applies: the same two questions as a count's label.
-			return !UserRights::IsActionAllowed($sTarget, UR_ACTION_READ)
-				|| (new DBObjectSet(ObjectQuery::ById($sTarget, $iTarget)))->Fetch() === null;
+			return !TargetReadable::Known($sTarget, $iTarget, static function () use ($sTarget, $iTarget): bool {
+				$bInPortal = TargetReadable::InPortal($sTarget, $iTarget);
+				if ($bInPortal !== null) {
+					return $bInPortal;
+				}
+
+				// The class right, then the object through the query a read by id runs, which is
+				// where iTop's silo applies: the same two questions as a count's label.
+				return UserRights::IsActionAllowed($sTarget, UR_ACTION_READ)
+					&& (new DBObjectSet(ObjectQuery::ById($sTarget, $iTarget)))->Fetch() !== null;
+			});
 		} catch (Throwable $e) {
 			// Fails closed: a name that cannot be shown to be readable is not shown.
 			return true;

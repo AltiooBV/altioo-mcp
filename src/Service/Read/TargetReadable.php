@@ -9,6 +9,8 @@ declare(strict_types=1);
 namespace Altioo\iTop\Extension\MCP\Service\Read;
 
 use Altioo\iTop\Extension\MCP\Helper\PortalMode;
+use Altioo\iTop\Extension\MCP\Service\Audit\WriteSummary;
+use UserRights;
 
 /**
  * Whether the object an external key points at is one this request may read,
@@ -22,6 +24,13 @@ use Altioo\iTop\Extension\MCP\Helper\PortalMode;
  * remembers how to ask it and Close() forgets, as for {@see LinkedRows}.
  * Portal mode with nothing remembered serves no name, never every name.
  *
+ * The answer is kept for the rest of the request ({@see Known()}): two fields
+ * of one key, and one caller on a page of tickets, asked the same row once per
+ * field per object, up to thousands of queries in one search (R30-RT-1, review
+ * 2026-12-09). It is kept per account, and dropped as soon as the request
+ * records a write, since a write can move an object out of what the account
+ * reads; it is never kept across requests.
+ *
  * @internal
  * @since 2.2.0
  */
@@ -29,6 +38,12 @@ final class TargetReadable
 {
 	/** @var (\Closure(string, int): bool)|null */
 	private static ?\Closure $fReadable = null;
+
+	/** @var array<string, bool> Whether each target was readable, by account, class and id. */
+	private static array $aKnown = [];
+
+	/** How many writes the request had recorded when {@see $aKnown} was filled. */
+	private static int $iWritesSeen = 0;
 
 	/**
 	 * @param \Closure(string, int): bool $fReadable Target class and id, to whether the portal shows the object.
@@ -48,6 +63,25 @@ final class TargetReadable
 	public static function Forget(): void
 	{
 		self::$fReadable = null;
+		self::$aKnown = [];
+		self::$iWritesSeen = 0;
+	}
+
+	/**
+	 * Whether the target is readable, asked once per account, class and id in a request.
+	 *
+	 * @param \Closure(): bool $fAsk The question, asked only when the answer is not already known.
+	 */
+	public static function Known(string $sTarget, int $iId, \Closure $fAsk): bool
+	{
+		$iWrites = count(WriteSummary::Operations());
+		if ($iWrites !== self::$iWritesSeen) {
+			self::$aKnown = [];
+			self::$iWritesSeen = $iWrites;
+		}
+		$sKey = (PortalMode::Current() ?? '').'|'.(string)UserRights::GetUserId().'|'.$sTarget.'|'.$iId;
+
+		return self::$aKnown[$sKey] ??= $fAsk();
 	}
 
 	/** Null when the mode asks the class right instead (the console). */
