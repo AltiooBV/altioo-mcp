@@ -161,11 +161,11 @@ final class PortalDescription
 	 */
 	public static function OffersAKeyToFill(PortalPolicy $oPolicy): bool
 	{
-		if (self::servedCreateActions($oPolicy) !== []) {
+		// Not asked whether this caller is served a write tool: that answer is built from the served tools, this one
+		// among them, and asking it here would ask itself without end. A caller served none sees a tool that is
+		// refused, as it did before this gate, and never one hidden that could succeed.
+		if (self::servedCreateActions($oPolicy, false) !== []) {
 			return true;
-		}
-		if (!ServedAccess::ServesWrites()) {
-			return false;
 		}
 
 		foreach (self::offeredClasses($oPolicy) as $sClass) {
@@ -411,10 +411,10 @@ final class PortalDescription
 	 *
 	 * @return array<int, array<string, mixed>>
 	 */
-	private static function servedCreateActions(PortalPolicy $oPolicy): array
+	private static function servedCreateActions(PortalPolicy $oPolicy, bool $bAskServedWrites = true): array
 	{
 		$aServed = [];
-		if (!ServedAccess::ServesWrites()) {
+		if ($bAskServedWrites && !ServedAccess::ServesWrites()) {
 			return $aServed;
 		}
 
