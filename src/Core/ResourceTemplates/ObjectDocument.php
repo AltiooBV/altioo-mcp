@@ -13,8 +13,10 @@ use Altioo\iTop\Extension\MCP\Core\Tools\ObjectGetDocument as ObjectGetDocumentT
 use Altioo\iTop\Extension\MCP\Exception\MCPDocumentException;
 use Altioo\iTop\Extension\MCP\Service\Access\DocumentFetch;
 use Altioo\iTop\Extension\MCP\Service\Read\DocumentAccess;
+use Altioo\iTop\Extension\MCP\Service\Read\UntrustedMarker;
 use Altioo\iTop\Extension\MCP\Service\Rights\ChangeLogReservation;
 use Mcp\Schema\Annotations;
+use Mcp\Schema\Content\TextResourceContents;
 use Mcp\Schema\Enum\Role;
 use Altioo\iTop\Extension\MCP\Api\ResourceRefusal;
 
@@ -88,7 +90,7 @@ class ObjectDocument extends AbstractMCPResourceTemplate
 	 * @param string $id       The {id} variable - a string, because a URI carries no types
 	 * @param string $att_code The {att_code} variable, e.g. 'contents'
 	 *
-	 * @return mixed The document as resource contents: its text for a text file, base64 for anything else, an image included
+	 * @return mixed The untrusted-text notice as text contents, then the document as resource contents: its text for a text file, base64 for anything else, an image included
 	 *
 	 * @throws \Mcp\Server\Exception\ResourceReadException (see ResourceRefusal) When the object, the attribute or the document cannot be read.
 	 */
@@ -110,7 +112,13 @@ class ObjectDocument extends AbstractMCPResourceTemplate
 			throw ResourceRefusal::Because($e->getMessage());
 		}
 
+		// The notice first, as core_object_get_document puts it: the file is whatever its author put in it, and a
+		// client that passes resource contents to a model must not pass it bare. A resources/read answer takes
+		// contents only, so the notice is a text item beside the file, under the same URI.
 		// Resource contents, never the image content a tool answers: a resources/read answer takes no other shape.
-		return DocumentAccess::ResourceContentsFor($oDocument, $uri);
+		return [
+			new TextResourceContents($uri, 'text/plain', UntrustedMarker::UNTRUSTED_DOCUMENT_NOTICE),
+			DocumentAccess::ResourceContentsFor($oDocument, $uri),
+		];
 	}
 }
