@@ -145,3 +145,7 @@ Settings agent skills read here.
   pair to `ResourceToolTwinTest::TWINS` ([0025](doc/adr/0025-every-resource-has-a-tool-twin.md)). So does every core
   prompt, since a prompt is something a person starts and the model cannot: its tool shares the prompt's handler, toolset and
   `Offered()`, and goes in `PROMPT_TWINS` (0025, Amendment 1).
+  Also: an `AttributeCustomFields` is served only through its handler's form for the current user (`Service\Read\CustomFieldsView`, called from
+  `ObjectSerializer::Value()`): a hidden field is not served, a form that cannot be built serves nothing, its history entries carry no values, and it is
+  unknown to every filter, sort and count (`ObjectSerializer::IsUnsearchable()`, asked in each tool's own source); assume no handler's keys, and leave
+  support for one extension to that extension or a pack ([0029](doc/adr/0029-a-custom-fields-attribute-is-served-through-its-handlers-form.md)).
