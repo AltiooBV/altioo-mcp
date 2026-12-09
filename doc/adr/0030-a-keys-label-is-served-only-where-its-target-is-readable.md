@@ -2,7 +2,7 @@
 
 - Date: 2026-12-09
 - Decided by: Guy Couronne, 2026-12-09 ("Hide it", on R28-4 of the live review of 2026-12-08)
-- Status: accepted
+- Status: accepted, amended 2026-12-09 (searches)
 
 **Context.** The module stated two opposite rules. A search of `Attachment` returned `user_id_friendlyname: "claude"`, an iTop login,
 to an account that is refused the class `User` as unknown everywhere else. `core_object_count` gave such a label as `null` ("the label
@@ -29,3 +29,24 @@ Rejected: serving the name wherever iTop's console does, and documenting two rul
 narrower one, and a login is what a steered agent would want.
 
 Enforced by: `KeyTargetNameTest` (integration), `TargetReadableContractTest` (unit).
+
+## Amendment 1 (2026-12-09): a field the read withholds is not searchable either
+
+- Decided by: Guy Couronne, 2026-12-09 (live review, R29-1: not security, the same reasoning as R28-4).
+- **Why.** A field the read withholds was still a field a condition could name: `user_id_friendlyname LIKE 'cl%'` on `Attachment`
+  found rows and `'zzz%'` none, so a login was recovered a letter at a time from an account refused the class `User`. The same hole
+  [0029](0029-a-custom-fields-attribute-is-served-through-its-handlers-form.md) closed for custom fields.
+- **The rule.** A field of an external key's target whose class the account may not read (the class right in the console; an excluded
+  class or the change log in both modes) is unknown to every filter, sort, group and OQL condition, in the words of a name the
+  datamodel does not have, on every route. It is decided in `ObjectSerializer::IsUnsearchable()`, which each tool already asks in its
+  own source ([0014](0014-a-tool-keeps-its-security-checks-in-its-own-source.md)) and the OQL checker's reflection asks too, so a
+  new route asks the one function.
+- **Narrower than a read, in two places, on purpose.** A condition has no object to ask about, so what it can ask is the class.
+  (a) In portal mode the scopes are per object and a join reaches target rows they never show, so **no** field of a key's target is
+  searched there. (b) In the console, a class the account may read but whose objects a silo hides (an agent of another
+  organisation) is still searchable: the read withholds that name, a filter on it is not stopped. That is a known limit, not a
+  decision to serve it.
+
+Enforced by: `KeyTargetNameTest::testAFieldOfAnUnreadableTargetIsUnknownToEveryFilterSortAndGroup` (integration), and
+`CustomFieldsContractTest::filterSides` (unit), which holds that every way of naming an attribute in a condition asks
+`IsUnsearchable()`.

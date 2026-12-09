@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Altioo\iTop\Extension\MCP\Service\Read;
 
 use Altioo\iTop\Extension\MCP\Helper\ObjectId;
+use Altioo\iTop\Extension\MCP\Helper\PortalMode;
 use Altioo\iTop\Extension\MCP\Service\Audit\ReadSummary;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessGrantFamilies;
 use Altioo\iTop\Extension\MCP\Service\Rights\ChangeLogReservation;
@@ -417,13 +418,37 @@ final class ObjectSerializer
 	 *
 	 * A masked attribute is read one prefix at a time by whoever may filter on it (review 2026-11-18, RT-3), and an attribute whose value
 	 * only its handler's form may describe is no different: a condition is a read of the stored value, whatever the form shows
-	 * (doc/adr/0029).
+	 * (doc/adr/0029). So is a field of a key's target that a read withholds: a condition on it answers yes or no to a name
+	 * the account may not be shown, one prefix at a time (R29-1, doc/adr/0030 Amendment 1).
 	 *
 	 * @since 2.2.0
 	 */
 	public static function IsUnsearchable(AttributeDefinition $oAttDef, ?string $sClass = null): bool
 	{
-		return self::IsSensitive($oAttDef, $sClass) || CustomFieldsView::Is($oAttDef);
+		return self::IsSensitive($oAttDef, $sClass) || CustomFieldsView::Is($oAttDef) || self::NamesUnreadableTargetClass($oAttDef);
+	}
+
+	/**
+	 * Whether a field of an external key's target is one a read may withhold for the whole class, which is all a filter can ask:
+	 * it has no object to ask about. The console asks the class right, the excluded and the change log as
+	 * {@see NamesUnreadableTarget()} does. The portal's scopes are per object and a condition joins target rows they never see,
+	 * so in portal mode no field of a key's target is searched. Fails closed.
+	 */
+	private static function NamesUnreadableTargetClass(AttributeDefinition $oAttDef): bool
+	{
+		if (!$oAttDef instanceof AttributeExternalField) {
+			return false;
+		}
+		try {
+			$sTarget = $oAttDef->GetKeyAttDef()->GetTargetClass();
+			if (!ExclusionPolicy::Serves($sTarget) || ChangeLogReservation::IsReserved($sTarget)) {
+				return true;
+			}
+
+			return PortalMode::Current() !== null || !UserRights::IsActionAllowed($sTarget, UR_ACTION_READ);
+		} catch (Throwable) {
+			return true;
+		}
 	}
 
 	/**
