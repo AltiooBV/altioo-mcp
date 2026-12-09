@@ -320,7 +320,7 @@ class ObjectUpdate extends AbstractMCPTool implements PortalAware
 
 		if ($simulate) {
 			// A rehearsal's reason is on its audit row as a write's is: the row is what lists it (R29-5).
-			ChangeTracking::Explain($comment);
+			ChangeTracking::ExplainRehearsal($comment);
 			return ToolOutput::StructuredWrite(['class' => $class]
 				+ WriteOutcome::Identity($class, $id)
 				+ [

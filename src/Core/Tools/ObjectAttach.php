@@ -433,7 +433,7 @@ class ObjectAttach extends AbstractMCPTool implements PortalAware
 
 		if ($bSimulate) {
 			// A rehearsal's reason is on its audit row as a write's is: the row is what lists it (R29-5).
-			ChangeTracking::Explain($sComment);
+			ChangeTracking::ExplainRehearsal($sComment);
 			return ToolOutput::StructuredWrite(['class' => self::ATTACHMENT_CLASS]
 				+ WriteOutcome::Identity(self::ATTACHMENT_CLASS, null)
 				+ [
@@ -574,7 +574,7 @@ class ObjectAttach extends AbstractMCPTool implements PortalAware
 
 		if ($bSimulate) {
 			// A rehearsal's reason is on its audit row as a write's is: the row is what lists it (R29-5).
-			ChangeTracking::Explain($sComment);
+			ChangeTracking::ExplainRehearsal($sComment);
 			return ToolOutput::StructuredWrite(['class' => $sClass]
 				+ WriteOutcome::Identity($sClass, $iId)
 				+ [

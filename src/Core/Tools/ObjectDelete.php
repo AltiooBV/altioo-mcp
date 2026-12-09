@@ -349,7 +349,7 @@ class ObjectDelete extends AbstractMCPTool
 
 		if ($simulate) {
 			// A rehearsal's reason is on its audit row as a write's is (R29-5).
-			ChangeTracking::Explain($comment);
+			ChangeTracking::ExplainRehearsal($comment);
 		}
 
 		return ToolOutput::StructuredWrite(['class' => $class]
