@@ -137,12 +137,6 @@ Settings agent skills read here.
   `core_set_obsolete_data` and portal mode are not asked, nor is a pack's tool, and a read-only database serves as before. Name no profile,
   class or transition in the rule or in a description (the transition tool lists the instance's own labels: Amendment 1), and a tool
   whose own checks change changes `WriteReach` with it ([0028](doc/adr/0028-a-write-tool-is-served-only-where-some-class-lets-the-account-use-it.md)).
-  Also: a field of an external key's target (its `_friendlyname`, `org_name`, any external field through the key) is served only where the account may read
-  the target, on every route and in both modes, decided in `ObjectSerializer::MayReadAttribute()`; narrower than iTop's console on purpose ([0030](doc/adr/0030-a-keys-label-is-served-only-where-its-target-is-readable.md)).
-  Also: a core tool's description is the same text on every instance, so it matches its `tools-manifest.json` hash; what an instance adds goes in the server
-  instructions, never a description, and `core_object_apply_stimulus`'s transition labels are the one exception ([0031](doc/adr/0031-a-tool-description-is-the-same-text-on-every-instance.md)).
-  Also: in portal mode `core_object_allowed_values` is served only when a create action is listed or a portal form lets the user set a key (`PortalDescription::OffersAKeyToFill()`,
-  [0028](doc/adr/0028-a-write-tool-is-served-only-where-some-class-lets-the-account-use-it.md), Amendment 2).
   Also: a pack throws `Api\ToolRefusal::Because()` and `Api\ResourceRefusal::Because()`, never the SDK's exception classes (they are `final`, and the SDK moves
   them); the SDK's 0.9 names are aliases in `sdk-aliases.php` until 3.0, and an SDK release that renames another name a pack can reach adds it there with its
   test ([0024](doc/adr/0024-the-pack-contract-names-this-modules-exceptions.md)).
@@ -155,3 +149,9 @@ Settings agent skills read here.
   `ObjectSerializer::Value()`): a hidden field is not served, a form that cannot be built serves nothing, its history entries carry no values, and it is
   unknown to every filter, sort and count (`ObjectSerializer::IsUnsearchable()`, asked in each tool's own source); assume no handler's keys, and leave
   support for one extension to that extension or a pack ([0029](doc/adr/0029-a-custom-fields-attribute-is-served-through-its-handlers-form.md)).
+  Also: a field of an external key's target (its `_friendlyname`, `org_name`, any external field through the key) is served only where the account may read
+  the target, on every route and in both modes, decided in `ObjectSerializer::MayReadAttribute()`; narrower than iTop's console on purpose ([0030](doc/adr/0030-a-keys-label-is-served-only-where-its-target-is-readable.md)).
+  Also: a core tool's description is the same text on every instance, so it matches its `tools-manifest.json` hash; what an instance adds goes in the server
+  instructions, never a description, and `core_object_apply_stimulus`'s transition labels are the one exception ([0031](doc/adr/0031-a-tool-description-is-the-same-text-on-every-instance.md)).
+  Also: in portal mode `core_object_allowed_values` is served only when a create action is listed or a portal form lets the user set a key (`PortalDescription::OffersAKeyToFill()`,
+  [0028](doc/adr/0028-a-write-tool-is-served-only-where-some-class-lets-the-account-use-it.md), Amendment 2).
