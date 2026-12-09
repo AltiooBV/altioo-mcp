@@ -21,6 +21,13 @@
  * code's own literal, not a dictionary entry in the caller's language. The
  * README says the same where the release assets are listed.
  *
+ * One definition is not the live one even in console mode:
+ * core_object_apply_stimulus ends its description with the transition labels
+ * the account may apply, in the instance's own words (ADR 0028, Amendment 1),
+ * and this script has no instance to read them from. Every other description
+ * is the same text on every instance, and its hash is the hash of what a
+ * console connection returns.
+ *
  * Deterministic on purpose: no timestamp, keys sorted at every depth (lists
  * keep their order), tools sorted by name, so the same tree produces the same
  * bytes and a diff means a definition changed.

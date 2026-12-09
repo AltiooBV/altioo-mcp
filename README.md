@@ -420,7 +420,8 @@ holding the smallest surface, which is the one most likely to be small because o
 something you have since changed.
 A paragraph a pack appends is *not* narrowed — `AddInstructions()` takes no toolset, so write
 it to be true of any caller who might read it. Neither are the tool descriptions and refusal
-texts: each is the same text for every caller (and is what `tools-manifest.json` hashes), so one
+texts: each is the same text for every caller (and is what `tools-manifest.json` hashes; the one
+exception is the transition labels at the end of `core_object_apply_stimulus`), so one
 may say "call `core_class_list`" to a token that is not served it. The instructions, and the
 `history` flag of `core_class_list` in portal mode, are the two places that are narrowed.
 

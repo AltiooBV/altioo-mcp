@@ -64,7 +64,7 @@ class ContextBudgetTest extends TestCase
 		'ObjectAttach'        => [390, 1560],
 		'ObjectBulkCreate'    => [320, 860],
 		'ObjectBulkDelete'    => [320, 1390],
-		'ObjectBulkUpdate'    => [300, 1660],
+		'ObjectBulkUpdate'    => [530, 1660],
 		'ObjectCount'         => [310, 1070],
 		'ObjectCreate'        => [380, 790],
 		'ObjectDelete'        => [510, 940],
@@ -75,14 +75,14 @@ class ContextBudgetTest extends TestCase
 		'ObjectHistory'       => [720, 680],
 		'ObjectSearchByClass' => [400, 3200],
 		'ObjectSearchByOQL'   => [280, 2630],
-		'ObjectUpdate'        => [360, 1180],
+		'ObjectUpdate'        => [590, 1180],
 		'PortalList'          => [760, 900],
 		'SetObsoleteData'     => [390, 400],
 		'Version'             => [240, 40],
 	];
 
-	/** The whole of what the budgets above add up to, with a little room. 2.2.0: core_version, the twin of itop://core/version (ADR 0025), +302 and +36. Batch 2 of the 2026-11-23 review: the class schema says what a lifecycle state requires (C3) and the list says abstract classes are dropped (C8), 14480 -> 14580, and the history says what its entries carry (C16), 14580 -> 14730, and the document tool says it takes no uri (C18), 14730 -> 14790, plus batch 1's delete wording (14480 -> 14650): 14960. Batch 3: core_current_user says it gives the time zone and the time now (C10), 14993: 15000. L1, the prompt's tool twin core_my_open_tickets (ADR 0025, amended): +222, 15222: 15230. C16's added fields in the history, +118, 15348: 15350. Input schemas: the history, the document's uri (C18) and obsolete_ok on the stimulus and the two bulk tools (S3), 24873 -> 25456: 25460; core_object_allowed_values, +975: 26435 (26440). 2026-12-07, the instructions cut to 2,000 characters (PF-8): the tools received what concerns them (dates on the eight that take or filter one, +40 to +90 each; mentions on the two updates, only where an instance reads the setting; the deletion plan; listing and counting on the searches, SearchByClass 240 -> 400, OQL 220 -> 280, Count 260 -> 310, PortalList 700 -> 760) and every other description was trimmed: 16214 -> 11977, and the schemas lost their class and transition examples, 26435 -> 25573. 2026-12-08, core_object_apply_stimulus names the transitions the account may apply (ADR 0028, Amendment 1): +187 for an administrator of a stock iTop in English (14 labels), measured; 12165. */
-	private const TOTAL_DESCRIPTIONS = 12170;
+	/** The whole of what the budgets above add up to, with a little room. 2.2.0: core_version, the twin of itop://core/version (ADR 0025), +302 and +36. Batch 2 of the 2026-11-23 review: the class schema says what a lifecycle state requires (C3) and the list says abstract classes are dropped (C8), 14480 -> 14580, and the history says what its entries carry (C16), 14580 -> 14730, and the document tool says it takes no uri (C18), 14730 -> 14790, plus batch 1's delete wording (14480 -> 14650): 14960. Batch 3: core_current_user says it gives the time zone and the time now (C10), 14993: 15000. L1, the prompt's tool twin core_my_open_tickets (ADR 0025, amended): +222, 15222: 15230. C16's added fields in the history, +118, 15348: 15350. Input schemas: the history, the document's uri (C18) and obsolete_ok on the stimulus and the two bulk tools (S3), 24873 -> 25456: 25460; core_object_allowed_values, +975: 26435 (26440). 2026-12-07, the instructions cut to 2,000 characters (PF-8): the tools received what concerns them (dates on the eight that take or filter one, +40 to +90 each; mentions on the two updates, only where an instance reads the setting; the deletion plan; listing and counting on the searches, SearchByClass 240 -> 400, OQL 220 -> 280, Count 260 -> 310, PortalList 700 -> 760) and every other description was trimmed: 16214 -> 11977, and the schemas lost their class and transition examples, 26435 -> 25573. 2026-12-08, core_object_apply_stimulus names the transitions the account may apply (ADR 0028, Amendment 1): +187 for an administrator of a stock iTop in English (14 labels), measured; 12165. 2026-12-09, the two updates say how to mention in the same words on every instance (ADR 0031, R28-2), 226 each, which a live instance already carried with its own classes and limit and the unit run, with no datamodel, never counted: Update 360 -> 590, BulkUpdate 300 -> 530, 12170 -> 12622: 12630. */
+	private const TOTAL_DESCRIPTIONS = 12630;
 	private const TOTAL_INPUT_SCHEMAS = 25580;
 
 	/**

@@ -27,6 +27,7 @@ use Altioo\iTop\Extension\MCP\Service\Rights\ChangeLogReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Write\EditPolicy;
 use Altioo\iTop\Extension\MCP\Service\Write\DryRun;
+use Altioo\iTop\Extension\MCP\Service\Write\MentionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Write\WritePlan;
 use Altioo\iTop\Extension\MCP\Service\Write\WriteValues;
 use Altioo\iTop\Extension\MCP\Service\Write\WriteOutcome;
@@ -36,7 +37,6 @@ use UserRights;
 use DBObjectSet;
 use Altioo\iTop\Extension\MCP\Api\ToolRefusal;
 use Altioo\iTop\Extension\MCP\Helper\FilterDate;
-use Altioo\iTop\Extension\MCP\Service\Write\MentionPolicy;
 
 /**
  * Update attributes on an existing iTop object.
@@ -69,13 +69,13 @@ class ObjectUpdate extends AbstractMCPTool implements PortalAware
 	public function getDescription(): ?string
 	{
 		if (PortalMode::Current() !== null) {
-			return self::PORTAL_DESCRIPTION.' '.FilterDate::InstanceHint(false);
+			return self::PORTAL_DESCRIPTION.' '.FilterDate::StaticHint(false);
 		}
 
 		return 'Update attributes of one object; omitted ones are left untouched. '
 			.'Only what the console form offers in the current state can be set: the state, and fields it locks, change with core_object_apply_stimulus. '
 			.'Read `overridden` as carefully as `changes`: a derived attribute is recomputed, so setting it changes nothing.'
-			.' '.FilterDate::InstanceHint(false).MentionPolicy::Hint();
+			.' '.FilterDate::StaticHint(false).MentionPolicy::Hint();
 	}
 
 	/** What this tool is to a portal-mode connection, which has no class schema yet. */
@@ -324,9 +324,9 @@ class ObjectUpdate extends AbstractMCPTool implements PortalAware
 				+ [
 					'simulated'  => true,
 					'valid'      => true,
-					'after'        => WriteOutcome::After($oObject, $class, array_keys($aValidatedValues), $simulate),
+					'after'        => $aAfter = WriteOutcome::After($oObject, $class, array_keys($aValidatedValues), $simulate),
 					'changes'    => WriteOutcome::Map($aChanges),
-					'untrusted_text' => WriteOutcome::Untrusted($class, $aChanges)['untrusted_text'],
+					'untrusted_text' => WriteOutcome::Untrusted($class, $aChanges, $aAfter)['untrusted_text'],
 					'overridden' => WriteOutcome::Map($aOverridden),
 					'defaulted'  => WriteOutcome::Defaulted($aChanges, array_keys($aValidatedValues)),
 				]
@@ -359,9 +359,9 @@ class ObjectUpdate extends AbstractMCPTool implements PortalAware
 				+ [
 					'simulated'  => false,
 					'valid'      => true,
-					'after'        => WriteOutcome::After($oObject, $class, array_keys($aValidatedValues), $simulate, WriteOutcome::AlsoRead($oObject, $aBefore, $aChanges, fn (array $aShown): array => self::portalRefusal(static fn () => $oAccess->Disclosed($oObject, $aShown, array_keys($aValidatedValues))))),
+					'after'        => $aAfter = WriteOutcome::After($oObject, $class, array_keys($aValidatedValues), $simulate, WriteOutcome::AlsoRead($oObject, $aBefore, $aChanges, fn (array $aShown): array => self::portalRefusal(static fn () => $oAccess->Disclosed($oObject, $aShown, array_keys($aValidatedValues))))),
 					'changes'    => WriteOutcome::Map($aChanges),
-					'untrusted_text' => WriteOutcome::Untrusted($class, $aChanges)['untrusted_text'],
+					'untrusted_text' => WriteOutcome::Untrusted($class, $aChanges, $aAfter)['untrusted_text'],
 					'overridden' => WriteOutcome::Map($aOverridden),
 					'defaulted'  => WriteOutcome::Defaulted($aChanges, array_keys($aValidatedValues)),
 				]

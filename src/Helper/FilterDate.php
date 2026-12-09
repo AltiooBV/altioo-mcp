@@ -50,11 +50,13 @@ final class FilterDate
 	private const EXAMPLE_INSTANT = 1789569000; // 2026-09-16 14:30:00 UTC
 
 	/**
-	 * What a tool that takes or filters dates says about them, with the formats this iTop stores.
+	 * What a tool that takes or filters dates says about them, in its description: the same words on every instance,
+	 * so that the description matches its hash in tools-manifest.json (R28-2, ADR 0031). A filter's refusal names the
+	 * forms it takes.
 	 */
-	public static function InstanceHint(bool $bFilter): string
+	public static function StaticHint(bool $bFilter): string
 	{
-		return self::Hint($bFilter, self::internalFormatOf(AttributeDateTime::class), self::internalFormatOf(AttributeDate::class));
+		return self::Hint($bFilter, null, null);
 	}
 
 	/**

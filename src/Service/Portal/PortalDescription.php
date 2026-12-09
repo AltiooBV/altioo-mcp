@@ -138,6 +138,54 @@ final class PortalDescription
 	}
 
 	/**
+	 * Whether this connection is listed any create action at all, as `core_class_list` lists them.
+	 *
+	 * @since 2.2.0
+	 */
+	public static function ListsACreateAction(PortalPolicy $oPolicy): bool
+	{
+		return self::servedCreateActions($oPolicy) !== [];
+	}
+
+	/**
+	 * Whether any call of `core_object_allowed_values` could succeed on this connection: a create action is listed
+	 * (a new object is asked about through one), or the edit form of an offered class lets the user set an external
+	 * key, or a class has a transition to ask for one (R28-3). Where none holds, every call is refused, so the tool
+	 * is not served, as `core_object_history` is not where the portal shows none.
+	 *
+	 * Asked coarsely: a transition's own form is not read, so a class with a stimulus counts, and the tool is never
+	 * hidden where a call could succeed.
+	 *
+	 * @throws MCPPortalException When the portal cannot be read.
+	 * @since 2.2.0
+	 */
+	public static function OffersAKeyToFill(PortalPolicy $oPolicy): bool
+	{
+		if (self::servedCreateActions($oPolicy) !== []) {
+			return true;
+		}
+		if (!ServedAccess::ServesWrites()) {
+			return false;
+		}
+
+		foreach (self::offeredClasses($oPolicy) as $sClass) {
+			if ($oPolicy->WriteSet($sClass) === null) {
+				continue;
+			}
+			if ($oPolicy->Stimuli($sClass) !== []) {
+				return true;
+			}
+			foreach (PortalAccess::Settable($sClass, $oPolicy->Fields($sClass, PortalPolicy::MODE_EDIT)) as $sAttCode) {
+				if (MetaModel::IsValidAttCode($sClass, $sAttCode) && MetaModel::GetAttributeDef($sClass, $sAttCode)->IsExternalKey()) {
+					return true;
+				}
+			}
+		}
+
+		return false;
+	}
+
+	/**
 	 * Every offered class without its fields, the lists, the create actions
 	 * and whether the portal shows history.
 	 *

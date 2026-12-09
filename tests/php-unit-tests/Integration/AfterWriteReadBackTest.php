@@ -11,6 +11,7 @@ namespace Altioo\iTop\Extension\MCP\Test\Integration;
 use Altioo\iTop\Extension\MCP\Api\ToolOutput;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectApplyStimulus;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectCreate;
+use Altioo\iTop\Extension\MCP\Core\Tools\ObjectUpdate;
 use Altioo\iTop\Extension\MCP\Test\Support\ItopDataTestCaseAlias;
 use MetaModel;
 
@@ -87,6 +88,23 @@ class AfterWriteReadBackTest extends ItopDataTestCaseAlias
 		$this->assertArrayHasKey('would_move_to', $aReal, 'the key stays: one shape for both calls');
 		$this->assertNull($aReal['would_move_to'], 'nothing would move any more');
 		$this->assertNotNull($aDry['would_move_to']);
+	}
+
+	/**
+	 * R28-1 (live review 2026-12-08): `after.applied` is the object as it stands, so a case log in it holds every earlier
+	 * entry whoever wrote it, and `untrusted_text` named `changes.public_log` but not `after.applied.public_log`.
+	 */
+	public function testAnUpdateNamesTheFreeTextOfAfterAppliedAsItNamesChanges(): void
+	{
+		$iOrg = $this->org();
+		$iId = (int)$this->CreateUserRequest(1, ['org_id' => $iOrg, 'caller_id' => $this->CreatePerson(1, $iOrg)->GetKey()])->GetKey();
+
+		$aReal = self::plain(ToolOutput::Decode(ObjectUpdate::execute('UserRequest', $iId, ['public_log' => 'A line for the log'], false)));
+
+		$aFields = $aReal['untrusted_text']['fields'];
+		$this->assertContains('changes.public_log', $aFields);
+		$this->assertContains('after.friendlyname', $aFields);
+		$this->assertContains('after.applied.public_log', $aFields, 'the log in after.applied carries what others wrote and is not named');
 	}
 
 	/** @return array<string, mixed> The answer with `{}` as an array, so that it can be indexed. */

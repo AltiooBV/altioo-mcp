@@ -117,7 +117,11 @@ on a live connection.** That list is a subset, filtered per caller: token scope,
 `mcp_disabled_tools`, portal mode (some descriptions differ there) and excluded classes. A
 client's pin therefore also changes when an operator changes one of those settings, which is
 expected and is not a rug pull; a pack's tools are not in the manifest. Titles are the code's
-English literals, not a translation.
+English literals, not a translation. **One description is instance-derived:** `core_object_apply_stimulus`
+ends with the transition labels this account may apply, in the instance's own words (ADR 0028,
+Amendment 1), so its live hash differs from the manifest's on any instance that has a transition to
+list. Every other core description is the same text on every instance and in every language, and
+matches its hash on a live connection in console mode (`ToolDescriptionsStaticTest` holds it).
 
 ## What the extension does, in security terms
 

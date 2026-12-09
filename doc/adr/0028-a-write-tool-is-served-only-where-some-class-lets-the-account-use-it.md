@@ -2,7 +2,7 @@
 
 - Date: 2026-12-04
 - Decided by: Guy Couronne, 2026-12-04 (on the profile pass's PF-9, then extended to delete and the bulk tools)
-- Status: accepted, amended 2026-12-08 (the transition tool names the account's transitions)
+- Status: accepted, amended 2026-12-08 (the transition tool names the account's transitions) and 2026-12-09 (a read tool in portal mode)
 
 **Context.** The profile pass of 2026-12-04, run on stock iTop 3.2.3 and 3.3.0 with one account per profile, found that an account is
 served write tools no class lets it use (PF-9). iTop 3.3's *Configuration ReadOnly*, *Ticket ReadOnly* and *Service Catalog ReadOnly*
@@ -91,3 +91,24 @@ A stimulus iTop declares internal (`StimulusInternal`) is not listed: no person 
 
 Enforced by: `TransitionDescriptionTest` (integration, labels read from the running iTop), `TransitionClauseTest` and
 `ContextBudgetTest` (unit).
+
+## Amendment 2 (2026-12-09): `core_object_allowed_values` in portal mode
+
+- Decided by: Guy Couronne, 2026-12-09 (the go on the backlog of the live review of 2026-12-08, R28-3)
+
+**Context.** On a portal connection with no create action and no edit form that lets the user set a key, every call of
+`core_object_allowed_values` was refused (no `action` to prepare a new object, no key field on the edit form), and the refusal sent the
+client to `core_class_list` for a create action that connection is never listed. The rule above is about tools that write; this one is
+read grade, but it is a tool that is only a way to fill a field of a write.
+
+**The decision.** In portal mode `core_object_allowed_values` is **not served when no call could succeed**: no create action is
+listed for the connection (`core_class_list`'s `create_actions`), no offered class has an edit form that lets the user set an external
+key, and no offered class has a transition to ask for one. Asked coarsely (a transition's own form is not read), so it is never hidden
+where a call could succeed; decided in `ServedElements::isHidden()`, from `PortalDescription::OffersAKeyToFill()`. The console is
+unchanged: the tool asks a read right only, and there every key can be asked about. A portal that cannot be read does not hide it.
+The refusal for a missing create action says that the connection is offered none, instead of pointing at a list that has none.
+Like the tool list, it is fixed when the client connects.
+
+Enforced by: `AllowedValuesPortalServedTest` (unit, the decision in `ServedElements` and the helper it asks) and the integration
+`ObjectAllowedValuesTest`.
+

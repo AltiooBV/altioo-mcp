@@ -54,7 +54,7 @@ class ObjectSearchByOQL extends AbstractObjectSearch
 	public function getDescription(): ?string
 	{
 		return 'List or search objects with an OQL query: joins, LIKE, comparisons, any condition. Returns id and friendlyname unless output_fields names more. Count with core_object_count, not by paging. core_class_schema gives the attribute codes. '
-			.FilterDate::InstanceHint(false);
+			.FilterDate::StaticHint(false);
 	}
 
 

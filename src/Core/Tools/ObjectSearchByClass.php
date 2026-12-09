@@ -63,7 +63,7 @@ class ObjectSearchByClass extends AbstractObjectSearch
 	public function getDescription(): ?string
 	{
 		return 'List or search the objects of one class, all of them, the open ones or any matching (anyone\'s, not just your own), with attribute filters combined with AND. Returns id and friendlyname unless output_fields names more. Count with core_object_count, not by paging. core_class_schema gives the attribute codes. '
-			.FilterDate::InstanceHint(true);
+			.FilterDate::StaticHint(true);
 	}
 
 	public function getInputSchema(): ?array

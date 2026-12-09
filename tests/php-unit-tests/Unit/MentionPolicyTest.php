@@ -144,16 +144,17 @@ class MentionPolicyTest extends TestCase
 	}
 
 	/**
-	 * A writer is told how to mention and what this instance allows, before
-	 * a write is refused for it - with the instance's own class and limit.
+	 * A writer is told how to mention before a write is refused for it, in words that are the same on every instance
+	 * (ADR 0031): the classes and the limit are in the refusal.
 	 */
-	public function testAWriterIsToldHowToMentionAndTheLimits(): void
+	public function testAWriterIsToldHowToMentionInTheSameWordsEverywhere(): void
 	{
-		$sText = MentionPolicy::HintFor(3, ['Person', 'Team']);
+		// The quotes are escaped, as the message is a JSON string.
+		$sText = str_replace('\\"', '"', MentionPolicy::Hint());
 
 		$this->assertStringContainsString('data-object-class="Person" data-object-key="12"', $sText);
-		$this->assertStringContainsString('Person, Team objects you can see', $sText);
-		$this->assertStringContainsString('at most 3 per call', $sText);
+		$this->assertStringContainsString('a refusal names the classes allowed and the limit', $sText);
+		$this->assertStringStartsWith(' ', $sText);
 	}
 
 	/**
@@ -163,20 +164,11 @@ class MentionPolicyTest extends TestCase
 	 */
 	public function testTheTaughtMarkupIsWhatItopParses(): void
 	{
-		$sText = MentionPolicy::HintFor(5, ['Person']);
+		$sText = str_replace('\\"', '"', MentionPolicy::Hint());
 
 		$this->assertSame(1, preg_match('/<a\s*([^>]*)data-object-class="([^"]*)"\s.*data-object-key="([^"]*)"/Ui', html_entity_decode($sText), $aMatch));
 		$this->assertSame('Person', $aMatch[2]);
 		$this->assertSame('12', $aMatch[3]);
-	}
-
-	public function testZeroOrNoClassSaysMentionsAreOff(): void
-	{
-		foreach ([[0, ['Person']], [5, []]] as [$iMax, $aClasses]) {
-			$sText = MentionPolicy::HintFor($iMax, $aClasses);
-			$this->assertStringContainsString('@mentions are off', $sText);
-			$this->assertStringNotContainsString('data-object-class', $sText);
-		}
 	}
 
 	public function testTheInstructionsSayNothingAboutMentioning(): void

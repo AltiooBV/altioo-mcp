@@ -128,7 +128,7 @@ class ObjectCount extends AbstractObjectSearch implements PortalAware
 		}
 
 		return 'Count the objects of a class that match, optionally per value of one or two attributes, without paging them. Give class and filters, or an OQL query. Only attributes you may read, of simple types, can be grouped by. '
-			.FilterDate::InstanceHint(true);
+			.FilterDate::StaticHint(true);
 	}
 
 	#[\Override]

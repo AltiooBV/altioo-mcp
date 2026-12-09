@@ -22,6 +22,7 @@ use Altioo\iTop\Extension\MCP\Service\Rights\WriteCap;
 use Altioo\iTop\Extension\MCP\Service\Audit\WriteSummary;
 use Altioo\iTop\Extension\MCP\Service\Write\EditPolicy;
 use Altioo\iTop\Extension\MCP\Service\Write\DryRun;
+use Altioo\iTop\Extension\MCP\Service\Write\MentionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Write\WritePlan;
 use Altioo\iTop\Extension\MCP\Service\Write\WriteOutcome;
 use DBObject;
@@ -30,7 +31,6 @@ use Mcp\Server\Exception\ToolCallException;
 use Mcp\Schema\ToolAnnotations;
 use Altioo\iTop\Extension\MCP\Api\ToolRefusal;
 use Altioo\iTop\Extension\MCP\Helper\FilterDate;
-use Altioo\iTop\Extension\MCP\Service\Write\MentionPolicy;
 
 /**
  * Set the same attributes on a list of objects.
@@ -65,7 +65,7 @@ class ObjectBulkUpdate extends AbstractBulkTool
 		return 'Set the same attributes on several objects of one class. '
 			.'Only what the console form offers in the current state can be set: the state, and fields it locks, change with core_object_apply_stimulus. '
 			.'Each object is checked on its own, so a call can partly succeed.'
-			.' '.FilterDate::InstanceHint(false).MentionPolicy::Hint();
+			.' '.FilterDate::StaticHint(false).MentionPolicy::Hint();
 	}
 
 	public function getAnnotations(): ?ToolAnnotations

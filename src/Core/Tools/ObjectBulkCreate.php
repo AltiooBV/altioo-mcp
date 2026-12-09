@@ -66,7 +66,7 @@ class ObjectBulkCreate extends AbstractBulkTool
 		return 'Create several objects of one class, each with its own values. '
 			.'Each starts in its initial state; the state, and fields that state locks, are set afterwards with core_object_apply_stimulus. '
 			.'Rows are independent, so a call can partly succeed; each row is reported with its id.'
-			.' '.FilterDate::InstanceHint(false);
+			.' '.FilterDate::StaticHint(false);
 	}
 
 	public function getAnnotations(): ?ToolAnnotations
