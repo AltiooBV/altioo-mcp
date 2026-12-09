@@ -1,0 +1,150 @@
+<?php
+/**
+ * @copyright   Copyright (C) 2026 Altioo
+ * @license     https://www.gnu.org/licenses/agpl-3.0.html AGPL-3.0-or-later
+ */
+
+declare(strict_types=1);
+
+namespace Altioo\iTop\Extension\MCP\Test\Unit;
+
+use Altioo\iTop\Extension\MCP\Api\AbstractObjectSearch;
+use Altioo\iTop\Extension\MCP\Core\Tools\ObjectCount;
+use Altioo\iTop\Extension\MCP\Core\Tools\ObjectFindByName;
+use Altioo\iTop\Extension\MCP\Core\Tools\ObjectSearchByClass;
+use Altioo\iTop\Extension\MCP\Service\Read\NameSuggestion;
+use Altioo\iTop\Extension\MCP\Service\Read\ObjectSerializer;
+use Altioo\iTop\Extension\MCP\Service\Read\SearchableModelReflection;
+use Altioo\iTop\Extension\MCP\Test\Support\SourceCalls;
+use PHPUnit\Framework\TestCase;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+
+require_once __DIR__.'/../bootstrap.php';
+
+/**
+ * Every way a caller can name an attribute in a condition asks whether it may be searched (review 2026-12-09, R30-AR-1).
+ *
+ * A condition on a value the endpoint withholds reads it one prefix at a time: a masked secret (RT-3 of 2026-11-18), a
+ * custom-fields value (doc/adr/0029), a key's label whose target the account may not read (doc/adr/0030).
+ * `ObjectSerializer::IsUnsearchable()` says which, and each route asks it in its own source (doc/adr/0014). The routes
+ * were a list written by hand, and `core_object_find_by_name`'s full-text search was missing from it (R30-RT-2).
+ *
+ * So the list is checked against the source. Every file under `src/` that builds a search condition is either a route on
+ * {@see ASKS} or on {@see FIXED} with the reason it lets no caller choose the attribute. A new file that builds one fails
+ * here until it is put on one of them.
+ */
+class ConditionRoutesContractTest extends TestCase
+{
+	/** What builds a condition, a sort, a full-text match or a query from text. */
+	private const BUILDS = '/->AddCondition(?:Expression|_FullText[A-Za-z]*|_PointingTo|_ReferencedBy|Advanced)?\(|::FromOQL\(|->SetOrderBy\(|new \\\\?DBObjectSearch\(|->Intersect\(/';
+
+	/**
+	 * The routes where a caller names the attribute, and the method that asks IsUnsearchable() for it.
+	 *
+	 * @return array<string, array{0: class-string, 1: string}>
+	 */
+	public static function asks(): array
+	{
+		return [
+			'search by class, filter'           => [ObjectSearchByClass::class, 'execute'],
+			'count, any attribute it looks at'  => [ObjectCount::class, 'mayRead'],
+			'search, sort'                      => [AbstractObjectSearch::class, 'isMasked'],
+			'the OQL checker, every OQL route'  => [SearchableModelReflection::class, 'masked'],
+			'the suggestion of a name'          => [NameSuggestion::class, 'NearAttributes'],
+			'find by name, the full-text match' => [ObjectFindByName::class, 'matchesIn'],
+		];
+	}
+
+	/**
+	 * Files that build a condition the caller does not choose the attribute of, and why.
+	 *
+	 * @var array<string, string>
+	 */
+	private const FIXED = [
+		'Core/Tools/ObjectSearchByOQL.php'           => 'the caller\'s OQL, checked by SearchableModelReflection (asks)',
+		'Core/Tools/MyActivity.php'                  => 'the audit rows of the caller\'s own account, by user and date',
+		'Core/Tools/ObjectHistory.php'               => 'the audit rows of the changes it lists, by user and change',
+		'Core/Tools/PortalList.php'                  => 'the portal\'s own lists, and a search over the columns the portal shows (live check 2026-12-09)',
+		'Hook/AuditHousekeeping.php'                 => 'the retention purge, by date',
+		'Service/Access/AllowedValues.php'           => 'the datamodel\'s own value set, and a name search on friendlyname only, which IsNamed() asks',
+		'Service/Audit/ChangeSummary.php'            => 'the operations of one change, by change',
+		'Service/Portal/PortalAccess.php'            => 'attachments of one host, by host and id',
+		'Service/Portal/PortalBricks.php'            => 'the portal\'s own brick queries',
+		'Service/Portal/PortalPolicy.php'            => 'the portal\'s scopes, and objects by id',
+		'Service/Portal/PortalRows.php'              => 'the portal\'s lists and tabs, objects by id and a parent key',
+		'Service/Read/DatamodelReader.php'           => 'parses a datamodel condition back to OQL, runs nothing',
+		'Service/Read/ObjectHistory.php'             => 'the change log of one object, by class, key and attribute',
+		'Service/Read/ObjectQuery.php'               => 'objects by id',
+		'Service/Rights/DetectionRuleTampering.php'  => 'reads the class of an audit rule, runs nothing',
+		'Service/Rights/ExclusionSearches.php'       => 'narrows a search by excluded classes; its full-text helper leaves out what the caller withholds ($fWithheld)',
+		'Service/Rights/ExclusionSettings.php'       => 'the account\'s profiles, by user and name',
+		'Service/Rights/RecipientQueries.php'        => 'reads the class of a recipient query, runs nothing',
+		'Service/Rights/WriteCap.php'                => 'link rows of the objects a write touched, by key',
+		'Service/Write/EditPolicy.php'               => 'a key\'s value by id',
+		'Service/Write/ExternalKeyPolicy.php'        => 'a key value given as OQL, checked as a query (ADR 0023)',
+	];
+
+	/**
+	 * @dataProvider asks
+	 */
+	public function testEveryWayOfNamingAnAttributeInAConditionAsksWhetherItMayBeSearched(string $sClass, string $sMethod): void
+	{
+		// By file: SearchableModelReflection extends a class that needs iTop to load.
+		$oSource = SourceCalls::OfFile(self::src().'/'.self::relative($sClass));
+
+		$this->assertTrue($oSource->HasCall(ObjectSerializer::class.'::IsUnsearchable', $sMethod), "{$sClass}::{$sMethod}() lets a withheld value be searched on");
+		$this->assertFalse($oSource->HasCall(ObjectSerializer::class.'::IsSensitive', $sMethod), "{$sClass}::{$sMethod}() asks only whether a value is masked");
+	}
+
+	public function testEveryFileThatBuildsAConditionIsARouteThatAsksOrSaysWhyItNeedNot(): void
+	{
+		$aRoutes = array_map(static fn (array $aRoute): string => self::relative($aRoute[0]), self::asks());
+
+		$aUnlisted = [];
+		foreach (self::buildingFiles() as $sRelative) {
+			if (!in_array($sRelative, $aRoutes, true) && !isset(self::FIXED[$sRelative])) {
+				$aUnlisted[] = $sRelative;
+			}
+		}
+
+		$this->assertSame([], $aUnlisted, 'These files build a search condition: if a caller can name the attribute, ask '
+			.'ObjectSerializer::IsUnsearchable() and add the route to asks(); otherwise add the file to FIXED with the reason.');
+	}
+
+	public function testNoFileIsListedThatNoLongerBuildsACondition(): void
+	{
+		$this->assertSame([], array_values(array_diff(array_keys(self::FIXED), self::buildingFiles())), 'FIXED lists a file that builds no condition: remove it.');
+		foreach (self::FIXED as $sRelative => $sReason) {
+			$this->assertNotSame('', trim($sReason), "{$sRelative} is on FIXED with no reason");
+		}
+	}
+
+	/** @return array<int, string> Paths under src/, for every file that builds a condition. */
+	private static function buildingFiles(): array
+	{
+		$aFiles = [];
+		foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(self::src(), RecursiveDirectoryIterator::SKIP_DOTS)) as $oFile) {
+			if ($oFile->getExtension() !== 'php') {
+				continue;
+			}
+			if (preg_match(self::BUILDS, (string)file_get_contents($oFile->getPathname())) === 1) {
+				$aFiles[] = str_replace('\\', '/', substr($oFile->getPathname(), strlen(self::src()) + 1));
+			}
+		}
+		sort($aFiles);
+
+		return $aFiles;
+	}
+
+	private static function src(): string
+	{
+		return dirname(__DIR__, 3).'/src';
+	}
+
+	/** @param class-string $sClass */
+	private static function relative(string $sClass): string
+	{
+		return str_replace('\\', '/', substr($sClass, strlen('Altioo\\iTop\\Extension\\MCP\\'))).'.php';
+	}
+}

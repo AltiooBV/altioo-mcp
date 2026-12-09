@@ -390,8 +390,11 @@ class ObjectFindByName extends AbstractMCPTool
 	{
 		try {
 			$oFilter = new DBObjectSearch($sClass);
+			// A value every read masks, and a key's label whose target this account may not read, are not matched
+			// either: a word found only there would tell, one prefix at a time, what the read withholds (R30-RT-2).
+			$fWithheld = static fn (\AttributeDefinition $oAttDef, string $sOf): bool => ObjectSerializer::IsUnsearchable($oAttDef, $sOf);
 			foreach ($aNeedles as $sNeedle) {
-				ExclusionSearches::AddFullText($oFilter, self::literal($sNeedle));
+				ExclusionSearches::AddFullText($oFilter, self::literal($sNeedle), $fWithheld);
 			}
 			$oFilter->SetShowObsoleteData(utils::ShowObsoleteData());
 
