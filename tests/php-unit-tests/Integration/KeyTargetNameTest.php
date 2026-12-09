@@ -150,9 +150,11 @@ class KeyTargetNameTest extends ItopDataTestCaseAlias
 			$sHidden = $fRefused(static fn () => $fProbe('user_id_friendlyname'));
 			$sAbsent = $fRefused(static fn () => $fProbe('user_id_nonesuch'));
 			$this->assertNotSame('', $sHidden, "{$sRoute}: a filter on the login of the user was served");
+			// Without iTop's "did you mean", which is a guess at the typo and not a reason.
+			$fBare = static fn (string $s): string => (string)preg_replace('/ Did you mean .*$/', '', $s);
 			$this->assertSame(
-				str_replace('user_id_nonesuch', 'user_id_friendlyname', $sAbsent),
-				$sHidden,
+				$fBare(str_replace('user_id_nonesuch', 'user_id_friendlyname', $sAbsent)),
+				$fBare($sHidden),
 				"{$sRoute}: refused in other words than a name the datamodel does not have"
 			);
 		}
