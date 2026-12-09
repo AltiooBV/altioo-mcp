@@ -58,7 +58,7 @@
                         "ids"
                     ]
                 },
-                "description": "Delete several objects of one class. iTop's cascading rules may delete or update related ones, far beyond the ids listed: the dry run reports the combined deletion plan, which you show the user. Each object and its cascade are checked against this user's rights, so one id can be refused while the others go through.",
+                "description": "Delete several objects of one class. iTop's cascading rules may delete or update related ones, far beyond the ids listed: the dry run reports the combined deletion plan, attachments included, which you show the user. Each object and its cascade are checked against this user's rights, so one id can be refused while the others go through.",
                 "annotations": {
                     "title": "Delete Objects in Bulk",
                     "readOnlyHint": false,
@@ -172,11 +172,52 @@
                                                     }
                                                 },
                                                 "description": "Related objects left in place but modified, e.g. an external key reset."
+                                            },
+                                            "attachments": {
+                                                "type": "array",
+                                                "description": "Files that go with a deleted object, which iTop's attachments module removes outside the plan above: one entry per object (the one named in the call, or one of `deleted`) that has any.",
+                                                "items": {
+                                                    "type": "object",
+                                                    "additionalProperties": true,
+                                                    "properties": {
+                                                        "class": {
+                                                            "type": "string"
+                                                        },
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "count": {
+                                                            "type": "integer",
+                                                            "description": "How many files go with that object."
+                                                        },
+                                                        "files": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "object",
+                                                                "additionalProperties": true,
+                                                                "properties": {
+                                                                    "id": {
+                                                                        "type": "integer"
+                                                                    },
+                                                                    "filename": {
+                                                                        "type": "string"
+                                                                    }
+                                                                }
+                                                            },
+                                                            "description": "The files this user may read, as their ids and names."
+                                                        },
+                                                        "not_listed": {
+                                                            "type": "integer",
+                                                            "description": "Files that go too and are not listed here, with no name: this user may not read them, or they are past the first 20. Absent when none."
+                                                        }
+                                                    }
+                                                }
                                             }
                                         },
                                         "required": [
                                             "deleted",
-                                            "updated"
+                                            "updated",
+                                            "attachments"
                                         ]
                                     }
                                 },
@@ -239,7 +280,7 @@
                         "id"
                     ]
                 },
-                "description": "Delete one object. iTop's cascading rules may delete or update related ones: the dry run reports that deletion plan, what else goes or changes. Show the user the plan, not just the object. The whole cascade is checked against this user's rights, so it can be refused for what it would reach; the refusal names that class when this user may read it. An Attachment is the exception to the delete right: whoever may edit the object it belongs to may remove it, unless that object is read-only in its state.",
+                "description": "Delete one object. iTop's cascading rules may delete or update related ones: the dry run reports that deletion plan, what else goes or changes, attachments included. Show the user the plan, not just the object. The whole cascade is checked against this user's rights, so it can be refused for what it would reach; the refusal names that class when this user may read it. An Attachment is the exception to the delete right: whoever may edit the object it belongs to may remove it, unless that object is read-only in its state.",
                 "annotations": {
                     "title": "Delete Object",
                     "readOnlyHint": false,
@@ -318,11 +359,52 @@
                                         }
                                     },
                                     "description": "Related objects left in place but modified, e.g. an external key reset."
+                                },
+                                "attachments": {
+                                    "type": "array",
+                                    "description": "Files that go with a deleted object, which iTop's attachments module removes outside the plan above: one entry per object (the one named in the call, or one of `deleted`) that has any.",
+                                    "items": {
+                                        "type": "object",
+                                        "additionalProperties": true,
+                                        "properties": {
+                                            "class": {
+                                                "type": "string"
+                                            },
+                                            "id": {
+                                                "type": "integer"
+                                            },
+                                            "count": {
+                                                "type": "integer",
+                                                "description": "How many files go with that object."
+                                            },
+                                            "files": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "object",
+                                                    "additionalProperties": true,
+                                                    "properties": {
+                                                        "id": {
+                                                            "type": "integer"
+                                                        },
+                                                        "filename": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                },
+                                                "description": "The files this user may read, as their ids and names."
+                                            },
+                                            "not_listed": {
+                                                "type": "integer",
+                                                "description": "Files that go too and are not listed here, with no name: this user may not read them, or they are past the first 20. Absent when none."
+                                            }
+                                        }
+                                    }
                                 }
                             },
                             "required": [
                                 "deleted",
-                                "updated"
+                                "updated",
+                                "attachments"
                             ]
                         }
                     },

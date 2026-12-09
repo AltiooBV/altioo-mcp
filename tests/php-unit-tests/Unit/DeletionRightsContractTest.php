@@ -123,6 +123,33 @@ class DeletionRightsContractTest extends TestCase
 	}
 
 	/**
+	 * R30-1: iTop's attachments module removes the files of every object a deletion removes, outside the plan. Each deleting
+	 * tool asks what goes with the plan on the shared path, above the simulate branch (a dry run says what a real call does,
+	 * and a channel that does not serve the files refuses both alike), before anything is deleted, and says what was removed.
+	 *
+	 * @dataProvider deletingMethodProvider
+	 *
+	 * @param class-string $sClass
+	 */
+	public function testTheFilesThatGoWithThePlanAreAskedBeforeTheDeletionAndSaidAfterwards(string $sClass, string $sMethod): void
+	{
+		$oSource = SourceCalls::OfClass($sClass);
+		$sCode = $oSource->Code($sMethod);
+
+		$this->assertTrue(
+			$oSource->CallsInOrder([DeletionCascade::class.'::PlanAttachments', '->DBDelete', DeletionCascade::class.'::NoteAttachmentsRemoved'], $sMethod),
+			'the files that go with the plan are not asked before the deletion and noted for the audit row after it'
+		);
+		$iAsk = strpos($sCode, 'DeletionCascade::PlanAttachments');
+		$iSimulate = strpos($sCode, 'if(!$simulate)');
+		if ($iSimulate === false) {
+			$iSimulate = strpos($sCode, 'if(!$bSimulate)');
+		}
+		$this->assertIsInt($iSimulate);
+		$this->assertLessThan($iSimulate, $iAsk, 'a dry run does not ask what files would go');
+	}
+
+	/**
 	 * One implementation, not one per tool. Both delete tools carried their own
 	 * copy of the plan serialiser, which is how a rights rule ends up applied
 	 * to one of them.

@@ -216,6 +216,21 @@ route serves and the gap cannot be closed without breaking it; here the answer w
 serves, which is what "excluded is absent" forbids, and refusing is cheap and complete.
 Rejected: refusing only a value that would tell, which needs the value, and so is the oracle.
 
+## Amendment 7 — an excluded class is not written into the audit by name, and a deletion reaching excluded files is refused
+
+- Decided by: Guy Couronne, 2026-12-09 ("Class, id, comment", and "Own list"), on live review findings R30-1 and R30-2.
+
+Two more places an excluded class can surface, closed in the way the rest are. **The audit row of a refused write** records the class and ids the
+call named (`attempted_objects`, [0019](0019-an-operator-can-cap-committed-writes-per-credential.md) is the cap that reads the same table): the
+controller records a class only when `ExclusionPolicy::Serves()` says this account is served it, so an excluded class, like a word that is no
+class, is **left out of the row**, not masked; the reason the caller gave is still recorded. **A deletion that would remove files while
+`Attachment` is excluded** ([0026](0026-whoever-may-edit-the-host-may-remove-its-attachment.md), Amendment 3) is refused in the sentence a cascade
+reaching any excluded class gets, and neither counts nor names them: a count of excluded data says it exists. An excluded `contents` leaves the files
+listed by id, without names.
+
+Enforced by: `RefusedWriteAuditTest::testAnExcludedClassIsNotNamedButTheReasonStillIs` and
+`DeletionAttachmentsTest::testADeletionThatWouldRemoveFilesTheChannelDoesNotServeIsRefusedWithoutNamingThem`.
+
 ## Consequences
 
 An operator who excludes `Person.phone` loses it from every read, filter, sort and write on this channel, including the
@@ -227,7 +242,7 @@ value as `***` as sensitive attributes are (it confirms the attribute exists and
 unknown entry (a security setting that does nothing is worse than one that stops the service).
 
 Amendment 1 (the "Not covered" section) and Amendment 2 are the maintainer's, 2026-11-09; Amendment 3 is the maintainer's, 2026-11-19;
-Amendment 4 is the maintainer's, 2026-11-25; Amendment 5 is the maintainer's, 2026-11-30; Amendment 6 is the maintainer's, 2026-12-02.
+Amendment 4 is the maintainer's, 2026-11-25; Amendment 5 is the maintainer's, 2026-11-30; Amendment 6 is the maintainer's, 2026-12-02; Amendment 7 is the maintainer's, 2026-12-09.
 
 Enforced by: `ExclusionPolicyTest`, `ExclusionRoutesTest` (every tool × route, hidden equals absent), `ExclusionParentTypedTest` (Amendment 3,
 with `Person` and with `Server`), `ExclusionPortalTest`, `ObsolescenceExclusionTest`

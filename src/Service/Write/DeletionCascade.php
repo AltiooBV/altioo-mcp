@@ -11,7 +11,9 @@ namespace Altioo\iTop\Extension\MCP\Service\Write;
 use Altioo\iTop\Extension\MCP\Helper\ErrorReport;
 use Altioo\iTop\Extension\MCP\Helper\ObjectId;
 use Altioo\iTop\Extension\MCP\Service\Audit\ReadSummary;
+use Altioo\iTop\Extension\MCP\Service\Audit\WriteSummary;
 use Altioo\iTop\Extension\MCP\Service\Read\ObjectQuery;
+use Altioo\iTop\Extension\MCP\Service\Read\ObjectSerializer;
 use Altioo\iTop\Extension\MCP\Service\Read\UntrustedMarker;
 use Altioo\iTop\Extension\MCP\Service\Rights\ChangeLogReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
@@ -33,6 +35,9 @@ use Altioo\iTop\Extension\MCP\Api\ToolRefusal;
  */
 final class DeletionCascade
 {
+	/** Files named per object before the rest are counted instead. */
+	private const MAX_FILES_LISTED = 20;
+
 	/**
 	 * What a deletion would take with it, as a schema.
 	 *
@@ -65,8 +70,31 @@ final class DeletionCascade
 					'items'       => $aObjectRef,
 					'description' => 'Related objects left in place but modified, e.g. an external key reset.',
 				],
+				'attachments' => [
+					'type'        => 'array',
+					'description' => 'Files that go with a deleted object, which iTop\'s attachments module removes outside the plan above: one entry per object (the one named in the call, or one of `deleted`) that has any.',
+					'items'       => [
+						'type'                 => 'object',
+						'additionalProperties' => true,
+						'properties'           => [
+							'class'      => ['type' => 'string'],
+							'id'         => ['type' => 'integer'],
+							'count'      => ['type' => 'integer', 'description' => 'How many files go with that object.'],
+							'files'      => [
+								'type'  => 'array',
+								'items' => [
+									'type'                 => 'object',
+									'additionalProperties' => true,
+									'properties'           => ['id' => ['type' => 'integer'], 'filename' => ['type' => 'string']],
+								],
+								'description' => 'The files this user may read, as their ids and names.',
+							],
+							'not_listed' => ['type' => 'integer', 'description' => 'Files that go too and are not listed here, with no name: this user may not read them, or they are past the first '.self::MAX_FILES_LISTED.'. Absent when none.'],
+						],
+					],
+				],
 			],
-			'required'    => ['deleted', 'updated'],
+			'required'    => ['deleted', 'updated', 'attachments'],
 		];
 	}
 
@@ -528,15 +556,17 @@ final class DeletionCascade
 	 * @param int|null    $iId    Its id.
 	 * @param array<string, array<int, string>>|null $aNames What {@see PlanNames()} answered before the deletion; null reads them
 	 *                    now, which is right for a dry run and finds nothing of what a real deletion has removed.
+	 * @param array<int, array<string, mixed>>|null $aAttachments What {@see PlanAttachments()} answered before the deletion; null says none.
 	 *
 	 * @return array<string, mixed>
 	 * @since 1.0.0
 	 * @since 2.2.0 Entries carry their class and, where the account may read the object, its friendlyname; the object itself is left out when named, and so are the change log's silent updates.
+	 * @since 2.2.0 The plan lists the files that go with the objects it deletes, under `attachments`.
 	 */
-	public static function SerializeDeletionPlan(?DeletionPlan $oPlan, ?string $sClass = null, ?int $iId = null, ?array $aNames = null): array
+	public static function SerializeDeletionPlan(?DeletionPlan $oPlan, ?string $sClass = null, ?int $iId = null, ?array $aNames = null, ?array $aAttachments = null): array
 	{
 		if ($oPlan === null) {
-			return ['deleted' => [], 'updated' => []];
+			return ['deleted' => [], 'updated' => [], 'attachments' => []];
 		}
 
 		$aNames ??= self::PlanNames($oPlan);
@@ -569,7 +599,14 @@ final class DeletionCascade
 			}
 		}
 
-		return ['deleted' => $aDeleted, 'updated' => $aUpdated];
+		// The ids behind each entry are for the audit row ({@see NoteAttachmentsRemoved()}), not for the caller.
+		$aFiles = array_map(static function (array $aEntry): array {
+			unset($aEntry['ids']);
+
+			return $aEntry;
+		}, $aAttachments ?? []);
+
+		return ['deleted' => $aDeleted, 'updated' => $aUpdated, 'attachments' => array_values($aFiles)];
 	}
 
 	/**
@@ -632,6 +669,180 @@ final class DeletionCascade
 	}
 
 	/**
+	 * The files that go with what a deletion removes, which iTop does outside the deletion plan.
+	 *
+	 * The attachments module deletes the attachments of every object it removes whose class is one it serves
+	 * (its `allowed_classes` setting, `Ticket` by default and its subclasses): iTop 3.2 from the object's own
+	 * delete (`iApplicationObjectExtension::OnDBDelete()`), 3.3 from the event fired after it
+	 * (`EVENT_DB_AFTER_DELETE`), in both cases for each object of the plan, the cascade's included, with the query
+	 * `SELECT Attachment WHERE item_class = <the object's class> AND item_id = <its id>`. None of it is in the plan,
+	 * so a ticket whose plan said nothing else goes lost its files all the same (review 2026-12-09, R30-1).
+	 *
+	 * The query is the module's own, asked as the caller (what the module does is what is listed: files this account's
+	 * scope does not return are not removed either). A file is **named** (id and file name) where the caller may read the
+	 * attachment and its `contents`; the rest are counted, never named. Absent as everywhere under
+	 * [ADR 0012](doc/adr/0012-this-channel-can-exclude-classes-and-attributes.md): when `Attachment` is excluded, a
+	 * deletion that would remove any is **refused, naming nothing**, as one reaching another excluded class is
+	 * ({@see CheckDeletionRights()}), because a plan that shows less than what happens is how a delete goes wrong.
+	 * Asked before the write, since what it removes cannot be read afterwards.
+	 *
+	 * @param DeletionPlan|null $oPlan  A plan already computed by CheckToDelete().
+	 * @param string            $sWhat  What is being deleted, e.g. "UserRequest::12", named in a refusal.
+	 *
+	 * @return array<int, array{class: string, id: int, count: int, files: array<int, array{id: int, filename?: string}>, not_listed?: int, ids: array<int, int>}>
+	 *               One entry per object that has any; `ids` is every attachment's key, for {@see NoteAttachmentsRemoved()}.
+	 * @throws \Mcp\Server\Exception\ToolCallException (see ToolRefusal) When files would go and this channel does not serve them.
+	 *
+	 * @since 2.2.0
+	 */
+	public static function PlanAttachments(?DeletionPlan $oPlan, string $sWhat): array
+	{
+		if ($oPlan === null || !MetaModel::IsValidClass('Attachment')) {
+			return [];
+		}
+
+		$aAllowed = array_filter((array)MetaModel::GetModuleSetting('itop-attachments', 'allowed_classes', ['Ticket']), 'is_string');
+		$aOwners = []; // class => id => id, the class of the object itself
+		foreach ($oPlan->ListDeletes() as $sClass => $aEntries) {
+			foreach ($aEntries as $mId => $aData) {
+				$iId = ObjectId::Normalise($mId);
+				$oObject = is_array($aData) ? ($aData['to_delete'] ?? null) : null;
+				$sOwn = $oObject instanceof DBObject ? get_class($oObject) : (string)$sClass;
+				if ($iId === null) {
+					continue;
+				}
+				foreach ($aAllowed as $sAllowed) {
+					if (is_a($sOwn, $sAllowed, true)) {
+						$aOwners[$sOwn][$iId] = $iId;
+						break;
+					}
+				}
+			}
+		}
+		if ($aOwners === []) {
+			return [];
+		}
+
+		$aFound = []; // class => id => array<int, DBObject>
+		foreach ($aOwners as $sOwn => $aIds) {
+			foreach (array_chunk(array_values($aIds), 200) as $aChunk) {
+				$oSearch = DBObjectSearch::FromOQL('SELECT Attachment WHERE item_class = :class AND item_id IN (:ids)');
+				$oSet = new DBObjectSet($oSearch, ['id' => true], ['class' => $sOwn, 'ids' => $aChunk]);
+				while ($oAttachment = $oSet->Fetch()) {
+					$aFound[$sOwn][(int)$oAttachment->Get('item_id')][] = $oAttachment;
+				}
+			}
+		}
+		if ($aFound === []) {
+			return [];
+		}
+
+		if (ExclusionPolicy::ExcludesClass('Attachment')) {
+			throw ToolRefusal::Because("{$sWhat} cannot be deleted here: it reaches related objects this channel does not serve. Do it in the iTop console.");
+		}
+
+		$bMayName = !ExclusionPolicy::ExcludesAttribute('Attachment', 'contents');
+		$aEntries = [];
+		foreach ($aFound as $sOwn => $aById) {
+			ksort($aById);
+			foreach ($aById as $iId => $aAttachments) {
+				$aFiles = [];
+				$aKeys = [];
+				foreach ($aAttachments as $oAttachment) {
+					$aKeys[] = (int)$oAttachment->GetKey();
+					if (count($aFiles) >= self::MAX_FILES_LISTED || !self::MayReadAttachment($oAttachment)) {
+						continue;
+					}
+					$aFile = ['id' => (int)$oAttachment->GetKey()];
+					$sName = $bMayName ? self::FileNameOf($oAttachment) : null;
+					if ($sName !== null) {
+						$aFile['filename'] = $sName;
+					}
+					$aFiles[] = $aFile;
+					ReadSummary::Note('Attachment', (int)$oAttachment->GetKey());
+				}
+				$aEntry = ['class' => $sOwn, 'id' => $iId, 'count' => count($aKeys), 'files' => $aFiles];
+				if (count($aKeys) > count($aFiles)) {
+					$aEntry['not_listed'] = count($aKeys) - count($aFiles);
+				}
+				$aEntry['ids'] = $aKeys;
+				$aEntries[] = $aEntry;
+			}
+		}
+
+		return $aEntries;
+	}
+
+	/**
+	 * Says, on the audit row, which of the files {@see PlanAttachments()} listed are gone: each is an object written, which
+	 * iTop keeps no history of and the write cap and `core_my_activity` would otherwise not see (ADR 0019, Amendment 1).
+	 * Asked of the database, so a file the deletion did not reach is not said.
+	 *
+	 * @param array<int, array<string, mixed>> $aEntries As {@see PlanAttachments()} answered, before the deletion.
+	 *
+	 * @since 2.2.0
+	 */
+	public static function NoteAttachmentsRemoved(array $aEntries): void
+	{
+		$aKeys = [];
+		foreach ($aEntries as $aEntry) {
+			foreach ((array)($aEntry['ids'] ?? []) as $iKey) {
+				$aKeys[(int)$iKey] = (int)$iKey;
+			}
+		}
+		if ($aKeys === [] || !MetaModel::IsValidClass('Attachment')) {
+			return;
+		}
+
+		$aRemaining = [];
+		try {
+			foreach (array_chunk(array_values($aKeys), 200) as $aChunk) {
+				$oSearch = DBObjectSearch::FromOQL_AllData('SELECT Attachment WHERE id IN (:ids)');
+				$oSet = new DBObjectSet($oSearch, [], ['ids' => $aChunk]);
+				while ($oRemaining = $oSet->Fetch()) {
+					$aRemaining[(int)$oRemaining->GetKey()] = true;
+				}
+			}
+		} catch (Throwable $e) {
+			// Not provable is not said: a file reported removed that is still there would be a false statement on the row.
+			ErrorReport::Log('Could not tell which attachments a deletion removed: '.get_class($e));
+
+			return;
+		}
+
+		foreach ($aKeys as $iKey) {
+			if (!isset($aRemaining[$iKey])) {
+				WriteSummary::Note('Attachment', $iKey, WriteSummary::DELETED);
+			}
+		}
+	}
+
+	/** Whether this account may read the attachment itself, as a read by id would ask it. */
+	private static function MayReadAttachment(DBObject $oAttachment): bool
+	{
+		$oSet = self::SetOf('Attachment', [$oAttachment]);
+
+		return UserRights::IsActionAllowed('Attachment', UR_ACTION_READ) !== UR_ALLOWED_NO && self::Grants('Attachment', UR_ACTION_READ, $oSet);
+	}
+
+	/** The file's name, where this account may read the attribute that holds it, else null. */
+	private static function FileNameOf(DBObject $oAttachment): ?string
+	{
+		try {
+			$oSet = null;
+			if (!ObjectSerializer::MayReadAttribute($oAttachment, 'Attachment', 'contents', $oSet)) {
+				return null;
+			}
+			$oBlob = $oAttachment->Get('contents');
+			$sName = $oBlob instanceof \ormDocument ? $oBlob->GetFileName() : '';
+
+			return $sName === '' ? null : $sName;
+		} catch (Throwable $e) {
+			return null;
+		}
+	}
+
+	/**
 	 * The marker for the names a plan carries, which are text other people wrote: nothing when no plan carries any.
 	 *
 	 * @param array<int, array<string, mixed>> $aPlans As {@see SerializeDeletionPlan()} answers.
@@ -648,6 +859,14 @@ final class DeletionCascade
 			foreach (['deleted', 'updated'] as $sList) {
 				if (array_column((array)($aPlan[$sList] ?? []), 'friendlyname') !== []) {
 					$aFields[$sList] = "{$sAt}.{$sList}[].friendlyname";
+				}
+			}
+		}
+
+		foreach ($aPlans as $aPlan) {
+			foreach ((array)($aPlan['attachments'] ?? []) as $aEntry) {
+				if (array_column((array)($aEntry['files'] ?? []), 'filename') !== []) {
+					$aFields['attachments'] = "{$sAt}.attachments[].files[].filename";
 				}
 			}
 		}

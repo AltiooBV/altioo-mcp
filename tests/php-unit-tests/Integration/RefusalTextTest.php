@@ -65,7 +65,7 @@ class RefusalTextTest extends ItopDataTestCaseAlias
 		$this->assertSame('error', $oRow->Get('status'));
 		$this->assertSame(MCPResponse::TOOL_REFUSED_MESSAGE, $oRow->Get('message'));
 		$this->assertSame('', (string)$oRow->Get('refusal_text'));
-		foreach (['message', 'refusal_text', 'request_params', 'changed_objects', 'read_objects', 'change_comment', 'userinfo'] as $sAttribute) {
+		foreach (['message', 'refusal_text', 'request_params', 'changed_objects', 'read_objects', 'attempted_objects', 'change_comment', 'userinfo'] as $sAttribute) {
 			$this->assertStringNotContainsString(self::QUOTED, (string)$oRow->Get($sAttribute), $sAttribute);
 		}
 	}

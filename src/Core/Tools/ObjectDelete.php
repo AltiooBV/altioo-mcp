@@ -64,7 +64,7 @@ class ObjectDelete extends AbstractMCPTool
 
 	public function getDescription(): ?string
 	{
-		return 'Delete one object. iTop\'s cascading rules may delete or update related ones: the dry run reports that deletion plan, what else goes or changes. Show the user the plan, not just the object. '
+		return 'Delete one object. iTop\'s cascading rules may delete or update related ones: the dry run reports that deletion plan, what else goes or changes, attachments included. Show the user the plan, not just the object. '
 			.'The whole cascade is checked against this user\'s rights, so it can be refused for what it would reach; the refusal names that class when this user may read it. '
 			.'An Attachment is the exception to the delete right: whoever may edit the object it belongs to may remove it, unless that object is read-only in its state.';
 	}
@@ -271,8 +271,11 @@ class ObjectDelete extends AbstractMCPTool
 		// filtered, and refused on a dry run as well as on the real call - see
 		// DeletionCascade::CheckDeletionRights().
 		DeletionCascade::CheckDeletionRights($oDeletionPlan, "{$class}::{$id}", $class, $id, $oAttachmentHost !== null);
-		// Before the write: what the deletion removes cannot be read after it.
+		// Before the write: what the deletion removes cannot be read after it. The files that go with it are iTop's
+		// attachments module's doing, outside the plan, and are said beside it (review 2026-12-09, R30-1); a deletion
+		// that would remove files this channel does not serve is refused as one reaching another excluded class is.
 		$aPlanNames = DeletionCascade::PlanNames($oDeletionPlan);
+		$aPlanFiles = DeletionCascade::PlanAttachments($oDeletionPlan, "{$class}::{$id}");
 
 		if (!$simulate) {
 			// The operator's cap on committed writes per credential (ADR 0019): asked here, in this
@@ -305,6 +308,7 @@ class ObjectDelete extends AbstractMCPTool
 					DeletionCascade::AttachmentRemoved($oAttachmentHost, $sRemovedFile);
 				} else {
 					WriteSummary::NoteDeletion($oDeletionPlan);
+					DeletionCascade::NoteAttachmentsRemoved($aPlanFiles);
 				}
 			} catch (\Throwable $e) {
 				// A throw here does not mean the row is still there. DBDelete()
@@ -320,6 +324,7 @@ class ObjectDelete extends AbstractMCPTool
 				// deletion that happened is reported as one with the failure
 				// attached - and only ever on positive evidence, since the
 				// opposite mistake says a thing is gone when it is not.
+				DeletionCascade::NoteAttachmentsRemoved($aPlanFiles); // whatever was removed before it failed
 				if (!WriteOutcome::IsGone($class, $id)) {
 					throw ToolRefusal::Because(ErrorReport::OpaqueFailure("Failed to delete {$class}::{$id}", $e));
 				}
@@ -329,7 +334,7 @@ class ObjectDelete extends AbstractMCPTool
 					WriteSummary::Note($class, $id, WriteSummary::DELETED);
 				}
 
-				$aPlan = DeletionCascade::SerializeDeletionPlan($oDeletionPlan, $class, $id, $aPlanNames);
+				$aPlan = DeletionCascade::SerializeDeletionPlan($oDeletionPlan, $class, $id, $aPlanNames, $aPlanFiles);
 
 				return ToolOutput::StructuredWrite(['class' => $class]
 					+ WriteOutcome::Identity($class, $id)
@@ -345,7 +350,7 @@ class ObjectDelete extends AbstractMCPTool
 			}
 		}
 
-		$aPlan = DeletionCascade::SerializeDeletionPlan($oDeletionPlan, $class, $id, $aPlanNames);
+		$aPlan = DeletionCascade::SerializeDeletionPlan($oDeletionPlan, $class, $id, $aPlanNames, $aPlanFiles);
 
 		if ($simulate) {
 			// A rehearsal's reason is on its audit row as a write's is (R29-5).

@@ -81,6 +81,7 @@ class ConditionRoutesContractTest extends TestCase
 		'Service/Rights/ExclusionSettings.php'       => 'the account\'s profiles, by user and name',
 		'Service/Rights/RecipientQueries.php'        => 'reads the class of a recipient query, runs nothing',
 		'Service/Rights/WriteCap.php'                => 'link rows of the objects a write touched, by key',
+		'Service/Write/DeletionCascade.php'          => 'the attachments of a deleted object, by item_class and item_id, and of those, by id (ADR 0026, Amendment 3)',
 		'Service/Write/EditPolicy.php'               => 'a key\'s value by id',
 		'Service/Write/ExternalKeyPolicy.php'        => 'a key value given as OQL, checked as a query (ADR 0023)',
 	];

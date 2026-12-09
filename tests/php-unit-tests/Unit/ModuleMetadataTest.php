@@ -190,9 +190,14 @@ class ModuleMetadataTest extends TestCase
 
 		foreach (self::sourceFiles() as $sPath) {
 			$sSource = file_get_contents($sPath);
-			preg_match_all('/GetModuleSetting\(\s*[^,]+,\s*([^,)]+)/', $sSource, $aCall, PREG_SET_ORDER);
+			preg_match_all('/GetModuleSetting\(\s*([^,]+),\s*([^,)]+)/', $sSource, $aCall, PREG_SET_ORDER);
 			foreach ($aCall as $aMatch) {
-				$sArgument = trim($aMatch[1]);
+				// A setting of another module, named by a literal (the attachments module's `allowed_classes`, read to say which
+				// objects take their files with them), is that module's to declare, not this one's.
+				if (preg_match('/^\'[^\']+\'$/', trim($aMatch[1])) === 1) {
+					continue;
+				}
+				$sArgument = trim($aMatch[2]);
 				if (preg_match('/^\'([^\']+)\'$/', $sArgument, $aLiteral)) {
 					$aSettings[$aLiteral[1]] = true;
 					continue;

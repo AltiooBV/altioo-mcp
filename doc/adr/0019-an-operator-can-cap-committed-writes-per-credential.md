@@ -5,7 +5,7 @@
 - Status: accepted
 - Reverses in part: the 2026-11-05 implementation brief §9 ("gateway outside, no in-process hook for now"). The gateway
   stays the answer for call volume; this adds a limit it cannot give.
-- Amended: 2026-11-28, a write iTop keeps no history of is counted as the tool says it (Amendment 1); 2026-12-02, every pack write tool says it and the contract checks it, and 2026-12-03 a tool that writes no object says so with `NoteNothing()` (Amendment 2).
+- Amended: 2026-11-28, a write iTop keeps no history of is counted as the tool says it (Amendment 1); 2026-12-02, every pack write tool says it and the contract checks it, and 2026-12-03 a tool that writes no object says so with `NoteNothing()` (Amendment 2); 2026-12-09, the files a deletion takes with it are said too (see [0026](0026-whoever-may-edit-the-host-may-remove-its-attachment.md), Amendment 3).
 
 **Context.** The reviews since 2026-11-05 (H-1, R-6) found that a steered or hostile agent holding a write-grade
 token commits writes as fast as it can call, up to 100 objects per bulk call. A web-server limiter counts requests and
