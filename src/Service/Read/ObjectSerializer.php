@@ -14,6 +14,7 @@ use Altioo\iTop\Extension\MCP\Service\Rights\AccessGrantFamilies;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use AttributeBlob;
 use AttributeCaseLog;
+use AttributeCustomFields;
 use AttributeDefinition;
 use AttributeExternalField;
 use AttributeLinkedSet;
@@ -310,6 +311,15 @@ final class ObjectSerializer
 			return self::MASK;
 		}
 
+		/** @psalm-suppress TypeDoesNotContainType Psalm runs without iTop and cannot see its attribute hierarchy. */
+		if ($oAttDef instanceof AttributeCustomFields) {
+			// Never GetForJSON(): a handler's JSON holds every field, the ones its form hides from this user too. What the form
+			// shows is served, and nothing when it cannot be built (doc/adr/0029).
+			$value = CustomFieldsView::Of($oObject, $oAttDef);
+
+			return $bClip ? ValueCeilings::clip($value) : $value;
+		}
+
 		if ($oAttDef instanceof AttributeBlob) {
 			// GetForJSON() would base64 the whole file into the response.
 			return self::document($oObject->Get($sAttCode), $sClass, (int)$oObject->GetKey(), $sAttCode);
@@ -351,6 +361,21 @@ final class ObjectSerializer
 		}
 
 		return ValueCeilings::clip($value);
+	}
+
+	/**
+	 * Whether a search, a sort, a count or a condition may not name the attribute, in iTop's own words for a name the datamodel
+	 * does not have.
+	 *
+	 * A masked attribute is read one prefix at a time by whoever may filter on it (review 2026-11-18, RT-3), and an attribute whose value
+	 * only its handler's form may describe is no different: a condition is a read of the stored value, whatever the form shows
+	 * (doc/adr/0029).
+	 *
+	 * @since 2.2.0
+	 */
+	public static function IsUnsearchable(AttributeDefinition $oAttDef, ?string $sClass = null): bool
+	{
+		return self::IsSensitive($oAttDef, $sClass) || CustomFieldsView::Is($oAttDef);
 	}
 
 	/**

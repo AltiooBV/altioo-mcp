@@ -71,7 +71,7 @@ final class SearchableModelReflection extends ExcludingModelReflection
 	{
 		try {
 			return MetaModel::IsValidAttCode($sClass, $sAttCode)
-				&& ObjectSerializer::IsSensitive(MetaModel::GetAttributeDef($sClass, $sAttCode), $sClass);
+				&& ObjectSerializer::IsUnsearchable(MetaModel::GetAttributeDef($sClass, $sAttCode), $sClass);
 		} catch (Throwable) {
 			return false;
 		}

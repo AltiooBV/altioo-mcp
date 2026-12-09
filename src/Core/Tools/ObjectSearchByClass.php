@@ -144,10 +144,10 @@ class ObjectSearchByClass extends AbstractObjectSearch
 
 		foreach ($filters as $sAttCode => $value) {
 			// A masked attribute is read one prefix at a time by whoever may filter on it, so it is unknown
-			// here, as it is to core_object_count (review 2026-11-18, RT-3).
+			// here, as it is to core_object_count (review 2026-11-18, RT-3); so is a custom-fields attribute (doc/adr/0029).
 			if (!MetaModel::IsValidAttCode($class, $sAttCode)
 				|| ExclusionPolicy::ExcludesAttribute($class, (string)$sAttCode)
-				|| ObjectSerializer::IsSensitive(MetaModel::GetAttributeDef($class, (string)$sAttCode), $class)) {
+				|| ObjectSerializer::IsUnsearchable(MetaModel::GetAttributeDef($class, (string)$sAttCode), $class)) {
 				throw ToolRefusal::Because("Unknown attribute '{$sAttCode}' on class '{$class}'.".NameSuggestion::ForAttribute($class, (string)$sAttCode, true));
 			}
 			// A filter is one value to match. A list is the caller's mistake, answered in the words

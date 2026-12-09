@@ -203,11 +203,14 @@ abstract class AbstractObjectSearch extends AbstractMCPTool
 		];
 	}
 
-	/** Whether the endpoint masks the attribute's value on output, so it cannot be searched or sorted on either. */
+	/**
+	 * Whether the endpoint masks the attribute's value on output, or serves it only as its handler's form shows it (doc/adr/0029),
+	 * so it cannot be searched or sorted on either.
+	 */
 	private static function isMasked(string $sClass, string $sAttCode): bool
 	{
 		return MetaModel::IsValidAttCode($sClass, $sAttCode)
-			&& ObjectSerializer::IsSensitive(MetaModel::GetAttributeDef($sClass, $sAttCode), $sClass);
+			&& ObjectSerializer::IsUnsearchable(MetaModel::GetAttributeDef($sClass, $sAttCode), $sClass);
 	}
 
 	/**

@@ -152,7 +152,7 @@ final class NameSuggestion
 			$fServed = static fn (string $sCode): bool => MetaModel::IsValidAttCode($sClass, $sCode)
 				&& !ExclusionPolicy::ExcludesAttribute($sClass, $sCode)
 				&& UserRights::IsActionAllowedOnAttribute($sClass, $sCode, UR_ACTION_READ) !== UR_ALLOWED_NO
-				&& (!$bForSearch || !ObjectSerializer::IsSensitive(MetaModel::GetAttributeDef($sClass, $sCode), $sClass));
+				&& (!$bForSearch || !ObjectSerializer::IsUnsearchable(MetaModel::GetAttributeDef($sClass, $sCode), $sClass));
 			if ($fServed($sName)) {
 				return [];
 			}
