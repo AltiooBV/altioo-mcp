@@ -111,7 +111,7 @@ final class ServedElements
 	 */
 	private static function writesWithheldBy(): ?string
 	{
-		if (self::servesAToolThatChangesAnObject(self::ServedAccess()['tools'])) {
+		if (self::servesAToolThatChangesAnObject(self::servedWriteToolNames())) {
 			return null;
 		}
 
@@ -126,6 +126,32 @@ final class ServedElements
 		return self::policyMayWrite(AccessPolicy::Current() ?? self::AccessPolicyOfCurrentRequest())
 			? ServedAccess::WRITES_BY_OTHER
 			: ServedAccess::WRITES_BY_SCOPE;
+	}
+
+	/**
+	 * The names of the tools served to this caller that are graded write or delete, and never a read-graded tool's
+	 * hiding evaluated: `core_object_allowed_values` is hidden by asking whether a write tool is served
+	 * (ADR 0028, Amendment 2), so building this answer from every served tool asked itself without end.
+	 *
+	 * @return array<int, string>
+	 */
+	private static function servedWriteToolNames(): array
+	{
+		$oPolicy = AccessPolicy::Current() ?? self::AccessPolicyOfCurrentRequest();
+		$aDisabled = Settings::GetDisabledIdentifiers();
+
+		$aNames = [];
+		foreach (MCPRegistry::GetTools() as $sIdentifier => $oTool) {
+			[$bReadOnly, $bDestructive] = self::annotatedHints($oTool);
+			if (AccessPolicy::CapabilityOf($bReadOnly, $bDestructive) === AccessPolicy::CAPABILITY_READ) {
+				continue;
+			}
+			if (!self::isHidden((string)$sIdentifier, $oTool, $aDisabled, $oPolicy)) {
+				$aNames[] = (string)$sIdentifier;
+			}
+		}
+
+		return $aNames;
 	}
 
 	/**

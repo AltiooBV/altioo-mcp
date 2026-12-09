@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Altioo\iTop\Extension\MCP\Test\Integration;
 
+use Altioo\iTop\Extension\MCP\Service\Rights\AccessPolicy;
 use Altioo\iTop\Extension\MCP\Service\Server\RequestScope;
 use Altioo\iTop\Extension\MCP\Service\Rights\ServedAccess;
 use Altioo\iTop\Extension\MCP\Service\Server\ServedElements;
@@ -301,6 +302,34 @@ class PortalReadTest extends ItopDataTestCaseAlias
 		$this->assertContains('core_my_open_tickets', $aPayload['access']['prompts']);
 		$this->assertSame(self::PORTAL, $aPayload['current_portal']);
 		$this->assertSame($this->iOrg, $aPayload['current_organization']['id']);
+	}
+
+	/**
+	 * R28-3: a caller served no write tool has no use for core_object_allowed_values, and the answer to whether one is
+	 * served is built from the served write tools only, so asking it from the gate ends (it once recursed until memory
+	 * ran out on every portal tools/list).
+	 */
+	public function testAReadOnlyCredentialIsNotServedAllowedValuesAndAWriteOneIs(): void
+	{
+		$aServed = [];
+		foreach ([['MCP-read'], ['MCP-write']] as $aScopes) {
+			MCPRegistry::Clear();
+			CoreExtensions::RegisterServiceProvider();
+			AccessPolicy::Forget();
+			AccessPolicy::Remember(AccessPolicy::FromScopes($aScopes));
+			ServedElements::RememberServed();
+			try {
+				$aServed[implode(',', $aScopes)] = ServedElements::ServedAccess()['tools'];
+			} finally {
+				AccessPolicy::Forget();
+				RequestScope::Close();
+				MCPRegistry::Clear();
+			}
+		}
+
+		$this->assertNotContains('core_object_allowed_values', $aServed['MCP-read'], 'a read-only credential cannot update, so it has no key to fill');
+		$this->assertContains('core_portal_list', $aServed['MCP-read']);
+		$this->assertContains('core_object_allowed_values', $aServed['MCP-write'], 'the stock portal lists a create action');
 	}
 
 	/** The commonest question, answered from the portal's own list rather than OQL. */

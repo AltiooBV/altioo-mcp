@@ -86,7 +86,7 @@ class TargetReadableContractTest extends TestCase
 		$sGate = str_replace([' ', "\n", "\t"], '', SourceCalls::OfClass(PortalDescription::class)->Code('OffersAKeyToFill'));
 		$this->assertStringContainsString('UserRights::IsActionAllowed($sClass,UR_ACTION_MODIFY)===UR_ALLOWED_NO', $sGate);
 		$this->assertStringContainsString('$oPolicy->WriteSet($sClass)===null', $sGate, 'the key path still needs the write set');
-		$this->assertStringNotContainsString('ServesWrites', $sGate, 'the answer to whether a write tool is served is built from the served tools, this one included: asking it here never ends');
+		$this->assertStringContainsString('ServedAccess::ServesWrites()', $sGate, 'a caller served no write tool has no use for the tool');
 	}
 
 	public function testAllowedValuesInPortalModeIsDecidedWhereTheOtherWithheldToolsAre(): void
