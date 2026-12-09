@@ -69,6 +69,25 @@ class TargetReadableContractTest extends TestCase
 		$this->assertFalse(TargetReadable::InPortal('User', 1));
 	}
 
+	/**
+	 * `OffersAKeyToFill()` skips a class on cheap answers before building its write set. That serves the tool to the same
+	 * callers only while `WriteSet()` is null in the cases skipped, and `Stimuli()` is empty whenever it is: held here.
+	 */
+	public function testTheCheapPortalGateSkipsOnlyWhatTheWriteSetAlreadyRefuses(): void
+	{
+		$oPolicy = SourceCalls::OfClass(\Altioo\iTop\Extension\MCP\Service\Portal\PortalPolicy::class);
+		$sWriteSet = str_replace([' ', "\n", "\t"], '', $oPolicy->Code('WriteSet'));
+		$this->assertStringContainsString('UserRights::IsActionAllowed($sClass,UR_ACTION_MODIFY)===UR_ALLOWED_NO', $sWriteSet, 'the class-level modify skip is the one WriteSet() makes first');
+		$this->assertStringContainsString('returnnull', $sWriteSet);
+
+		$sStimuli = str_replace([' ', "\n", "\t"], '', $oPolicy->Code('Stimuli'));
+		$this->assertStringStartsWith('if($this->WriteSet($sClass)===null){return[];}', substr($sStimuli, strpos($sStimuli, '{') + 1), 'a class with no write set has no stimuli, so asking Stimuli() first cannot serve it');
+
+		$sGate = str_replace([' ', "\n", "\t"], '', SourceCalls::OfClass(PortalDescription::class)->Code('OffersAKeyToFill'));
+		$this->assertStringContainsString('UserRights::IsActionAllowed($sClass,UR_ACTION_MODIFY)===UR_ALLOWED_NO', $sGate);
+		$this->assertStringContainsString('$oPolicy->WriteSet($sClass)===null', $sGate, 'the key path still needs the write set');
+	}
+
 	public function testAllowedValuesInPortalModeIsDecidedWhereTheOtherWithheldToolsAre(): void
 	{
 		$oServed = SourceCalls::OfClass(ServedElements::class);
