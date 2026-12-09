@@ -92,9 +92,13 @@ class DocumentWireTest extends ItopDataTestCaseAlias
 		], $oSession['session']);
 
 		$this->assertInstanceOf(\stdClass::class, $oAnswer['body']->result ?? null, 'resources/read was answered with no result: '.json_encode($oAnswer['body']));
-		$this->assertCount(1, $oAnswer['body']->result->contents);
+		// The notice the tool puts first is first here too (review R29-2): a client that passes resources to a model must not pass the file bare.
+		$this->assertCount(2, $oAnswer['body']->result->contents, 'the notice and the file');
+		$oNotice = $oAnswer['body']->result->contents[0];
+		$this->assertSame(UntrustedMarker::UNTRUSTED_DOCUMENT_NOTICE, $oNotice->text);
+		$this->assertSame("itop://core/document/Attachment/{$iId}/contents", $oNotice->uri);
 
-		return $oAnswer['body']->result->contents[0];
+		return $oAnswer['body']->result->contents[1];
 	}
 
 	public function testAnImage(): void
