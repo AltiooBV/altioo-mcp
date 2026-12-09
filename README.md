@@ -1169,8 +1169,12 @@ Three more columns say who and what, beyond the login string:
 - **Objects aimed at** (`attempted_objects`) says what a **refused** write tool call was aimed at, as class and id and nothing else
   (`Person: 3, 5, 8`; the class alone for a create), read from the call's own arguments, since a refused write leaves no change and no
   *Objects changed*. The call's `comment` is on the row as *Change comment*, as one line, as for a write that went through. A class
-  that is not one of the datamodel, or that `mcp_excluded_classes` excludes for the account, is not written by name. Empty for
-  every call that was not refused, and before 2.2.0.
+  that is not one of the datamodel, or that `mcp_excluded_classes` excludes for the account, is not written by name. **A bulk tool
+  that refuses rows is served, not refused**, so the column is filled from its report: it lists the class and ids of **the rows it
+  refused**, and nothing of the rows it wrote (`Person: 4242424`). A bulk call that refused **every** row is an `error` row, and is
+  written at `log_mcp_level => 'error'`; one that wrote some rows stays `success` and still lists the refused ones (at the `error` level
+  that row is not written, as no success is). No value, name or refusal text is recorded, and `core_my_activity` shows them as `attempted`.
+  Empty for a call that refused nothing, and before 2.2.0.
 - **User** (`user_id`) is the account the call ran as, as a link: the real user under
   impersonation, as `CMDBChange` records it. `userinfo` stays, and stays the record: deleting the
   user is not blocked by these rows, and they survive it with `userinfo` intact and the link
