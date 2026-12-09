@@ -36,8 +36,12 @@ require_once __DIR__.'/../bootstrap.php';
  */
 class ConditionRoutesContractTest extends TestCase
 {
-	/** What builds a condition, a sort, a full-text match or a query from text. */
-	private const BUILDS = '/->AddCondition(?:Expression|_FullText[A-Za-z]*|_PointingTo|_ReferencedBy|Advanced)?\(|::FromOQL\(|->SetOrderBy\(|new \\\\?DBObjectSearch\(|->Intersect\(/';
+	/**
+	 * What builds a condition, a sort, a full-text match or a query from text. A sort is `SetOrderBy(` or the order argument
+	 * of `new DBObjectSet($search, $aOrderBy)` (anything but an empty array), and OQL is `FromOQL(` or `FromOQL_AllData(`
+	 * (R31-AR-1).
+	 */
+	private const BUILDS = '/->AddCondition(?:Expression|_FullText[A-Za-z]*|_PointingTo|_ReferencedBy|Advanced)?\(|::FromOQL(?:_AllData)?\(|->SetOrderBy\(|new \\\\?DBObjectSet\([^,;()]*(?:\([^()]*\))?[^,;()]*,\s*+(?!\[\s*\])|new \\\\?DBObjectSearch\(|->Intersect\(/';
 
 	/**
 	 * The routes where a caller names the attribute, and the method that asks IsUnsearchable() for it.
@@ -111,6 +115,35 @@ class ConditionRoutesContractTest extends TestCase
 
 		$this->assertSame([], $aUnlisted, 'These files build a search condition: if a caller can name the attribute, ask '
 			.'ObjectSerializer::IsUnsearchable() and add the route to asks(); otherwise add the file to FIXED with the reason.');
+	}
+
+	/**
+	 * @return array<string, array{0: string, 1: bool}>
+	 */
+	public static function shapes(): array
+	{
+		return [
+			'a sort through SetOrderBy'               => ['$oSearch->SetOrderBy($aOrder);', true],
+			'a sort as the set\'s order argument'     => ['$oSet = new DBObjectSet($oSearch, $aOrderBy, [], null, $limit, $offset);', true],
+			'the same, qualified and with a call'     => ['$o = new \\DBObjectSet(ExclusionSearches::Narrowed($oSearch, $c), self::order($a, $c));', true],
+			'a literal order'                         => ['new DBObjectSet($oSearch, [\'date\' => false], $aArgs);', true],
+			'OQL with all data'                       => ['$o = DBObjectSearch::FromOQL_AllData($sOql);', true],
+			'OQL'                                     => ['$o = DBObjectSearch::FromOQL($sOql);', true],
+			'a set of one query, no order'            => ['$o = new DBObjectSet($oSearch);', false],
+			'a set with an empty order'               => ['$o = new DBObjectSet($oSearch, [], $aArgs);', false],
+			'a set with an empty order, spaced'       => ['$o = new DBObjectSet($oSearch, [ ], $aArgs);', false],
+			'a set of an id lookup'                   => ['$o = new DBObjectSet(ObjectQuery::ById($c, $i));', false],
+		];
+	}
+
+	/**
+	 * The pattern is what the list is checked with, so it is checked itself (R31-AR-1).
+	 *
+	 * @dataProvider shapes
+	 */
+	public function testThePatternSeesEveryWayCodeSortsOrBuildsAQuery(string $sCode, bool $bSeen): void
+	{
+		$this->assertSame($bSeen, preg_match(self::BUILDS, $sCode) === 1, $sCode);
 	}
 
 	public function testNoFileIsListedThatNoLongerBuildsACondition(): void
