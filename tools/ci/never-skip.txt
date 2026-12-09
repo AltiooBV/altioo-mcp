@@ -57,3 +57,7 @@ default * CustomFieldsServedTest
 
 # A field of a key's target the account may not read is unknown to every filter, sort and group (ADR 0030, Amendment 1).
 default * KeyTargetNameTest::testAFieldOfAnUnreadableTargetIsUnknownToEveryFilterSortAndGroup
+
+# core_object_find_by_name matches nothing a read withholds: a masked value, a key's label whose target is unreadable (review 2026-12-09, R30-RT-2).
+default * MaskedAttributeSearchTest::testAFindByNameDoesNotMatchAMaskedValue
+default * KeyTargetNameTest::testAFindByNameDoesNotMatchAFieldOfAnUnreadableTarget

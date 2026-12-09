@@ -8,14 +8,9 @@ declare(strict_types=1);
 
 namespace Altioo\iTop\Extension\MCP\Test\Unit;
 
-use Altioo\iTop\Extension\MCP\Api\AbstractObjectSearch;
-use Altioo\iTop\Extension\MCP\Core\Tools\ObjectCount;
-use Altioo\iTop\Extension\MCP\Core\Tools\ObjectSearchByClass;
 use Altioo\iTop\Extension\MCP\Service\Read\CustomFieldsView;
-use Altioo\iTop\Extension\MCP\Service\Read\NameSuggestion;
 use Altioo\iTop\Extension\MCP\Service\Read\ObjectHistory;
 use Altioo\iTop\Extension\MCP\Service\Read\ObjectSerializer;
-use Altioo\iTop\Extension\MCP\Service\Read\SearchableModelReflection;
 use Altioo\iTop\Extension\MCP\Service\Read\StoredValue;
 use Altioo\iTop\Extension\MCP\Test\Support\SourceCalls;
 use PHPUnit\Framework\TestCase;
@@ -28,8 +23,8 @@ require_once __DIR__.'/../bootstrap.php';
  * A custom-fields attribute is served through its handler's form and no other way (doc/adr/0029).
  *
  * The behaviour is held by CustomFieldsServedTest, which needs iTop. This holds the places the rule is written, which a
- * new route would have to be written beside: where a value of an attribute is rendered, and the checks that keep a value
- * from being filtered on.
+ * new route would have to be written beside: where a value of an attribute is rendered. The checks that keep a value from
+ * being filtered on are ConditionRoutesContractTest's, for every route that builds a condition.
  */
 class CustomFieldsContractTest extends TestCase
 {
@@ -57,32 +52,6 @@ class CustomFieldsContractTest extends TestCase
 		}
 		$this->assertTrue($oSource->HasCall(CustomFieldsView::class.'::fieldsOf', 'fieldsOf'), 'a sub-form is not walked');
 		$this->assertTrue($oSource->HasString('The form of this custom-fields attribute could not be built, so none of its value is served.', 'Of'), 'a form that fails is not refused whole');
-	}
-
-	/**
-	 * @return array<string, array{0: class-string, 1: string}>
-	 */
-	public static function filterSides(): array
-	{
-		return [
-			'search by class, filter' => [ObjectSearchByClass::class, 'execute'],
-			'count, any attribute it looks at' => [ObjectCount::class, 'mayRead'],
-			'search, sort' => [AbstractObjectSearch::class, 'isMasked'],
-			'the OQL checker' => [SearchableModelReflection::class, 'masked'],
-			'the suggestion of a name' => [NameSuggestion::class, 'NearAttributes'],
-		];
-	}
-
-	/**
-	 * @dataProvider filterSides
-	 */
-	public function testEveryWayOfNamingAnAttributeInAConditionAsksWhetherItMayBeSearched(string $sClass, string $sMethod): void
-	{
-		// By file: SearchableModelReflection extends a class that needs iTop to load.
-		$oSource = SourceCalls::OfFile(dirname(__DIR__, 3).'/src/'.str_replace('\\', '/', substr($sClass, strlen('Altioo\\iTop\\Extension\\MCP\\'))).'.php');
-
-		$this->assertTrue($oSource->HasCall(ObjectSerializer::class.'::IsUnsearchable', $sMethod), "{$sClass}::{$sMethod}() lets a custom-fields attribute be filtered on");
-		$this->assertFalse($oSource->HasCall(ObjectSerializer::class.'::IsSensitive', $sMethod), "{$sClass}::{$sMethod}() asks only whether a value is masked");
 	}
 
 	public function testAHistoryEntryOfSuchAnAttributeLosesItsValuesBeforeAnythingIsDoneWithThem(): void

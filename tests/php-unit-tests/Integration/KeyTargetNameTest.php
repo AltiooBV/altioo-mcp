@@ -10,6 +10,7 @@ namespace Altioo\iTop\Extension\MCP\Test\Integration;
 
 use Altioo\iTop\Extension\MCP\Api\ToolOutput;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectCount;
+use Altioo\iTop\Extension\MCP\Core\Tools\ObjectFindByName;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectGet;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectSearchByOQL;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectSearchByClass;
@@ -161,5 +162,51 @@ class KeyTargetNameTest extends ItopDataTestCaseAlias
 		// The key itself is served, and a field of a readable target stays searchable.
 		ObjectSearchByClass::execute('Attachment', ['user_id' => '1'], 10, 0, '', 'asc', 'id');
 		ObjectSearchByClass::execute('UserRequest', ['agent_id_friendlyname' => 'x'], 10, 0, '', 'asc', 'id');
+	}
+
+	/**
+	 * R30-RT-2 (review 2026-12-09): `core_object_find_by_name` matched its words against `user_id_friendlyname` too, so a search
+	 * for "adm" on `Attachment` found the attachments `admin` uploaded and "admz" none, a login read one prefix at a time by an
+	 * account that may not read `User`. The full-text search leaves out what a read withholds, as every condition does.
+	 */
+	public function testAFindByNameDoesNotMatchAFieldOfAnUnreadableTarget(): void
+	{
+		if (!MetaModel::IsValidClass('Attachment')) {
+			$this->markTestSkipped('Needs the attachments module.');
+		}
+		$oFile = MetaModel::NewObject('Attachment');
+		$oFile->SetItem(MetaModel::GetObject('UserRequest', $this->iRequest));
+		$oFile->Set('temp_id', '');
+		$oFile->Set('contents', new \ormDocument('probe', 'text/plain', 'probe.txt'));
+		$iFile = (int)$oFile->DBInsert();
+		// iTop files the uploader from the session, and a test inserts with none: name one, any account will do.
+		$oUploader = (new DBObjectSet(new DBObjectSearch('User'), ['id' => true], [], null, 1))->Fetch();
+		if ($oUploader !== null) {
+			$oFile = MetaModel::GetObject('Attachment', $iFile);
+			$oFile->Set('user_id', $oUploader->GetKey());
+			$oFile->DBUpdate();
+		}
+		$oFile = MetaModel::GetObject('Attachment', $iFile);
+		$sLogin = (string)$oFile->Get('user_id_friendlyname');
+		$sContact = (string)$oFile->Get('contact_id_friendlyname');
+		if ($sLogin === '') {
+			$this->markTestSkipped('The attachment has no uploader to search for.');
+		}
+		$this->limitedUser();
+		if (UserRights::IsActionAllowed('User', UR_ACTION_READ) || !UserRights::IsActionAllowed('Attachment', UR_ACTION_BULK_READ)) {
+			$this->markTestSkipped('Needs a profile that reads attachments and not users.');
+		}
+
+		$fFound = static function (string $sName): array {
+			$aOut = ToolOutput::Decode(ObjectFindByName::execute($sName, 'Attachment', 100, 'id'));
+
+			return array_map(static fn (array $aRow): int => (int)$aRow['id'], $aOut['objects'] ?? []);
+		};
+		$this->assertNotContains($iFile, $fFound($sLogin), 'the login of the uploader, which a read withholds, was matched');
+		$this->assertNotContains($iFile, $fFound(substr($sLogin, 0, 3)), 'a prefix of the login was matched');
+		// The control: a field of a target this account reads is still matched.
+		if ($sContact !== '' && UserRights::IsActionAllowed('Person', UR_ACTION_READ)) {
+			$this->assertContains($iFile, $fFound($sContact), 'the uploader\'s contact, which the account may read, is no longer matched');
+		}
 	}
 }

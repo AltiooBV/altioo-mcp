@@ -10,6 +10,7 @@ namespace Altioo\iTop\Extension\MCP\Test\Integration;
 
 use Altioo\iTop\Extension\MCP\Api\ToolOutput;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectCount;
+use Altioo\iTop\Extension\MCP\Core\Tools\ObjectFindByName;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectSearchByClass;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectSearchByOQL;
 use Altioo\iTop\Extension\MCP\Service\Read\ObjectSerializer;
@@ -113,5 +114,38 @@ class MaskedAttributeSearchTest extends ItopDataTestCaseAlias
 		$this->assertSame($this->sClass, $aTotal['class']);
 		$aOql = ToolOutput::Decode(ObjectSearchByOQL::execute("SELECT {$this->sClass} WHERE id = 99999999"));
 		$this->assertSame(0, $aOql['total']);
+	}
+
+	/**
+	 * R30-RT-2 (review 2026-12-09): `core_object_find_by_name` matched its words against every searchable attribute but the
+	 * excluded ones, a masked token included. A `RemoteiTopConnectionToken` whose token is `s3cr3tTOKENr30` was found by
+	 * "s3cr3t" and "s3cr3tTOKEN" and not by "s3cr3tX" while `core_object_get` showed asterisks.
+	 */
+	public function testAFindByNameDoesNotMatchAMaskedValue(): void
+	{
+		$sClass = 'RemoteiTopConnectionToken';
+		if (!MetaModel::IsValidClass($sClass) || !MetaModel::IsValidClass('RemoteApplicationType')) {
+			$this->markTestSkipped('Needs the remote iTop connection classes.');
+		}
+		$sSuffix = bin2hex(random_bytes(4));
+		$oType = MetaModel::NewObject('RemoteApplicationType');
+		$oType->Set('name', 'masked-fts-'.$sSuffix);
+		$oType->DBInsert();
+		$oToken = MetaModel::NewObject($sClass);
+		$oToken->Set('name', 'masked-fts-'.$sSuffix);
+		$oToken->Set('url', 'https://example.invalid');
+		$oToken->Set('remoteapplicationtype_id', $oType->GetKey());
+		$oToken->Set('token', 'S3CRET'.$sSuffix.'TOKEN');
+		$iToken = (int)$oToken->DBInsert();
+
+		$fFound = static function (string $sName) use ($sClass): array {
+			$aOut = ToolOutput::Decode(ObjectFindByName::execute($sName, $sClass, 100, 'id'));
+
+			return array_map(static fn (array $aRow): int => (int)$aRow['id'], $aOut['objects'] ?? []);
+		};
+		$this->assertNotContains($iToken, $fFound('S3CRET'.$sSuffix), 'a prefix of the masked token was matched');
+		$this->assertNotContains($iToken, $fFound('S3CRET'.$sSuffix.'TOKEN'), 'the masked token was matched');
+		// The control: the same object is found by its name.
+		$this->assertContains($iToken, $fFound('masked-fts-'.$sSuffix), 'the object is no longer found by its name');
 	}
 }
