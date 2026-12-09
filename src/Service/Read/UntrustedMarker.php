@@ -10,6 +10,7 @@ namespace Altioo\iTop\Extension\MCP\Service\Read;
 
 use AttributeBlob;
 use AttributeCaseLog;
+use AttributeCustomFields;
 use AttributeDefinition;
 use AttributeEnum;
 use AttributeExternalField;
@@ -179,6 +180,7 @@ final class UntrustedMarker
 		// A link set carries the names of what it links, and a document the
 		// name of its file, both written by someone else.
 		return $oAttDef instanceof AttributeCaseLog
+			|| $oAttDef instanceof AttributeCustomFields
 			|| $oAttDef instanceof AttributeFriendlyName
 			|| $oAttDef instanceof AttributeLinkedSet
 			|| $oAttDef instanceof AttributeBlob

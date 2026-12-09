@@ -725,6 +725,10 @@ portal is served as customised:
   itself, an n-n set's object behind the link — and only the columns the portal lists for that class,
   within what its view form shows; the total of a long set counts the rows shown. A file is never inlined
   in a row (`core_object_get_document` serves it, under its own checks). The console renders a set whole.
+  **A custom-fields attribute** (iTop Community declares none; an extension does, request templates' `service_details` for instance) is
+  served, in both modes, as its handler's form shows it to that user: a field the form hides is not in it, and a form that cannot be built
+  serves nothing ([doc/adr/0029](doc/adr/0029-a-custom-fields-attribute-is-served-through-its-handlers-form.md)). This was checked against iTop's
+  own interface, `CustomFieldsHandler` and its Form classes, and **not against Combodo's request templates extension**, which is not available to us.
 - `core_object_get_document` reads one attachment, and `core_object_attach` adds one, **as the portal does**
   ([doc/adr/0011](doc/adr/0011-portal-mode-reads-and-adds-attachments.md)): the object the file is filed under is
   what is checked — readable in the user's scope and one the portal's forms show attachments on — and never the class

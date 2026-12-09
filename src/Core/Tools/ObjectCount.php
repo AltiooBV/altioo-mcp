@@ -455,7 +455,8 @@ class ObjectCount extends AbstractObjectSearch implements PortalAware
 		if ($sAttCode === '' || !MetaModel::IsValidAttCode($sClass, $sAttCode) || ExclusionPolicy::ExcludesAttribute($sClass, $sAttCode)) {
 			return false;
 		}
-		if (ObjectSerializer::IsSensitive(MetaModel::GetAttributeDef($sClass, $sAttCode), $sClass)) {
+		// A masked value, and one only its handler's form may describe (doc/adr/0029), are not looked at either.
+		if (ObjectSerializer::IsUnsearchable(MetaModel::GetAttributeDef($sClass, $sAttCode), $sClass)) {
 			return false;
 		}
 

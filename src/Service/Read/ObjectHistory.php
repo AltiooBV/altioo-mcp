@@ -291,6 +291,7 @@ final class ObjectHistory
 				continue;
 			}
 
+			$aEntry = self::withoutCustomFieldsValues($aEntry, $sClass);
 			$aEntry = self::masked($aEntry, $sClass);
 			$aEntry = self::asStored($aEntry, $sClass);
 			$aEntry = self::withCaseLogEntry($aEntry, $oObject, $sClass, $aCaseLogs);
@@ -483,6 +484,37 @@ final class ObjectHistory
 
 		$aEntry['from'] = $aEntry['from'] === null ? null : ObjectSerializer::MASK;
 		$aEntry['to'] = $aEntry['to'] === null ? null : ObjectSerializer::MASK;
+
+		return $aEntry;
+	}
+
+	/**
+	 * A change of a custom-fields attribute says that it happened, and never what it held.
+	 *
+	 * Whatever class of operation recorded it, the log keeps the values of such an attribute whole: iTop's own writes the
+	 * previous ones as JSON in `prevdata`, fields hidden from this user included, and a handler may record old and new text of
+	 * its own. A read of the attribute is served through the handler's form, built for the object as it is now and for this
+	 * user; a value the log recorded earlier cannot be put through that form, because the form decides by the object's current
+	 * state and a field it shows today may not have been shown then. So the entry keeps its attribute, its date and its author, and
+	 * `from` and `to` are null, as for any change whose values the log does not hold (doc/adr/0029).
+	 *
+	 * An attribute that is no longer in the datamodel is not asked: {@see masked()} treats it as a secret.
+	 *
+	 * @param array<string, mixed> $aEntry
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function withoutCustomFieldsValues(array $aEntry, string $sClass): array
+	{
+		$sAttCode = (string)($aEntry['attribute'] ?? '');
+		if ($sAttCode === '' || !MetaModel::IsValidAttCode($sClass, $sAttCode)) {
+			return $aEntry;
+		}
+
+		if (CustomFieldsView::Is(MetaModel::GetAttributeDef($sClass, $sAttCode))) {
+			$aEntry['from'] = null;
+			$aEntry['to'] = null;
+		}
 
 		return $aEntry;
 	}

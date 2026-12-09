@@ -51,3 +51,6 @@ itil    * PortalCountPerClassTest::testAClassTheOperatorExcludedIsAbsentAndNotIn
 itil    * PortalCountPerClassTest::testAColumnExcludedOnOneKindIsGoneFromTheListAndNamesNoClass
 itil    * PortalCountPerClassTest::testTwoColumnsThatNotEveryKindHasAreRefusedInPlainWords
 itil    * PortalCountPerClassTest::testAColumnNoClassCanBeCountedByIsRefusedAsAbsent
+
+# A custom-fields attribute is served only as its handler's form shows it, on every route (ADR 0029).
+default * CustomFieldsServedTest
