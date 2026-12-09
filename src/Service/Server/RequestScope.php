@@ -29,6 +29,7 @@ use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Rights\ServedAccess;
 use Altioo\iTop\Extension\MCP\Service\Rights\TokenScopes;
 use Altioo\iTop\Extension\MCP\Service\Rights\WriteCap;
+use Altioo\iTop\Extension\MCP\Service\Write\DeletionCascade;
 use Altioo\iTop\Extension\MCP\Service\Write\DryRun;
 use Altioo\iTop\Extension\MCP\Service\Write\MentionPolicy;
 use DBObject;
@@ -131,6 +132,7 @@ final class RequestScope
 		ReadSummary::Forget();
 		WriteSummary::Forget();
 		AttemptSummary::Forget();
+		DeletionCascade::Forget();
 		AllowedValues::Forget();
 		ErrorReport::ForgetReferences();
 		MentionPolicy::ForgetCount();

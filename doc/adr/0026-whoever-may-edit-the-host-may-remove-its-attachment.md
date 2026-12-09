@@ -3,7 +3,7 @@
 - Date: 2026-11-24
 - Decided by: Guy Couronne, 2026-11-24 ("for the attachment, won't it be better to check the object associated to and check if the user has right to edit this object linked, then has the right to remove attachment ?"; "Yes, record it")
 - Status: accepted
-- Amended: 2026-11-28, the tools that write objects do not write an attachment (Amendment 1); 2026-12-03, a removal is refused when the frozen-object check is gone (Amendment 2); 2026-12-09, the files that go with a deleted object are listed beside the plan (Amendment 3).
+- Amended: 2026-11-28, the tools that write objects do not write an attachment (Amendment 1); 2026-12-03, a removal is refused when the frozen-object check is gone (Amendment 2); 2026-12-09, the files that go with a deleted object are listed beside the plan (Amendment 3); 2026-12-09, a pack's delete tool says them too (Amendment 4).
 
 Relates to [0011](0011-portal-mode-reads-and-adds-attachments.md), which stays as it is: **portal mode never deletes an attachment**. This
 record is about the console's tools only.
@@ -155,3 +155,23 @@ read its files (the console deletes them, and the count is the answer to what go
 
 Enforced by: `DeletionAttachmentsTest` (integration: the dry run, the real call, bulk, the cap of 20, the excluded class and attribute, the audit
 row's count) and `DeletionRightsContractTest::testTheFilesThatGoWithThePlanAreAskedBeforeTheDeletionAndSaidAfterwards` (unit).
+
+## Amendment 4 (2026-12-09): a pack's delete tool reports and refuses over the files as the core tools do
+
+- Decided by: Guy Couronne, 2026-12-09 ("All three", in one pull request), on live review finding R31-PA-1.
+
+**Context.** Amendment 3 put the files in the plan through `DeletionCascade::PlanAttachments()`, which the core tools ask in their own source. A
+pack's delete tool that serialised the plan the way its documentation said got `attachments: []` (the parameter's default said "none") though iTop
+removed the host's files, and never refused when `Attachment` is excluded.
+
+**The decision.** `PlanAttachments()` is on the public surface already (`DeletionCascade` is `@api`) and stays as it is; a core tool's signatures do not narrow
+([0014](0014-a-tool-keeps-its-security-checks-in-its-own-source.md)). Three additions:
+
+- `SerializeDeletionPlan()` called without the entries no longer reports none: it uses what `PlanAttachments()` answered for that plan, and otherwise
+  asks now (and so refuses, for an excluded `Attachment`, on a dry run). After a real deletion nothing is left to find, which is why the method is asked before the write.
+- `Testing\ElementContract::Violations()` warns about a pack tool graded as a delete whose own source, and that of its parents outside this module, never calls
+  `DeletionCascade::PlanAttachments()`, at the level and in the shape of its warning about `WriteSummary` ([0019](0019-an-operator-can-cap-committed-writes-per-credential.md),
+  Amendment 2); a pack that asserts an empty list in its own suite fails on it. That is the enforcement; a tool that deletes nothing that can host a file passes its plan, or null.
+- `doc/extending.md` says it, under "Attachments".
+
+Enforced by: `ElementContractCheckerTest` and `DeletionAttachmentsTest::testAPlanSerialisedWithoutItsFilesAsksForThem` and `testAPlanSerialisedWithoutItsFilesRefusesWhenTheyAreExcluded`.
