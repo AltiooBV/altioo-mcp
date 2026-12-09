@@ -1,6 +1,6 @@
 {
     "_about": "What a client is served, compared by tests/php-unit-tests/Integration/ToolSurfaceSnapshotTest.php. Regenerate, read the diff, commit: see CONTRIBUTING.md.",
-    "generated": "2026-12-07",
+    "generated": "2026-12-09",
     "sdk": "v0.10.0",
     "surface": {
         "protocolVersion": "2025-06-18",
@@ -375,7 +375,7 @@
                         }
                     }
                 },
-                "description": "Count the objects of a class that match, optionally per value of one or two attributes, without paging them. Give class and filters, or an OQL query. Only attributes you may read, of simple types, can be grouped by. Dates use iTop's format, not RFC 3339 (date-time 2026-09-16 14:30:00, date 2026-09-16); in a filter, RFC 3339 with an offset is converted.",
+                "description": "Count the objects of a class that match, optionally per value of one or two attributes, without paging them. Give class and filters, or an OQL query. Only attributes you may read, of simple types, can be grouped by. Dates use iTop's format, not RFC 3339; in a filter, RFC 3339 with an offset is converted.",
                 "annotations": {
                     "title": "Count Objects",
                     "readOnlyHint": true,
@@ -675,7 +675,7 @@
                         "class"
                     ]
                 },
-                "description": "List or search the objects of one class, all of them, the open ones or any matching (anyone's, not just your own), with attribute filters combined with AND. Returns id and friendlyname unless output_fields names more. Count with core_object_count, not by paging. core_class_schema gives the attribute codes. Dates use iTop's format, not RFC 3339 (date-time 2026-09-16 14:30:00, date 2026-09-16); in a filter, RFC 3339 with an offset is converted.",
+                "description": "List or search the objects of one class, all of them, the open ones or any matching (anyone's, not just your own), with attribute filters combined with AND. Returns id and friendlyname unless output_fields names more. Count with core_object_count, not by paging. core_class_schema gives the attribute codes. Dates use iTop's format, not RFC 3339; in a filter, RFC 3339 with an offset is converted.",
                 "annotations": {
                     "title": "Search Objects by Class",
                     "readOnlyHint": true,
@@ -751,7 +751,7 @@
                         "oql"
                     ]
                 },
-                "description": "List or search objects with an OQL query: joins, LIKE, comparisons, any condition. Returns id and friendlyname unless output_fields names more. Count with core_object_count, not by paging. core_class_schema gives the attribute codes. Dates use iTop's format, not RFC 3339 (date-time 2026-09-16 14:30:00, date 2026-09-16).",
+                "description": "List or search objects with an OQL query: joins, LIKE, comparisons, any condition. Returns id and friendlyname unless output_fields names more. Count with core_object_count, not by paging. core_class_schema gives the attribute codes. Dates use iTop's format, not RFC 3339.",
                 "annotations": {
                     "title": "Search Objects by OQL",
                     "readOnlyHint": true,

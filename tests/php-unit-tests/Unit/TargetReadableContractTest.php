@@ -81,7 +81,7 @@ class TargetReadableContractTest extends TestCase
 		$this->assertStringContainsString('returnnull', $sWriteSet);
 
 		$sStimuli = str_replace([' ', "\n", "\t"], '', $oPolicy->Code('Stimuli'));
-		$this->assertStringStartsWith('if($this->WriteSet($sClass)===null){return[];}', substr($sStimuli, strpos($sStimuli, '{') + 1), 'a class with no write set has no stimuli, so asking Stimuli() first cannot serve it');
+		$this->assertStringStartsWith('if($this->WriteSet($sClass)===null){return[];}', $sStimuli, 'a class with no write set has no stimuli, so asking Stimuli() first cannot serve it');
 
 		$sGate = str_replace([' ', "\n", "\t"], '', SourceCalls::OfClass(PortalDescription::class)->Code('OffersAKeyToFill'));
 		$this->assertStringContainsString('UserRights::IsActionAllowed($sClass,UR_ACTION_MODIFY)===UR_ALLOWED_NO', $sGate);
