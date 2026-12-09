@@ -21,6 +21,7 @@ use Altioo\iTop\Extension\MCP\Service\Portal\PortalAccess;
 use Altioo\iTop\Extension\MCP\Service\Portal\PortalPolicy;
 use Altioo\iTop\Extension\MCP\Service\Read\LinkedRows;
 use Altioo\iTop\Extension\MCP\Service\Read\NameSuggestion;
+use Altioo\iTop\Extension\MCP\Service\Read\TargetReadable;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessGrantFamilies;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessPolicy;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
@@ -72,6 +73,8 @@ final class RequestScope
 		// What a link set shows is the portal's to say, on every route that serialises one: asked
 		// of the access of the request, built when asked, as ObjectAccess::Current() is.
 		LinkedRows::Remember(static fn (DBObject $oObject, string $sAttCode, ?int $iMost): ?array => ObjectAccess::Current()->LinkedRows($oObject, $sAttCode, $iMost));
+		// So is whether a key's target is shown, before a field of it is (R28-4).
+		TargetReadable::Remember(static fn (string $sTarget, int $iId): bool => ObjectAccess::Current()->Readable($sTarget, $iId) !== null);
 	}
 
 	/**
@@ -119,6 +122,7 @@ final class RequestScope
 		// Portal mode: all of it, so that no half is left to disagree with the other.
 		ObjectAccess::Forget();
 		LinkedRows::Forget();
+		TargetReadable::Forget();
 		PortalPolicy::Forget();
 		PortalMode::Forget();
 
