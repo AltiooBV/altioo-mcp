@@ -321,6 +321,8 @@ class ObjectCreate extends AbstractMCPTool implements PortalAware
 		$aChanges = self::portalRefusal(static fn () => $oAccess->Disclosed($oObject, $aChanges, array_keys($aValidatedValues)));
 
 		if ($simulate) {
+			// A rehearsal's reason is on its audit row as a write's is: the row is what lists it (R29-5).
+			ChangeTracking::Explain($comment);
 			// id is null rather than absent: a dry run has created nothing, and
 			// saying so is not the same as answering with a different shape.
 			return ToolOutput::StructuredWrite(['class' => $class]

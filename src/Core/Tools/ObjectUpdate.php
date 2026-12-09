@@ -319,6 +319,8 @@ class ObjectUpdate extends AbstractMCPTool implements PortalAware
 		$aChanges = self::portalRefusal(static fn () => $oAccess->Disclosed($oObject, $aChanges, array_keys($aValidatedValues)));
 
 		if ($simulate) {
+			// A rehearsal's reason is on its audit row as a write's is: the row is what lists it (R29-5).
+			ChangeTracking::Explain($comment);
 			return ToolOutput::StructuredWrite(['class' => $class]
 				+ WriteOutcome::Identity($class, $id)
 				+ [

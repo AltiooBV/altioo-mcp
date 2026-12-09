@@ -465,6 +465,8 @@ class ObjectApplyStimulus extends AbstractMCPTool implements PortalAware
 		// below: `changes` was taken before the write, so it did not hold it.
 		$sStateAttCode = MetaModel::GetStateAttributeCode($class);
 		if ($simulate) {
+			// A rehearsal's reason is on its audit row as a write's is: the row is what lists it (R29-5).
+			ChangeTracking::Explain($comment);
 			if ($sStateAttCode !== '' && $sTargetState !== '' && !array_key_exists($sStateAttCode, $aChanges)) {
 				$aChanges[$sStateAttCode] = $sTargetState;
 			}
