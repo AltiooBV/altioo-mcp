@@ -36,8 +36,11 @@ require_once __DIR__.'/../bootstrap.php';
  */
 class ConditionRoutesContractTest extends TestCase
 {
-	/** What builds a condition, a sort, a full-text match or a query from text. */
-	private const BUILDS = '/->AddCondition(?:Expression|_FullText[A-Za-z]*|_PointingTo|_ReferencedBy|Advanced)?\(|::FromOQL\(|->SetOrderBy\(|new \\\\?DBObjectSearch\(|->Intersect\(/';
+	/**
+	 * What builds a condition, a sort, a full-text match or a query from text. Case-insensitive, as PHP's method and class
+	 * names are, and `FromOQL_AllData()` too, which builds with the rights off (R30-AR-2).
+	 */
+	private const BUILDS = '/->AddCondition(?:Expression|_FullText[A-Za-z]*|_PointingTo|_ReferencedBy|Advanced)?\(|::FromOQL(?:_AllData)?\(|->SetOrderBy\(|new \\\\?DB(?:Object|Union)Search\(|->Intersect\(/i';
 
 	/**
 	 * The routes where a caller names the attribute, and the method that asks IsUnsearchable() for it.
