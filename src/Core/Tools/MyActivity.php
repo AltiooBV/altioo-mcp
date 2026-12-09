@@ -236,6 +236,7 @@ class MyActivity extends AbstractMCPTool implements PortalAware
 			'_change'    => (int)$oRow->Get('change_id'),
 			'_changed'   => (string)$oRow->Get('changed_objects'),
 			'_read'      => (string)$oRow->Get('read_objects'),
+			'_attempted' => (string)$oRow->Get('attempted_objects'),
 		];
 	}
 
@@ -260,7 +261,13 @@ class MyActivity extends AbstractMCPTool implements PortalAware
 		foreach ($aRows as $i => $aRow) {
 			$aChanged = self::parseChanged((string)$aRow['_changed']);
 			$aRead = self::parseRead((string)$aRow['_read']);
-			$aParsed[$i] = [$aChanged, $aRead];
+			$aAttempted = self::parseAttempted((string)$aRow['_attempted']);
+			$aParsed[$i] = [$aChanged, $aRead, $aAttempted];
+			foreach ($aAttempted as $aObject) {
+				if (isset($aObject['id'])) {
+					$aWanted[$aObject['class']][$aObject['id']] = true;
+				}
+			}
 			foreach ($aChanged as $aObject) {
 				if ($aObject['verb'] !== 'deleted') {
 					$aWanted[$aObject['class']][$aObject['id']] = true;
@@ -276,7 +283,7 @@ class MyActivity extends AbstractMCPTool implements PortalAware
 		$aReadable = $bPortal ? array_map(static fn (array $a): array => array_fill_keys(array_keys($a), true), $aObjects) : self::readable($aWanted);
 
 		foreach ($aRows as $i => $aRow) {
-			[$aChanged, $aRead] = $aParsed[$i];
+			[$aChanged, $aRead, $aAttempted] = $aParsed[$i];
 			$aShownChanged = [];
 			$iHidden = 0;
 			foreach ($aChanged as $aObject) {
@@ -306,9 +313,26 @@ class MyActivity extends AbstractMCPTool implements PortalAware
 					$iHidden++;
 				}
 			}
-			unset($aRows[$i]['_changed'], $aRows[$i]['_read'], $aRows[$i]['_change']);
+			// What a refused write was aimed at is the caller's own request, but is narrowed as a read is: an object it
+			// cannot see (or one that does not exist, which is the same answer) is counted and not echoed.
+			$aShownAttempted = [];
+			foreach ($aAttempted as $aObject) {
+				$sClass = $aObject['class'];
+				if (isset($aObject['id'])) {
+					$bShown = isset($aReadable[$sClass][$aObject['id']]);
+				} else {
+					$bShown = !$bPortal && self::classIsReadable($sClass);
+				}
+				if ($bShown) {
+					$aShownAttempted[] = ['class' => $sClass] + (isset($aObject['id']) ? ['id' => $aObject['id']] : []);
+				} else {
+					$iHidden++;
+				}
+			}
+			unset($aRows[$i]['_changed'], $aRows[$i]['_read'], $aRows[$i]['_change'], $aRows[$i]['_attempted']);
 			$aRows[$i]['changed'] = $aShownChanged;
 			$aRows[$i]['read'] = $aShownRead;
+			$aRows[$i]['attempted'] = $aShownAttempted;
 			$aRows[$i]['objects_you_cannot_see'] = $iHidden;
 		}
 
@@ -358,6 +382,26 @@ class MyActivity extends AbstractMCPTool implements PortalAware
 					$aOut[] = ['class' => $aMatch[1], 'id' => (int)$sId];
 				}
 			}
+		}
+
+		return $aOut;
+	}
+
+	/**
+	 * The line AttemptSummary wrote: `Class: 1, 2 (+41 more)`, or a bare class for a call that named no object.
+	 *
+	 * @return array<int, array{class: string, id?: int}>
+	 */
+	public static function parseAttempted(string $sText): array
+	{
+		$aOut = [];
+		foreach (explode(';', $sText) as $sPart) {
+			if (preg_match('/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*$/', $sPart, $aMatch) === 1) {
+				$aOut[] = ['class' => $aMatch[1]];
+			}
+		}
+		foreach (self::parseRead($sText) as $aObject) {
+			$aOut[] = $aObject;
 		}
 
 		return $aOut;
@@ -503,6 +547,7 @@ class MyActivity extends AbstractMCPTool implements PortalAware
 		$aNotes = [
 			'Rows are found by your account\'s key, never by login. A row written before that key existed (iTop MCP 1.2 and earlier), and a row of an account that was deleted, hold no key and are not listed.',
 			'A call is listed with the objects it changed or read only up to a cap; the rest is counted, not named. Objects you can no longer see are counted in objects_you_cannot_see, and so are objects that have since been deleted.',
+			'A write that was refused lists, under attempted, the class and ids it was aimed at that you may see, and the reason you gave under reason.',
 			'written is how many objects the call created, changed, deleted or attached to, as a count only. Beside an empty changed it means the call wrote objects you can no longer see, or that were deleted afterwards. A row written before 2.0.0 reads 0 whatever it changed: the count did not exist.',
 		];
 		if (!Settings::LogsCalls()) {

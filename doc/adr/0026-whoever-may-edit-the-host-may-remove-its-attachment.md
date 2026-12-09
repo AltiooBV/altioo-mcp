@@ -3,7 +3,7 @@
 - Date: 2026-11-24
 - Decided by: Guy Couronne, 2026-11-24 ("for the attachment, won't it be better to check the object associated to and check if the user has right to edit this object linked, then has the right to remove attachment ?"; "Yes, record it")
 - Status: accepted
-- Amended: 2026-11-28, the tools that write objects do not write an attachment (Amendment 1); 2026-12-03, a removal is refused when the frozen-object check is gone (Amendment 2).
+- Amended: 2026-11-28, the tools that write objects do not write an attachment (Amendment 1); 2026-12-03, a removal is refused when the frozen-object check is gone (Amendment 2); 2026-12-09, the files that go with a deleted object are listed beside the plan (Amendment 3).
 
 Relates to [0011](0011-portal-mode-reads-and-adds-attachments.md), which stays as it is: **portal mode never deletes an attachment**. This
 record is about the console's tools only.
@@ -119,3 +119,39 @@ fails loudly. Asked in each tool's own source ([0014](0014-a-tool-keeps-its-secu
 Enforced by: `WriteRoutesContractTest::testTheDeletingToolsAskTheObjectAnAttachmentBelongsTo` (unit: the guard refuses, is ordered before the
 question, and no longer lets the removal through), and `ItopAttachmentsInternalsTest` (integration: the method, the constant and the class are
 there on the iTop the matrix installs).
+
+## Amendment 3 (2026-12-09): the files that go with a deleted object are listed beside the plan
+
+- Decided by: Guy Couronne, 2026-12-09 ("Own list"), on live review finding R30-1.
+
+**Context.** Deleting a ticket removes its files, and the deletion plan does not say so. Read in iTop 3.2.2 (`itop-attachments`,
+`OnDBDelete()` of its `iApplicationObjectExtension`) and in 3.3 (a listener of `EVENT_DB_AFTER_DELETE`): for **each object a deletion
+removes**, the cascade's included, whose class is one of the module's `allowed_classes` setting (`Ticket` by default, subclasses too), the
+module runs `SELECT Attachment WHERE item_class = <the object's class> AND item_id = <its id>`, as the current user, and deletes every row. It is outside
+`DeletionPlan`, so `core_object_delete` answered `deleted: []` for a ticket whose two files went with it, an answer an assistant reads as "nothing else
+goes", and files the host's frozen state forbids removing one by one (above) went with the ticket.
+
+**The decision.** `deletionPlan.attachments` is a list of its own, not mixed into `deleted`: one entry per deleted object that has any, with
+`class`, `id`, `count`, `files` (`id` and `filename`, up to 20, of those this account may read: the class and the one attachment, and `contents`
+for the name) and `not_listed` (the rest, **counted and never named**). It is the same list on a dry run and on the real call, in both tools, asked
+before the write by `DeletionCascade::PlanAttachments()` (in each tool's own source, above the simulate branch,
+[0014](0014-a-tool-keeps-its-security-checks-in-its-own-source.md)); the query is the module's own, asked as the caller, so what is listed is what is
+removed. The names are text others wrote and carry the untrusted-text marker.
+
+- **An excluded attachment is absent** ([0012](0012-this-channel-can-exclude-classes-and-attributes.md)). It is not counted and not named: when
+  `Attachment` is excluded, a deletion that would remove any file is **refused, in the one sentence a cascade that reaches any excluded class
+  gets** (it names no class), and a deletion with no file is not affected. A plan that shows less than what happens is how a delete goes wrong,
+  and a count of excluded data would say it exists. With `contents` excluded the files are listed with their ids and no names.
+- **Counted on the audit row** ([0019](0019-an-operator-can-cap-committed-writes-per-credential.md), Amendment 1). Each removed file is noted
+  as an object written (`DeletionCascade::NoteAttachmentsRemoved()`, from what the database no longer holds), so `written_objects` and
+  `changed_objects` have them and `core_my_activity` lists them. For the write cap they are cascade: counted afterwards, never in the call's own
+  check, as the rest of a cascade is.
+- **No new right is asked.** The account that may delete the ticket loses its files as in the console; the host checks above are for removing a file
+  on its own.
+
+**Rejected.** Folding the files into `deleted` (they are not what iTop plans, and a client that sums `deleted` would be wrong twice); counting an
+excluded class's files without naming them (it discloses that excluded data exists and how much); refusing a ticket because the account may not
+read its files (the console deletes them, and the count is the answer to what goes).
+
+Enforced by: `DeletionAttachmentsTest` (integration: the dry run, the real call, bulk, the cap of 20, the excluded class and attribute, the audit
+row's count) and `DeletionRightsContractTest::testTheFilesThatGoWithThePlanAreAskedBeforeTheDeletionAndSaidAfterwards` (unit).

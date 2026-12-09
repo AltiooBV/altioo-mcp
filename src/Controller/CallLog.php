@@ -8,7 +8,9 @@ declare(strict_types=1);
 
 namespace Altioo\iTop\Extension\MCP\Controller;
 
+use Altioo\iTop\Extension\MCP\Api\AbstractMCPTool;
 use Altioo\iTop\Extension\MCP\Api\ChangeTracking;
+use Altioo\iTop\Extension\MCP\Api\MCPRegistry;
 use Altioo\iTop\Extension\MCP\Api\MCPModule;
 use Altioo\iTop\Extension\MCP\Helper\ErrorReport;
 use Altioo\iTop\Extension\MCP\Helper\LineControls;
@@ -16,9 +18,11 @@ use Altioo\iTop\Extension\MCP\Helper\MCPMethod;
 use Altioo\iTop\Extension\MCP\Helper\PortalMode;
 use Altioo\iTop\Extension\MCP\Helper\Settings;
 use Altioo\iTop\Extension\MCP\Model\MCPResult;
+use Altioo\iTop\Extension\MCP\Service\Audit\AttemptSummary;
 use Altioo\iTop\Extension\MCP\Service\Audit\ChangeSummary;
 use Altioo\iTop\Extension\MCP\Service\Audit\ReadSummary;
 use Altioo\iTop\Extension\MCP\Service\Audit\WriteSummary;
+use Altioo\iTop\Extension\MCP\Service\Rights\AccessPolicy;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Rights\TokenScopes;
 use Altioo\iTop\Extension\MCP\Service\Write\DryRun;
@@ -144,6 +148,7 @@ final class CallLog
 		self::describeChange($oLog, $bReduced);
 		self::describeReads($oLog);
 		$oLog->Set('change_comment', $bReduced ? '' : (self::text('change_comment', ChangeTracking::Comment() ?? '') ?? ''));
+		self::describeAttempt($oLog, $oResult, $bReduced);
 		// What the row could not answer before: how long the call took, how
 		// much it sent back - the two numbers that tell a slow instance from
 		// a client filling its context - and which log entry explains it.
@@ -263,6 +268,48 @@ final class CallLog
 		if ($iUserId > 0) {
 			$oLog->Set('user_id', $iUserId);
 		}
+	}
+
+	/**
+	 * Says what a refused write was aimed at: the class and ids it named, and the comment it carried (review 2026-12-09,
+	 * R30-2). A write refused before it began has no change and no summary, so the row said only the tool and `error`.
+	 *
+	 * Read from the call's own arguments, for a tool graded as a write or a delete (the grade the access policy gives it
+	 * from its annotations, so a pack's tool is covered), and only when the call was refused. The comment is kept when the
+	 * tool already said it (a call refused after it explained itself). What is recorded is what the server validated: a
+	 * class of the datamodel this account is served, ids as numbers ({@see AttemptSummary}); the reduced row keeps those and
+	 * not the comment, which is the caller's text.
+	 */
+	private static function describeAttempt(AltiooEventMCPService $oLog, MCPResult $oResult, bool $bReduced): void
+	{
+		if ($oResult->isSuccess() || $oResult->mcpMethod !== MCPMethod::TOOLS_CALL || !self::isWriteTool((string)$oResult->mcpName)) {
+			return;
+		}
+
+		// A class of the datamodel that this account is served, and nothing else: an excluded class is not named
+		// (doc/adr/0012) and a string that is no class is the caller's text, which is not what this column holds.
+		$aNamed = AttemptSummary::Named($oResult->requestParams);
+		if ($aNamed['class'] !== null && ExclusionPolicy::Serves($aNamed['class'])) {
+			$oLog->Set('attempted_objects', self::truncate(AttemptSummary::Line($aNamed['class'], $aNamed['ids']), self::TEXT_BYTES));
+		}
+		if (!$bReduced && (string)$oLog->Get('change_comment') === '') {
+			$sComment = AttemptSummary::Comment($oResult->requestParams);
+			if ($sComment !== null) {
+				$oLog->Set('change_comment', self::text('change_comment', $sComment) ?? '');
+			}
+		}
+	}
+
+	/** Whether the tool is registered and graded as one that writes or deletes. */
+	private static function isWriteTool(string $sName): bool
+	{
+		$oTool = MCPRegistry::GetTools()[$sName] ?? null;
+		if (!$oTool instanceof AbstractMCPTool) {
+			return false;
+		}
+		$oAnnotations = $oTool->getAnnotations();
+
+		return AccessPolicy::CapabilityOf($oAnnotations?->readOnlyHint, $oAnnotations?->destructiveHint) !== AccessPolicy::CAPABILITY_READ;
 	}
 
 	/**

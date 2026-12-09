@@ -61,7 +61,7 @@ class ObjectBulkDelete extends AbstractBulkTool
 
 	public function getDescription(): ?string
 	{
-		return 'Delete several objects of one class. iTop\'s cascading rules may delete or update related ones, far beyond the ids listed: the dry run reports the combined deletion plan, which you show the user. '
+		return 'Delete several objects of one class. iTop\'s cascading rules may delete or update related ones, far beyond the ids listed: the dry run reports the combined deletion plan, attachments included, which you show the user. '
 			.'Each object and its cascade are checked against this user\'s rights, so one id can be refused while the others go through.';
 	}
 
@@ -253,8 +253,16 @@ class ObjectBulkDelete extends AbstractBulkTool
 			return self::outcome($iId, $iRow, false, $e->getMessage());
 		}
 
-		// Before the write: what the deletion removes cannot be read after it.
+		// Before the write: what the deletion removes cannot be read after it. The files that go with it are iTop's
+		// attachments module's doing, outside the plan, and are said beside it (review 2026-12-09, R30-1); a deletion
+		// that would remove files this channel does not serve is refused as one reaching another excluded class is,
+		// for this row only.
 		$aPlanNames = DeletionCascade::PlanNames($oPlan);
+		try {
+			$aPlanFiles = DeletionCascade::PlanAttachments($oPlan, "{$sClass}::{$iId}");
+		} catch (ToolCallException $e) {
+			return self::outcome($iId, $iRow, false, $e->getMessage());
+		}
 
 		if (!$bSimulate) {
 			$sRemovedFile = '';
@@ -275,8 +283,10 @@ class ObjectBulkDelete extends AbstractBulkTool
 					DeletionCascade::AttachmentRemoved($oAttachmentHost, $sRemovedFile);
 				} else {
 					WriteSummary::NoteDeletion($oPlan);
+					DeletionCascade::NoteAttachmentsRemoved($aPlanFiles);
 				}
 			} catch (\Throwable $e) {
+				DeletionCascade::NoteAttachmentsRemoved($aPlanFiles); // whatever was removed before it failed
 				// A row that is gone all the same is a write that happened.
 				if (WriteOutcome::IsGone($sClass, $iId)) {
 					if ($oAttachmentHost !== null) {
@@ -297,7 +307,7 @@ class ObjectBulkDelete extends AbstractBulkTool
 		DeletionCascade::NoteCascade($oPlan, $sClass, $iId, $aCascade);
 
 		$aOutcome = self::outcome($iId, $iRow, true, $bSimulate ? 'Would be deleted.' : 'Deleted.');
-		$aOutcome['deletionPlan'] = DeletionCascade::SerializeDeletionPlan($oPlan, $sClass, $iId, $aPlanNames);
+		$aOutcome['deletionPlan'] = DeletionCascade::SerializeDeletionPlan($oPlan, $sClass, $iId, $aPlanNames, $aPlanFiles);
 
 		return $aOutcome;
 	}

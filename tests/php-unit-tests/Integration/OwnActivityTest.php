@@ -225,6 +225,35 @@ class OwnActivityTest extends ItopDataTestCaseAlias
 		$this->assertStringNotContainsString('987654', json_encode($aRow));
 	}
 
+	/**
+	 * R30-2: a refused write's row says what it was aimed at, and the caller reads it as it reads what a call read: an object
+	 * it may see is named, one it may not (or that is not there) is counted, a class it names alone is named where readable.
+	 */
+	public function testARefusedWritesTargetAndReasonAreShownAndNarrowedLikeARead(): void
+	{
+		$iOwn = (int)$this->CreateUserRequest(1, ['org_id' => $this->iOrgA, 'caller_id' => $this->iPersonA, 'title' => 'AttA '.$this->sSuffix])->GetKey();
+		$iHidden = (int)$this->CreateUserRequest(2, ['org_id' => $this->iOrgB, 'caller_id' => $this->iPersonB, 'title' => 'AttB '.$this->sSuffix])->GetKey();
+		$sLogin = 'own-limited-att-'.$this->sSuffix;
+		$iUser = (int)$this->CreateUser($sLogin, self::profileId('Support Agent'), 'Own-Limited-'.$this->sSuffix.'-1!', $this->iPersonA)->GetKey();
+		$oLink = MetaModel::NewObject('URP_UserOrg');
+		$oLink->Set('userid', $iUser);
+		$oLink->Set('allowed_org_id', $this->iOrgA);
+		$oLink->DBInsert();
+
+		$this->row($iUser, ['mcp_name' => 'core_object_update', 'status' => 'error', 'change_comment' => 'because the user said so', 'attempted_objects' => "UserRequest: {$iOwn}, {$iHidden}"]);
+		$this->row($iUser, ['mcp_name' => 'core_object_create', 'status' => 'error', 'attempted_objects' => 'UserRequest']);
+		UserRights::Login($sLogin);
+
+		$aRows = $this->mine()['activity'];
+
+		$this->assertSame([['class' => 'UserRequest']], $aRows[0]['attempted'], 'a create names its class');
+		$this->assertSame('because the user said so', $aRows[1]['reason']);
+		$this->assertSame([['class' => 'UserRequest', 'id' => $iOwn]], $aRows[1]['attempted']);
+		$this->assertSame(1, $aRows[1]['objects_you_cannot_see']);
+		$this->assertStringNotContainsString((string)$iHidden, json_encode($aRows[1]), 'the id of an object this account cannot see is not given back');
+		$this->assertSame([], $aRows[1]['changed'], 'a refused write changed nothing');
+	}
+
 	public function testARowThatWroteNothingSaysZero(): void
 	{
 		$this->row($this->iMe, ['read_objects' => 'UserRequest: 1']);

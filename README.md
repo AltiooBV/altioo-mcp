@@ -184,10 +184,10 @@ tools ("open an incident", "add a work note", "find the caller") are deliberatel
 | `core_object_create` | Create an object. Dry run by default (`simulate: true`). In portal mode it takes one of the portal's create actions (`action`, and `from_id` when it starts from an object) instead of a class, its rules presetting what the portal presets |
 | `core_object_update` | Update an object's attributes. Dry run by default. Served in portal mode too, under the portal's edit form, write scope and reach |
 | `core_object_apply_stimulus` | Apply a lifecycle stimulus (state transition). Dry run by default. Served in portal mode too, for the stimuli the portal offers on the object now |
-| `core_object_delete` | Delete an object, reporting its deletion plan: each object’s class, id and, where the caller may read it, name. A deletion whose cascade reaches an object the account cannot read is refused. Dry run by default (`simulate: true`) |
+| `core_object_delete` | Delete an object, reporting its deletion plan: each object’s class, id and, where the caller may read it, name, and, under `attachments`, the files that go with each deleted object (count, and id and file name where readable). A deletion whose cascade reaches an object the account cannot read, or would remove files while `Attachment` is excluded, is refused. Dry run by default (`simulate: true`) |
 | `core_object_bulk_create` | Create up to 100 objects of one class. Dry run by default |
 | `core_object_bulk_update` | Set the same attributes on up to 100 objects. Dry run by default |
-| `core_object_bulk_delete` | Delete up to 100 objects, reporting the combined deletion plan. Dry run by default |
+| `core_object_bulk_delete` | Delete up to 100 objects, reporting each one’s deletion plan, attachments included. Dry run by default |
 | `core_portal_list` | Portal mode only: run one of the portal's lists (a ManageBrick, one of its tabs, a browse level under a parent row), with the portal's own search |
 
 Names are qualified by the namespace that owns them, the way resource URIs already
@@ -531,7 +531,7 @@ again afterwards:
 
 | | |
 |---|---|
-| **One table** | `AltiooEventMCPService`, the audit trail — one row per audited MCP call. It inherits `Event`, so it lives in iTop's event log alongside the others. The setup adds its columns to the table on upgrade, and every column added since 1.0.0 is nullable or has a default: a row that predates one holds nothing there (`client`, `read_objects`, `change_comment`, `refusal_text`, …), or its default (`exempt` is `no`, `written_objects` is `0`) |
+| **One table** | `AltiooEventMCPService`, the audit trail — one row per audited MCP call. It inherits `Event`, so it lives in iTop's event log alongside the others. The setup adds its columns to the table on upgrade, and every column added since 1.0.0 is nullable or has a default: a row that predates one holds nothing there (`client`, `read_objects`, `attempted_objects`, `change_comment`, `refusal_text`, …), or its default (`exempt` is `no`, `written_objects` is `0`) |
 | **One profile** | `Altioo MCP Services User`. It grants no data rights of its own; it marks a user as allowed through the endpoint, exactly as `REST Services User` does for REST/JSON |
 | **Enum values** | The `MCP*` values on the `scope` field of `PersonalToken` and `UserToken` — the four grades, the `MCP-advisory` modifier and one per toolset, eleven in all (`_delta="if_exists"`, so no core class is redefined) |
 | **One file** | `index.php`. Clients are given it as `env-production/altioo-mcp/index.php`, in the compiled environment. The module's `.htaccess` / `web.config` are copied beside it and deny everything under it but that one file — and the same pair ships under `extensions/`, where it re-grants that directory's `index.php` through iTop's deny. So the file answers at both paths, on identical terms: same code, same authentication, one of the two published |
@@ -1166,6 +1166,11 @@ Three more columns say who and what, beyond the login string:
   portal's attachment list returned — and not for `core_current_user`, which returns only the
   caller's own contact. **At `log_mcp_level => 'error'` successful rows are not written at all, so
   neither is this column**, and a call that returned nothing leaves it empty.
+- **Objects aimed at** (`attempted_objects`) says what a **refused** write tool call was aimed at, as class and id and nothing else
+  (`Person: 3, 5, 8`; the class alone for a create), read from the call's own arguments, since a refused write leaves no change and no
+  *Objects changed*. The call's `comment` is on the row as *Change comment*, as one line, as for a write that went through. A class
+  that is not one of the datamodel, or that `mcp_excluded_classes` excludes for the account, is not written by name. Empty for
+  every call that was not refused, and before 2.2.0.
 - **User** (`user_id`) is the account the call ran as, as a link: the real user under
   impersonation, as `CMDBChange` records it. `userinfo` stays, and stays the record: deleting the
   user is not blocked by these rows, and they survive it with `userinfo` intact and the link
@@ -1497,7 +1502,7 @@ changes the name when history changes the name.
 
 - When the person behind a row's account (`user_id`) is anonymised, the hourly process sets the
   row's *User* line to the account's current login, and clears the request parameters, the reason and
-  the refusal text (free text, which may name people). The objects named in *Objects changed* and *Objects read* stay:
+  the refusal text (free text, which may name people). The objects named in *Objects changed*, *Objects read* and *Objects aimed at* stay:
   they are `Class::id`, as iTop keeps change operations on other objects. Up to one run of lag.
 - **A user deleted before their person is anonymised is not reached.** Deleting a user resets
   `user_id` on their rows (to 0, "no link"), so nothing leads from those rows to the person any more,

@@ -66,6 +66,7 @@ class AltiooEventMCPServiceTest extends ItopDataTestCaseAlias
 			'request_params' => ['request_params'],
 			'client' => ['client'],
 			'read_objects' => ['read_objects'],
+			'attempted_objects' => ['attempted_objects'],
 			'user_id' => ['user_id'],
 		];
 	}
@@ -121,12 +122,17 @@ class AltiooEventMCPServiceTest extends ItopDataTestCaseAlias
 	/** @return array<string, array{0: string}> */
 	public static function additiveColumnProvider(): array
 	{
-		return ['client' => ['client'], 'read_objects' => ['read_objects'], 'user_id' => ['user_id']];
+		return ['client' => ['client'], 'read_objects' => ['read_objects'], 'attempted_objects' => ['attempted_objects'], 'user_id' => ['user_id']];
 	}
 
 	public function testReadObjectsIsATextSoTheControllersCutIsTheRightOne(): void
 	{
 		$this->assertInstanceOf(\AttributeText::class, MetaModel::GetAttributeDef(self::CLASS_NAME, 'read_objects'));
+	}
+
+	public function testAttemptedObjectsIsATextToo(): void
+	{
+		$this->assertInstanceOf(\AttributeText::class, MetaModel::GetAttributeDef(self::CLASS_NAME, 'attempted_objects'));
 	}
 
 	public function testUserIdPointsAtAUser(): void

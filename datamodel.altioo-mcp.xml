@@ -325,6 +325,18 @@
         </field>
 
         <!--
+          What a refused write was aimed at, as class and id only: `UserRequest: 15`, or the class alone for a create. Filled
+          for a call to a write or delete tool that was refused, from its own arguments, since such a call leaves no change
+          and no `changed_objects`; empty otherwise. Never a value and never a name, and nothing an operator excluded is
+          named (doc/adr/0012). Kept at retention and anonymisation like `read_objects`, which it resembles.
+        -->
+        <field id="attempted_objects" xsi:type="AttributeText">
+          <sql>attempted_objects</sql>
+          <default_value/>
+          <is_null_allowed>true</is_null_allowed>
+        </field>
+
+        <!--
           What a read returned, as class and id only: `UserRequest: 12, 15
           (+41 more); Person: 7`. Never a value and never a name, so this row
           still does not record what the objects contain. The counterpart of
@@ -515,6 +527,9 @@
                     </item>
                     <item id="read_objects">
                       <rank>30</rank>
+                    </item>
+                    <item id="attempted_objects">
+                      <rank>35</rank>
                     </item>
                   </items>
                 </item>

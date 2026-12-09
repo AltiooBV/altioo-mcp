@@ -154,6 +154,19 @@ final class ChangeTracking
 		return self::$sComment === null ? null : mb_substr(self::$sComment, 0, self::MAX_INFO_CHARS);
 	}
 
+	/**
+	 * A comment as the audit row holds it: one line, cut to the column, or null. What {@see Explain()} keeps, for a call
+	 * that was refused before it could say why (the controller reads the comment from the call's own arguments).
+	 *
+	 * @since 2.2.0
+	 */
+	public static function LineOf(?string $sComment): ?string
+	{
+		$sLine = self::oneLine($sComment);
+
+		return $sLine === null ? null : mb_substr($sLine, 0, self::MAX_INFO_CHARS);
+	}
+
 	/** For tests, and for a runner that serves more than one request. @since 1.3.0 */
 	public static function Forget(): void
 	{

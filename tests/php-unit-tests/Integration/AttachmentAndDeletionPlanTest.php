@@ -454,7 +454,7 @@ class AttachmentAndDeletionPlanTest extends ItopDataTestCaseAlias
 			$this->assertFalse($aEntry['class'] === 'UserRequest' && (int)$aEntry['id'] === $iTicket, 'the object being deleted is listed as what happens besides it');
 		}
 		$aPlan = ToolOutput::Decode(ObjectDelete::execute('Attachment', $iAttachment, true))['deletionPlan'];
-		$this->assertSame(['deleted' => [], 'updated' => []], $aPlan, 'removing an attachment takes nothing else a person decides about');
+		$this->assertSame(['deleted' => [], 'updated' => [], 'attachments' => []], $aPlan, 'removing an attachment takes nothing else a person decides about');
 	}
 
 	/**
@@ -468,7 +468,7 @@ class AttachmentAndDeletionPlanTest extends ItopDataTestCaseAlias
 		$iFirst = $this->attachTo($iTicket, 'first.txt');
 		$iSecond = $this->attachTo($iTicket, 'second.txt');
 		$oRow = $this->bookkeepingOf($iFirst);
-		$aNothing = ['deleted' => [], 'updated' => []];
+		$aNothing = ['deleted' => [], 'updated' => [], 'attachments' => []];
 
 		// In bulk before logging in: a Support Agent holds no bulk delete on Attachment.
 		foreach ([true, false] as $bSimulate) {

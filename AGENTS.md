@@ -89,6 +89,10 @@ Settings agent skills read here.
   lets the user set: `ExclusionPolicy::RefusalToTransition()` and `ObjectAccess::MandatoryForStimulus()` (0004, Amendment 2).
   Also: write nothing but iTop's own line into `CMDBChange.userinfo` — no `(MCP: …)` suffix, or the
   anonymizer misses the entry ([0009](doc/adr/0009-the-change-line-is-the-users-plain-name.md)).
+  Also: the files iTop removes with a deleted object (outside its plan) are `deletionPlan.attachments`, never `deleted`, asked before the write
+  and counted on the audit row; a deletion that would remove files while `Attachment` is excluded is refused ([0026](doc/adr/0026-whoever-may-edit-the-host-may-remove-its-attachment.md), Amendment 3).
+  Also: a refused write's audit row records the class and ids the call named (`attempted_objects`) and its comment, from the call's own
+  arguments in `CallLog`; a class the account is not served is left out of it ([0012](doc/adr/0012-this-channel-can-exclude-classes-and-attributes.md), Amendment 7).
   Also: classes and attributes an operator excludes are **absent** on every route, in both modes, for every grade, never refused
   with a different word, and a setting that cannot be honoured stops the endpoint ([0012](doc/adr/0012-this-channel-can-exclude-classes-and-attributes.md)):
   a new tool or surface that returns object data asks `Service\Rights\ExclusionPolicy` (a key or link set typed on a parent of an excluded class is excluded whole, and so is a friendly name made of an excluded part: Amendment 3; `obsolescence_flag` stays served, a documented limit: Amendment 4; an attribute excluded on a class is excluded on every parent of it, declared there or not: Amendment 5; a key whose accepted values follow excluded data is refused whatever the value, asked in each writing tool's own source before any value, with `ExclusionPolicy::RefusalToSetKeys()`: Amendment 6). The one lift is an account holding an exempt profile,
