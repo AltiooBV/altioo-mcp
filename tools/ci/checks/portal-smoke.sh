@@ -75,7 +75,10 @@ resource_document() {
 	mcp_post "$sPortalUrl" '{"jsonrpc":"2.0","id":'"$iRpc"',"method":"resources/read","params":{"uri":"itop://core/document/Attachment/'"$1"'/contents"}}'
 	# shellcheck disable=SC2016
 	sItem=$(printf '%s' "$sBody" | php -r '$a = json_decode(stream_get_contents(STDIN), true);
-		$r = $a["result"]["contents"][0] ?? [];
+		$c = $a["result"]["contents"] ?? [];
+		// The untrusted-file notice first, then the file (R29-2): anything else is not what the resource owes.
+		if (count($c) !== 2 || strpos($c[0]["text"] ?? "", "This file holds what someone else put in it.") !== 0) { echo "no notice before the file"; exit; }
+		$r = $c[1];
 		$k = isset($r["text"]) ? "text" : (isset($r["blob"]) ? "blob" : "nothing");
 		echo ($r["mimeType"] ?? "")." ".$k." ".($r[$k] ?? "");')
 }

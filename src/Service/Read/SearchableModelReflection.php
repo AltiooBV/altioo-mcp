@@ -11,6 +11,7 @@ namespace Altioo\iTop\Extension\MCP\Service\Read;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExcludingModelReflection;
 use MetaModel;
 use Throwable;
+use UserRights;
 
 /**
  * The datamodel as a search through this channel may use it: what the operator excluded is
@@ -70,6 +71,12 @@ final class SearchableModelReflection extends ExcludingModelReflection
 	private static function masked(string $sClass, string $sAttCode): bool
 	{
 		try {
+			// A class the account may not read is refused whole, in the words of selecting it, once the query is checked
+			// (doc/adr/0023): an attribute of it is not unknown first, or the same query would be refused in two voices.
+			if (!UserRights::IsActionAllowed($sClass, UR_ACTION_READ)) {
+				return false;
+			}
+
 			return MetaModel::IsValidAttCode($sClass, $sAttCode)
 				&& ObjectSerializer::IsUnsearchable(MetaModel::GetAttributeDef($sClass, $sAttCode), $sClass);
 		} catch (Throwable) {

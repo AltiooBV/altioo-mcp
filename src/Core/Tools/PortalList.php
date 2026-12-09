@@ -228,6 +228,8 @@ class PortalList extends AbstractPortalTool
 			// Nor a name an exclusion reaches (doc/adr/0012, Amendment 3): a search over it is a search of what it quotes.
 			static fn (string $sAttCode): bool => MetaModel::IsValidAttCode($sClass, $sAttCode) && !ExclusionPolicy::ExcludesAttribute($sClass, $sAttCode)
 		)));
+		// A key's name stays a column the search looks in, as iTop's own portal searches the columns its lists show, a name
+		// the read withholds included (doc/adr/0030, Amendment 1; decided by Guy Couronne, 2026-12-09).
 		if ($aAttCodes === []) {
 			throw ToolRefusal::Because('This list shows no column a search can look in.');
 		}

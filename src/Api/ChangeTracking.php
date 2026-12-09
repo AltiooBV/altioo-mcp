@@ -119,6 +119,19 @@ final class ChangeTracking
 	}
 
 	/**
+	 * Records why, from a tool that is rehearsing: the reason goes to the audit row ({@see Comment()}) and nothing else.
+	 *
+	 * A dry run begins no change, so unlike {@see Explain()} this leaves the change iTop is holding alone, and a write tool's
+	 * cap is still asked before the first Explain of a real write.
+	 *
+	 * @since 2.2.0
+	 */
+	public static function ExplainRehearsal(?string $sComment): void
+	{
+		self::$sComment = self::oneLine($sComment);
+	}
+
+	/**
 	 * The tool this request runs, as the client named it, cleaned.
 	 *
 	 * @since 1.3.0

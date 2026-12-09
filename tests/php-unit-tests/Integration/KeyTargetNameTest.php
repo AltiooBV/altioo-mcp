@@ -9,7 +9,9 @@ declare(strict_types=1);
 namespace Altioo\iTop\Extension\MCP\Test\Integration;
 
 use Altioo\iTop\Extension\MCP\Api\ToolOutput;
+use Altioo\iTop\Extension\MCP\Core\Tools\ObjectCount;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectGet;
+use Altioo\iTop\Extension\MCP\Core\Tools\ObjectSearchByOQL;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectSearchByClass;
 use Altioo\iTop\Extension\MCP\Service\Server\RequestScope;
 use Altioo\iTop\Extension\MCP\Test\Support\ItopDataTestCaseAlias;
@@ -102,5 +104,62 @@ class KeyTargetNameTest extends ItopDataTestCaseAlias
 		$aObject = ToolOutput::Decode(ObjectGet::execute('UserRequest', $this->iRequest));
 		$this->assertArrayNotHasKey('agent_id_friendlyname', $aObject['object'] ?? $aObject);
 		$this->assertArrayNotHasKey('agent_id_name', $aObject['object'] ?? $aObject, 'nor any other field of the target');
+	}
+
+	/**
+	 * R29-1 (live review 2026-12-09): a filter on a key's target field answered yes or no to a name the read withholds, one
+	 * prefix at a time. `user_id_friendlyname LIKE 'cl%'` on `Attachment` found rows and `'zzz%'` none, through the OQL search,
+	 * the search by class and the count. The field is unknown to every condition, sort and group, as a name the datamodel
+	 * does not have (doc/adr/0030, Amendment 1).
+	 */
+	public function testAFieldOfAnUnreadableTargetIsUnknownToEveryFilterSortAndGroup(): void
+	{
+		if (!MetaModel::IsValidClass('Attachment')) {
+			$this->markTestSkipped('Needs the attachments module.');
+		}
+		$oFile = MetaModel::NewObject('Attachment');
+		$oFile->SetItem(MetaModel::GetObject('UserRequest', $this->iRequest));
+		$oFile->Set('temp_id', '');
+		$oFile->Set('contents', new \ormDocument('probe', 'text/plain', 'probe.txt'));
+		$oFile->DBInsert();
+		$this->limitedUser();
+		if (UserRights::IsActionAllowed('User', UR_ACTION_READ) || !UserRights::IsActionAllowed('Attachment', UR_ACTION_READ)) {
+			$this->markTestSkipped('Needs a profile that reads attachments and not users.');
+		}
+
+		$fRefused = static function (callable $fCall): string {
+			try {
+				$fCall();
+			} catch (\Throwable $e) {
+				return $e->getMessage();
+			}
+
+			return '';
+		};
+		// What a name the datamodel does not have is answered with, to compare the words with.
+		$aProbes = [
+			'search by class, a filter' => static fn (string $sAtt) => ObjectSearchByClass::execute('Attachment', [$sAtt => 'cl'], 10, 0, '', 'asc', 'id'),
+			'OQL, a condition' => static fn (string $sAtt) => ObjectSearchByOQL::execute("SELECT Attachment WHERE {$sAtt} LIKE 'cl%'", 10, 0, '', 'asc', 'id'),
+			'OQL, an order' => static fn (string $sAtt) => ObjectSearchByOQL::execute('SELECT Attachment ORDER BY '.$sAtt, 10, 0, '', 'asc', 'id'),
+			'search by class, a sort' => static fn (string $sAtt) => ObjectSearchByClass::execute('Attachment', [], 10, 0, $sAtt, 'asc', 'id'),
+			'count, a filter' => static fn (string $sAtt) => ObjectCount::execute('Attachment', [$sAtt => 'cl']),
+			'count, a group' => static fn (string $sAtt) => ObjectCount::execute('Attachment', [], '', [$sAtt]),
+			'count, OQL' => static fn (string $sAtt) => ObjectCount::execute('', [], "SELECT Attachment WHERE {$sAtt} LIKE 'cl%'"),
+		];
+		foreach ($aProbes as $sRoute => $fProbe) {
+			$sHidden = $fRefused(static fn () => $fProbe('user_id_friendlyname'));
+			$sAbsent = $fRefused(static fn () => $fProbe('user_id_nonesuch'));
+			$this->assertNotSame('', $sHidden, "{$sRoute}: a filter on the login of the user was served");
+			// Without iTop's "did you mean", which is a guess at the typo and not a reason.
+			$fBare = static fn (string $s): string => (string)preg_replace('/ Did you mean .*$/', '', $s);
+			$this->assertSame(
+				$fBare(str_replace('user_id_nonesuch', 'user_id_friendlyname', $sAbsent)),
+				$fBare($sHidden),
+				"{$sRoute}: refused in other words than a name the datamodel does not have"
+			);
+		}
+		// The key itself is served, and a field of a readable target stays searchable.
+		ObjectSearchByClass::execute('Attachment', ['user_id' => '1'], 10, 0, '', 'asc', 'id');
+		ObjectSearchByClass::execute('UserRequest', ['agent_id_friendlyname' => 'x'], 10, 0, '', 'asc', 'id');
 	}
 }

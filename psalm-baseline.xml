@@ -554,6 +554,7 @@
   <file src="src/Service/Read/ObjectSerializer.php">
     <RedundantCondition>
       <code><![CDATA[$oAttDef instanceof AttributeExternalField]]></code>
+      <code><![CDATA[$oAttDef instanceof AttributeExternalField]]></code>
     </RedundantCondition>
     <TypeDoesNotContainType>
       <code><![CDATA[$oAttDef instanceof AttributeBlob]]></code>

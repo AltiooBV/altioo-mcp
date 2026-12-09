@@ -432,6 +432,8 @@ class ObjectAttach extends AbstractMCPTool implements PortalAware
 		DryRun::Check($oAttachment, "An attachment on {$sClass}::{$iId}");
 
 		if ($bSimulate) {
+			// A rehearsal's reason is on its audit row as a write's is: the row is what lists it (R29-5).
+			ChangeTracking::ExplainRehearsal($sComment);
 			return ToolOutput::StructuredWrite(['class' => self::ATTACHMENT_CLASS]
 				+ WriteOutcome::Identity(self::ATTACHMENT_CLASS, null)
 				+ [
@@ -571,6 +573,8 @@ class ObjectAttach extends AbstractMCPTool implements PortalAware
 		DryRun::Check($oTarget, "{$sClass}::{$iId}");
 
 		if ($bSimulate) {
+			// A rehearsal's reason is on its audit row as a write's is: the row is what lists it (R29-5).
+			ChangeTracking::ExplainRehearsal($sComment);
 			return ToolOutput::StructuredWrite(['class' => $sClass]
 				+ WriteOutcome::Identity($sClass, $iId)
 				+ [

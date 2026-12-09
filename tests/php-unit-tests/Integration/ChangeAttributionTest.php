@@ -59,4 +59,23 @@ class ChangeAttributionTest extends ItopDataTestCaseAlias
 		$this->assertTrue(MetaModel::IsValidAttCode('AltiooEventMCPService', 'change_comment'));
 		$this->assertTrue(MetaModel::GetAttributeDef('AltiooEventMCPService', 'change_comment')->IsNullAllowed());
 	}
+
+	/**
+	 * R29-5 (live review 2026-12-09): a dry run is listed in core_my_activity, and the reason given with it was kept only for real
+	 * writes, so the row that listed the rehearsal had no reason. Every writing tool that rehearses says it before it answers.
+	 */
+	public function testARehearsalsReasonIsSaidToo(): void
+	{
+		$oOrg = $this->CreateOrganization('Rehearsal '.bin2hex(random_bytes(4)));
+		$iId = (int)$oOrg->GetKey();
+		$aCalls = [
+			'update' => static fn (string $s) => \Altioo\iTop\Extension\MCP\Core\Tools\ObjectUpdate::execute('Organization', $iId, ['code' => 'R29'], true, $s),
+			'delete' => static fn (string $s) => \Altioo\iTop\Extension\MCP\Core\Tools\ObjectDelete::execute('Organization', $iId, true, false, $s),
+		];
+		foreach ($aCalls as $sTool => $fCall) {
+			ChangeTracking::ForRequest(null);
+			$fCall("Why the {$sTool} was rehearsed");
+			$this->assertSame("Why the {$sTool} was rehearsed", ChangeTracking::Comment(), "{$sTool}: a dry run's reason is not on its audit row");
+		}
+	}
 }

@@ -54,3 +54,6 @@ itil    * PortalCountPerClassTest::testAColumnNoClassCanBeCountedByIsRefusedAsAb
 
 # A custom-fields attribute is served only as its handler's form shows it, on every route (ADR 0029).
 default * CustomFieldsServedTest
+
+# A field of a key's target the account may not read is unknown to every filter, sort and group (ADR 0030, Amendment 1).
+default * KeyTargetNameTest::testAFieldOfAnUnreadableTargetIsUnknownToEveryFilterSortAndGroup

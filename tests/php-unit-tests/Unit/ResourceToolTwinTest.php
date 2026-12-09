@@ -130,6 +130,35 @@ class ResourceToolTwinTest extends TestCase
 	}
 
 	/**
+	 * A resource twin does not drop the untrusted-text marker its tool carries (review R29-2).
+	 *
+	 * core_object_get_document put UntrustedMarker::UNTRUSTED_DOCUMENT_NOTICE before the file and
+	 * itop://core/document/... returned the file bare, to a client that passes resources to a model. Both twins
+	 * share a handler where they can; where a marker is named in the tool's own source, the resource's source
+	 * names it too. A twin that gets its marker from a shared handler names it in neither, and is not asked.
+	 */
+	public function testAResourceTwinCarriesTheMarkersItsToolNames(): void
+	{
+		$aTools = MCPRegistry::GetTools();
+		foreach (self::resources() as $sUri => $oResource) {
+			$oTool = $aTools[self::TWINS[$sUri] ?? ''] ?? null;
+			if ($oTool === null) {
+				continue; // reported by the first two tests
+			}
+			$sToolSource = (string)file_get_contents((new \ReflectionClass($oTool))->getFileName());
+			$sResourceSource = (string)file_get_contents((new \ReflectionClass($oResource))->getFileName());
+			preg_match_all('/UntrustedMarker::[A-Z_]+/', $sToolSource, $aMatches);
+			foreach (array_unique($aMatches[0]) as $sMarker) {
+				$this->assertStringContainsString(
+					$sMarker,
+					$sResourceSource,
+					self::TWINS[$sUri]." carries {$sMarker} and {$sUri} does not: text other people wrote reaches a model unmarked through the resource"
+				);
+			}
+		}
+	}
+
+	/**
 	 * Both descriptions say what comes back in the same words, taken from the
 	 * tool's RETURNS (PORTAL_RETURNS in portal mode), so rewording one cannot
 	 * leave the other describing a different answer. The rest of each text -
