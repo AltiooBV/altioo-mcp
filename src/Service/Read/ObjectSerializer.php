@@ -11,6 +11,7 @@ namespace Altioo\iTop\Extension\MCP\Service\Read;
 use Altioo\iTop\Extension\MCP\Helper\ObjectId;
 use Altioo\iTop\Extension\MCP\Service\Audit\ReadSummary;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessGrantFamilies;
+use Altioo\iTop\Extension\MCP\Service\Rights\ChangeLogReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use AttributeBlob;
 use AttributeCaseLog;
@@ -267,6 +268,10 @@ final class ObjectSerializer
 	 */
 	public static function MayReadAttribute(DBObject $oObject, string $sClass, string $sAttCode, ?DBObjectSet &$oInstanceSet): bool
 	{
+		if (self::NamesUnreadableTarget($oObject, $sClass, $sAttCode)) {
+			return false;
+		}
+
 		$iAllowed = UserRights::IsActionAllowedOnAttribute($sClass, $sAttCode, UR_ACTION_READ);
 
 		if ($iAllowed === UR_ALLOWED_YES) {
@@ -287,6 +292,49 @@ final class ObjectSerializer
 		$oInstanceSet ??= new DBObjectSet(ObjectQuery::ById($sClass, $iKey));
 
 		return UserRights::IsActionAllowedOnAttribute($sClass, $sAttCode, UR_ACTION_READ, $oInstanceSet) === UR_ALLOWED_YES;
+	}
+
+	/**
+	 * Whether this attribute is a field of an external key's target - its
+	 * friendlyname, its login, its email - while the account may not read
+	 * that target.
+	 *
+	 * One rule for every tool and both modes, the one `core_object_count`
+	 * and `core_object_history` already follow for a key's label (R28-4): a
+	 * target's text is served where the target is readable. The console asks
+	 * the class right; the portal asks what its scopes show this user. Narrower
+	 * than iTop's own console on purpose, which names the target of an
+	 * attachment's `user_id` to someone who may not read a `User`. An empty
+	 * key names nothing, so it is served as the empty value it is.
+	 */
+	private static function NamesUnreadableTarget(DBObject $oObject, string $sClass, string $sAttCode): bool
+	{
+		try {
+			$oAttDef = MetaModel::GetAttributeDef($sClass, $sAttCode);
+			if (!$oAttDef instanceof AttributeExternalField) {
+				return false;
+			}
+			$sTarget = $oAttDef->GetKeyAttDef()->GetTargetClass();
+			$iTarget = (int)$oObject->Get($oAttDef->GetKeyAttCode());
+			if ($iTarget < 1) {
+				return false;
+			}
+			if (!ExclusionPolicy::Serves($sTarget) || ChangeLogReservation::IsReserved($sTarget)) {
+				return true;
+			}
+			$bInPortal = TargetReadable::InPortal($sTarget, $iTarget);
+			if ($bInPortal !== null) {
+				return !$bInPortal;
+			}
+
+			// The class right, then the object through the query a read by id runs, which is
+			// where iTop's silo applies: the same two questions as a count's label.
+			return !UserRights::IsActionAllowed($sTarget, UR_ACTION_READ)
+				|| (new DBObjectSet(ObjectQuery::ById($sTarget, $iTarget)))->Fetch() === null;
+		} catch (Throwable $e) {
+			// Fails closed: a name that cannot be shown to be readable is not shown.
+			return true;
+		}
 	}
 
 	/**

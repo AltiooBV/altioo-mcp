@@ -477,9 +477,9 @@ class ObjectApplyStimulus extends AbstractMCPTool implements PortalAware
 					'valid'         => true,
 					'state'         => $sCurrentState,
 					'would_move_to' => $sTargetState,
-					'after'         => WriteOutcome::After($oObject, $class, array_keys($aValidatedValues), $simulate),
+					'after'         => $aAfter = WriteOutcome::After($oObject, $class, array_keys($aValidatedValues), $simulate),
 					'changes'       => WriteOutcome::Map($aChanges),
-					'untrusted_text' => WriteOutcome::Untrusted($class, $aChanges)['untrusted_text'],
+					'untrusted_text' => WriteOutcome::Untrusted($class, $aChanges, $aAfter)['untrusted_text'],
 					'overridden'    => WriteOutcome::Map($aOverridden),
 					'defaulted'     => WriteOutcome::Defaulted($aChanges, array_keys($aValidatedValues)),
 				]
@@ -530,9 +530,9 @@ class ObjectApplyStimulus extends AbstractMCPTool implements PortalAware
 				// Kept so the shape does not depend on simulate, and null because nothing
 				// "would" move any more: the object is in `state` (review 2026-11-23, retest B4).
 				'would_move_to' => null,
-				'after'         => WriteOutcome::After($oObject, $class, array_keys($aValidatedValues), $simulate, WriteOutcome::AlsoRead($oObject, $aBefore, $aChanges, fn (array $aShown): array => self::portalRefusal(static fn () => $oAccess->Disclosed($oObject, $aShown, array_keys($aValidatedValues))))),
+				'after'         => $aAfter = WriteOutcome::After($oObject, $class, array_keys($aValidatedValues), $simulate, WriteOutcome::AlsoRead($oObject, $aBefore, $aChanges, fn (array $aShown): array => self::portalRefusal(static fn () => $oAccess->Disclosed($oObject, $aShown, array_keys($aValidatedValues))))),
 				'changes'       => WriteOutcome::Map($aChanges),
-				'untrusted_text' => WriteOutcome::Untrusted($class, $aChanges)['untrusted_text'],
+				'untrusted_text' => WriteOutcome::Untrusted($class, $aChanges, $aAfter)['untrusted_text'],
 				'overridden'    => WriteOutcome::Map($aOverridden),
 				'defaulted'     => WriteOutcome::Defaulted($aChanges, array_keys($aValidatedValues)),
 			]

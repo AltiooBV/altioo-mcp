@@ -636,15 +636,27 @@ final class WriteOutcome
 	 * the friendly name `after` carries, which is built from it.
 	 *
 	 * @param array<string, mixed> $aChanges As {@see Changes()} reports them.
+	 * @param array<string, mixed>|null $aAfter As {@see After()} reports it: its `applied` is the object as it stands, so a case
+	 *                                          log holds every earlier entry, whoever wrote it, and is named as `changes` is (R28-1).
 	 *
 	 * @return array{untrusted_text?: array{fields: array<int, string>, note: string}}
 	 * @since 1.2.0
 	 */
-	public static function Untrusted(string $sClass, array $aChanges): array
+	public static function Untrusted(string $sClass, array $aChanges, ?array $aAfter = null): array
 	{
 		$aMarked = UntrustedMarker::UntrustedText($sClass, $aChanges);
 		$aFields = array_map(static fn (string $s): string => 'changes.'.$s, $aMarked['fields'] ?? []);
 		$aFields[] = 'after.friendlyname';
+		$aApplied = $aAfter['applied'] ?? null;
+		if (is_object($aApplied)) {
+			$aApplied = (array)$aApplied;
+		}
+		if (is_array($aApplied)) {
+			$aMarkedApplied = UntrustedMarker::UntrustedText($sClass, $aApplied);
+			foreach ($aMarkedApplied['fields'] ?? [] as $sField) {
+				$aFields[] = 'after.applied.'.$sField;
+			}
+		}
 
 		return ['untrusted_text' => ['fields' => $aFields, 'note' => UntrustedMarker::UNTRUSTED_NOTICE]];
 	}

@@ -1,6 +1,6 @@
 {
     "_about": "What a client is served, compared by tests/php-unit-tests/Integration/ToolSurfaceSnapshotTest.php. Regenerate, read the diff, commit: see CONTRIBUTING.md.",
-    "generated": "2026-12-07",
+    "generated": "2026-12-09",
     "sdk": "v0.10.0",
     "surface": {
         "protocolVersion": "2025-06-18",
@@ -169,72 +169,6 @@
                 "description": "List what this account's credentials did through this endpoint, newest first: when, which tool, whether it was a dry run or failed, the objects it changed or read that you may still see, how many it wrote (written: above 0 beside an empty changed means objects you can no longer see; 0 on rows before 2.0.0), and the reason given. Only your own calls, never anyone else's. Read \"coverage\" for what the record cannot show.",
                 "annotations": {
                     "title": "My Activity",
-                    "readOnlyHint": true,
-                    "destructiveHint": false,
-                    "idempotentHint": true,
-                    "openWorldHint": false
-                }
-            },
-            {
-                "name": "core_object_allowed_values",
-                "title": "List Allowed Values of a Key",
-                "inputSchema": {
-                    "type": "object",
-                    "properties": {
-                        "class": {
-                            "type": "string",
-                            "description": "Class of the object."
-                        },
-                        "attribute": {
-                            "type": "string",
-                            "description": "An external key of the class. core_class_schema says which attributes are keys and what they point at."
-                        },
-                        "id": {
-                            "type": "integer",
-                            "description": "An existing object, whose own fields narrow the list. Leave out for one being created.",
-                            "minimum": 1
-                        },
-                        "values": {
-                            "type": [
-                                "object",
-                                "array"
-                            ],
-                            "description": "Attribute code => value for the fields that narrow the list, on top of the existing object, or all of the new one. Nothing is saved.",
-                            "additionalProperties": true
-                        },
-                        "stimulus": {
-                            "type": "string",
-                            "description": "With id: the stimulus whose form is offering the field."
-                        },
-                        "contains": {
-                            "type": "string",
-                            "description": "Only objects whose name contains this text."
-                        },
-                        "limit": {
-                            "type": "integer",
-                            "description": "Most objects to list.",
-                            "minimum": 1,
-                            "maximum": 200,
-                            "default": 50
-                        },
-                        "action": {
-                            "type": "string",
-                            "description": "For a new object: a create action id from core_class_list, which decides the class and presets the object as the portal does."
-                        },
-                        "from_id": {
-                            "type": "integer",
-                            "description": "For an action that starts from an object: its id, a row of the action's from_list. 0 (the default) for one that starts from nothing.",
-                            "default": 0
-                        }
-                    },
-                    "required": [
-                        "class",
-                        "attribute"
-                    ]
-                },
-                "description": "List the objects the console would offer for one external key of one object, to propose to the person. The list depends on the object's other fields, so say which object: id for an existing one, values for one being created, both for pending changes (for a new one, the portal's create action: action and from_id, as core_object_create takes them); stimulus gives what that transition's form would offer, as a field a state locks is often set by one. Answers id and friendlyname, their class, and \"more\" when the limit cut the list. Only objects this account may read. core_class_schema lists the values of an enum.",
-                "annotations": {
-                    "title": "List Allowed Values of a Key",
                     "readOnlyHint": true,
                     "destructiveHint": false,
                     "idempotentHint": true,

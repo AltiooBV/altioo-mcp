@@ -22,6 +22,7 @@ use Altioo\iTop\Extension\MCP\Service\Rights\WriteCap;
 use Altioo\iTop\Extension\MCP\Service\Audit\WriteSummary;
 use Altioo\iTop\Extension\MCP\Service\Write\EditPolicy;
 use Altioo\iTop\Extension\MCP\Service\Write\DryRun;
+use Altioo\iTop\Extension\MCP\Service\Write\MentionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Write\WritePlan;
 use Altioo\iTop\Extension\MCP\Service\Write\WriteOutcome;
 use DBObject;
@@ -30,7 +31,6 @@ use Mcp\Server\Exception\ToolCallException;
 use Mcp\Schema\ToolAnnotations;
 use Altioo\iTop\Extension\MCP\Api\ToolRefusal;
 use Altioo\iTop\Extension\MCP\Helper\FilterDate;
-use Altioo\iTop\Extension\MCP\Service\Write\MentionPolicy;
 
 /**
  * Set the same attributes on a list of objects.

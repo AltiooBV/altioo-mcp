@@ -27,6 +27,7 @@ use Altioo\iTop\Extension\MCP\Service\Rights\ChangeLogReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Write\EditPolicy;
 use Altioo\iTop\Extension\MCP\Service\Write\DryRun;
+use Altioo\iTop\Extension\MCP\Service\Write\MentionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Write\WritePlan;
 use Altioo\iTop\Extension\MCP\Service\Write\WriteValues;
 use Altioo\iTop\Extension\MCP\Service\Write\WriteOutcome;
@@ -36,7 +37,6 @@ use UserRights;
 use DBObjectSet;
 use Altioo\iTop\Extension\MCP\Api\ToolRefusal;
 use Altioo\iTop\Extension\MCP\Helper\FilterDate;
-use Altioo\iTop\Extension\MCP\Service\Write\MentionPolicy;
 
 /**
  * Update attributes on an existing iTop object.
@@ -324,9 +324,9 @@ class ObjectUpdate extends AbstractMCPTool implements PortalAware
 				+ [
 					'simulated'  => true,
 					'valid'      => true,
-					'after'        => WriteOutcome::After($oObject, $class, array_keys($aValidatedValues), $simulate),
+					'after'        => $aAfter = WriteOutcome::After($oObject, $class, array_keys($aValidatedValues), $simulate),
 					'changes'    => WriteOutcome::Map($aChanges),
-					'untrusted_text' => WriteOutcome::Untrusted($class, $aChanges)['untrusted_text'],
+					'untrusted_text' => WriteOutcome::Untrusted($class, $aChanges, $aAfter)['untrusted_text'],
 					'overridden' => WriteOutcome::Map($aOverridden),
 					'defaulted'  => WriteOutcome::Defaulted($aChanges, array_keys($aValidatedValues)),
 				]
@@ -359,9 +359,9 @@ class ObjectUpdate extends AbstractMCPTool implements PortalAware
 				+ [
 					'simulated'  => false,
 					'valid'      => true,
-					'after'        => WriteOutcome::After($oObject, $class, array_keys($aValidatedValues), $simulate, WriteOutcome::AlsoRead($oObject, $aBefore, $aChanges, fn (array $aShown): array => self::portalRefusal(static fn () => $oAccess->Disclosed($oObject, $aShown, array_keys($aValidatedValues))))),
+					'after'        => $aAfter = WriteOutcome::After($oObject, $class, array_keys($aValidatedValues), $simulate, WriteOutcome::AlsoRead($oObject, $aBefore, $aChanges, fn (array $aShown): array => self::portalRefusal(static fn () => $oAccess->Disclosed($oObject, $aShown, array_keys($aValidatedValues))))),
 					'changes'    => WriteOutcome::Map($aChanges),
-					'untrusted_text' => WriteOutcome::Untrusted($class, $aChanges)['untrusted_text'],
+					'untrusted_text' => WriteOutcome::Untrusted($class, $aChanges, $aAfter)['untrusted_text'],
 					'overridden' => WriteOutcome::Map($aOverridden),
 					'defaulted'  => WriteOutcome::Defaulted($aChanges, array_keys($aValidatedValues)),
 				]

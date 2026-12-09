@@ -111,7 +111,7 @@ final class ServedElements
 	 */
 	private static function writesWithheldBy(): ?string
 	{
-		if (self::servesAToolThatChangesAnObject(self::ServedAccess()['tools'])) {
+		if (self::servesAToolThatChangesAnObject(self::servedWriteToolNames())) {
 			return null;
 		}
 
@@ -126,6 +126,32 @@ final class ServedElements
 		return self::policyMayWrite(AccessPolicy::Current() ?? self::AccessPolicyOfCurrentRequest())
 			? ServedAccess::WRITES_BY_OTHER
 			: ServedAccess::WRITES_BY_SCOPE;
+	}
+
+	/**
+	 * The names of the tools served to this caller that are graded write or delete, and never a read-graded tool's
+	 * hiding evaluated: `core_object_allowed_values` is hidden by asking whether a write tool is served
+	 * (ADR 0028, Amendment 2), so building this answer from every served tool asked itself without end.
+	 *
+	 * @return array<int, string>
+	 */
+	private static function servedWriteToolNames(): array
+	{
+		$oPolicy = AccessPolicy::Current() ?? self::AccessPolicyOfCurrentRequest();
+		$aDisabled = Settings::GetDisabledIdentifiers();
+
+		$aNames = [];
+		foreach (MCPRegistry::GetTools() as $sIdentifier => $oTool) {
+			[$bReadOnly, $bDestructive] = self::annotatedHints($oTool);
+			if (AccessPolicy::CapabilityOf($bReadOnly, $bDestructive) === AccessPolicy::CAPABILITY_READ) {
+				continue;
+			}
+			if (!self::isHidden((string)$sIdentifier, $oTool, $aDisabled, $oPolicy)) {
+				$aNames[] = (string)$sIdentifier;
+			}
+		}
+
+		return $aNames;
 	}
 
 	/**
@@ -286,11 +312,13 @@ final class ServedElements
 	 * Whether one of this module's own tools is served to a caller it can never succeed for: absent, as an
 	 * element that is not available is, rather than listed and refused on every call (review 2026-11-23, C6).
 	 *
-	 * Two cases, both read from what decides the refusal itself:
+	 * Three cases, each read from what decides the refusal itself:
 	 *
 	 * - `core_object_history` in portal mode, when the portal shows no history: no brick it grants reaches the
 	 *   change log, which is what the tool asks first. A portal that cannot be read does not hide it: the tool
 	 *   then answers in the portal's own words.
+	 * - `core_object_allowed_values` in portal mode, when no create action is listed and no portal form offers a key
+	 *   to fill (`PortalDescription::OffersAKeyToFill()`, ADR 0028, Amendment 2): every call is refused.
 	 * - A tool that writes an object (Service\Server\WriteReach::TOOLS, ADR 0028), when no class would let this
 	 *   account past the rights that tool asks of a class: create, modify, delete, the bulk right, a transition
 	 *   iTop lets it apply, what attaching needs. Every profile the account holds counts together, because
@@ -307,7 +335,7 @@ final class ServedElements
 	 */
 	private static function cannotSucceedForThisCaller(string $sIdentifier, object $oElement): bool
 	{
-		if ($sIdentifier !== 'core_object_history' && !WriteReach::Governs($sIdentifier)) {
+		if (!in_array($sIdentifier, ['core_object_history', 'core_object_allowed_values'], true) && !WriteReach::Governs($sIdentifier)) {
 			return false;
 		}
 		if (!CoreElement::IsOwn($oElement)) {
@@ -320,6 +348,19 @@ final class ServedElements
 			}
 			try {
 				return !PortalPolicy::ForCurrentRequest()->ShowsHistory();
+			} catch (MCPPortalException $e) {
+				return false;
+			}
+		}
+
+		if ($sIdentifier === 'core_object_allowed_values') {
+			// A read, with no write right to ask in the console: only the portal decides, by what its forms and
+			// create actions offer (ADR 0028, Amendment 2). A portal that cannot be read does not hide it.
+			if (PortalMode::Current() === null) {
+				return false;
+			}
+			try {
+				return !PortalDescription::OffersAKeyToFill(PortalPolicy::ForCurrentRequest());
 			} catch (MCPPortalException $e) {
 				return false;
 			}

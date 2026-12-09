@@ -610,6 +610,10 @@ final class PortalAccess extends ObjectAccess
 	#[\Override]
 	public function Prepared(string $sAction, int $iFromId): DBObject
 	{
+		if (!PortalDescription::ListsACreateAction($this->oPolicy)) {
+			// Not "call core_class_list for the ones it offers": there is none to fetch (R28-3).
+			throw ToolRefusal::Because('This connection is offered no create action by the portal, so no new object can be prepared here.');
+		}
 		if ($sAction === '') {
 			throw ToolRefusal::Because('In portal mode a creation runs one of the portal\'s create actions: pass action, from core_class_list, and from_id when it starts from an object.');
 		}
@@ -640,7 +644,7 @@ final class PortalAccess extends ObjectAccess
 			}
 		}
 
-		// Not quoted back: the id is the client's text.
+		// Not quoted back: the id is the client's text. Prepared() has already said when the portal lists none.
 		throw ToolRefusal::Because('The portal offers no such create action. Call core_class_list for the ones it offers.');
 	}
 
