@@ -65,7 +65,7 @@ class ObjectBulkUpdate extends AbstractBulkTool
 		return 'Set the same attributes on several objects of one class. '
 			.'Only what the console form offers in the current state can be set: the state, and fields it locks, change with core_object_apply_stimulus. '
 			.'Each object is checked on its own, so a call can partly succeed.'
-			.' '.FilterDate::StaticHint(false).MentionPolicy::Hint();
+			.' '.FilterDate::InstanceHint(false).MentionPolicy::Hint();
 	}
 
 	public function getAnnotations(): ?ToolAnnotations

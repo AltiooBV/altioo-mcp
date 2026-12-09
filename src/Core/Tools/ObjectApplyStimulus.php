@@ -75,13 +75,13 @@ class ObjectApplyStimulus extends AbstractMCPTool implements PortalAware
 	public function getDescription(): ?string
 	{
 		if (PortalMode::Current() !== null) {
-			return self::PORTAL_DESCRIPTION.' '.FilterDate::StaticHint(false);
+			return self::PORTAL_DESCRIPTION.' '.FilterDate::InstanceHint(false);
 		}
 
 		return 'Apply a lifecycle stimulus (state transition) to an object. core_class_schema first: it reports the states, the stimuli and what each state requires. '
 			.'The dry run checks the transition against the current state and reports what is missing. '
 			.'Read `overridden` as carefully as `changes`: a derived attribute is recomputed, so setting it changes nothing.'
-			.' '.FilterDate::StaticHint(false)
+			.' '.FilterDate::InstanceHint(false)
 			// Last, so the steps above come first however many labels an account has.
 			.self::transitionsClause();
 	}

@@ -68,13 +68,13 @@ class ObjectCreate extends AbstractMCPTool implements PortalAware
 	public function getDescription(): ?string
 	{
 		if (PortalMode::Current() !== null) {
-			return self::PORTAL_DESCRIPTION.' '.FilterDate::StaticHint(false);
+			return self::PORTAL_DESCRIPTION.' '.FilterDate::InstanceHint(false);
 		}
 
 		return 'Create one object. core_class_schema first: the attribute codes, their types and which are mandatory. '
 			.'It starts in its initial state; the state, and fields that state locks, are set afterwards with core_object_apply_stimulus. '
 			.'Read `overridden` as carefully as `changes`: a derived attribute is recomputed, so setting it changes nothing.'
-			.' '.FilterDate::StaticHint(false);
+			.' '.FilterDate::InstanceHint(false);
 	}
 
 	public function getAnnotations(): ?ToolAnnotations

@@ -379,7 +379,7 @@
                         "stimulus"
                     ]
                 },
-                "description": "Apply a lifecycle stimulus (state transition) to an object. core_class_schema first: it reports the states, the stimuli and what each state requires. The dry run checks the transition against the current state and reports what is missing. Read `overridden` as carefully as `changes`: a derived attribute is recomputed, so setting it changes nothing. Dates use iTop's format, not RFC 3339. Transitions this account may apply: <the labels of this instance>.",
+                "description": "Apply a lifecycle stimulus (state transition) to an object. core_class_schema first: it reports the states, the stimuli and what each state requires. The dry run checks the transition against the current state and reports what is missing. Read `overridden` as carefully as `changes`: a derived attribute is recomputed, so setting it changes nothing. Dates use iTop's format, not RFC 3339 (date-time 2026-09-16 14:30:00, date 2026-09-16). Transitions this account may apply: <the labels of this instance>.",
                 "annotations": {
                     "title": "Apply Stimulus",
                     "readOnlyHint": false,
@@ -631,7 +631,7 @@
                         "objects"
                     ]
                 },
-                "description": "Create several objects of one class, each with its own values. Each starts in its initial state; the state, and fields that state locks, are set afterwards with core_object_apply_stimulus. Rows are independent, so a call can partly succeed; each row is reported with its id. Dates use iTop's format, not RFC 3339.",
+                "description": "Create several objects of one class, each with its own values. Each starts in its initial state; the state, and fields that state locks, are set afterwards with core_object_apply_stimulus. Rows are independent, so a call can partly succeed; each row is reported with its id. Dates use iTop's format, not RFC 3339 (date-time 2026-09-16 14:30:00, date 2026-09-16).",
                 "annotations": {
                     "title": "Create Objects in Bulk",
                     "readOnlyHint": false,
@@ -815,7 +815,7 @@
                         "fields"
                     ]
                 },
-                "description": "Set the same attributes on several objects of one class. Only what the console form offers in the current state can be set: the state, and fields it locks, change with core_object_apply_stimulus. Each object is checked on its own, so a call can partly succeed. Dates use iTop's format, not RFC 3339. To @mention in a case log, add {\"add_item\": {\"message\": \"<a data-object-class=\\\"Person\\\" data-object-key=\\\"12\\\">@Name</a>\", \"format\": \"html\"}} (class before key; each notifies; a refusal names the classes allowed and the limit).",
+                "description": "Set the same attributes on several objects of one class. Only what the console form offers in the current state can be set: the state, and fields it locks, change with core_object_apply_stimulus. Each object is checked on its own, so a call can partly succeed. Dates use iTop's format, not RFC 3339 (date-time 2026-09-16 14:30:00, date 2026-09-16). To @mention in a case log, add {\"add_item\": {\"message\": \"<a data-object-class=\\\"Person\\\" data-object-key=\\\"12\\\">@Name</a>\", \"format\": \"html\"}} (class before key; each notifies; a refusal names the classes allowed and the limit).",
                 "annotations": {
                     "title": "Update Objects in Bulk",
                     "readOnlyHint": false,
@@ -968,7 +968,7 @@
                         }
                     }
                 },
-                "description": "Count the objects of a class that match, optionally per value of one or two attributes, without paging them. Give class and filters, or an OQL query. Only attributes you may read, of simple types, can be grouped by. Dates use iTop's format, not RFC 3339; in a filter, RFC 3339 with an offset is converted.",
+                "description": "Count the objects of a class that match, optionally per value of one or two attributes, without paging them. Give class and filters, or an OQL query. Only attributes you may read, of simple types, can be grouped by. Dates use iTop's format, not RFC 3339 (date-time 2026-09-16 14:30:00, date 2026-09-16); in a filter, RFC 3339 with an offset is converted.",
                 "annotations": {
                     "title": "Count Objects",
                     "readOnlyHint": true,
@@ -1010,7 +1010,7 @@
                         "class"
                     ]
                 },
-                "description": "Create one object. core_class_schema first: the attribute codes, their types and which are mandatory. It starts in its initial state; the state, and fields that state locks, are set afterwards with core_object_apply_stimulus. Read `overridden` as carefully as `changes`: a derived attribute is recomputed, so setting it changes nothing. Dates use iTop's format, not RFC 3339.",
+                "description": "Create one object. core_class_schema first: the attribute codes, their types and which are mandatory. It starts in its initial state; the state, and fields that state locks, are set afterwards with core_object_apply_stimulus. Read `overridden` as carefully as `changes`: a derived attribute is recomputed, so setting it changes nothing. Dates use iTop's format, not RFC 3339 (date-time 2026-09-16 14:30:00, date 2026-09-16).",
                 "annotations": {
                     "title": "Create Object",
                     "readOnlyHint": false,
@@ -1385,7 +1385,7 @@
                         "class"
                     ]
                 },
-                "description": "List or search the objects of one class, all of them, the open ones or any matching (anyone's, not just your own), with attribute filters combined with AND. Returns id and friendlyname unless output_fields names more. Count with core_object_count, not by paging. core_class_schema gives the attribute codes. Dates use iTop's format, not RFC 3339; in a filter, RFC 3339 with an offset is converted.",
+                "description": "List or search the objects of one class, all of them, the open ones or any matching (anyone's, not just your own), with attribute filters combined with AND. Returns id and friendlyname unless output_fields names more. Count with core_object_count, not by paging. core_class_schema gives the attribute codes. Dates use iTop's format, not RFC 3339 (date-time 2026-09-16 14:30:00, date 2026-09-16); in a filter, RFC 3339 with an offset is converted.",
                 "annotations": {
                     "title": "Search Objects by Class",
                     "readOnlyHint": true,
@@ -1461,7 +1461,7 @@
                         "oql"
                     ]
                 },
-                "description": "List or search objects with an OQL query: joins, LIKE, comparisons, any condition. Returns id and friendlyname unless output_fields names more. Count with core_object_count, not by paging. core_class_schema gives the attribute codes. Dates use iTop's format, not RFC 3339.",
+                "description": "List or search objects with an OQL query: joins, LIKE, comparisons, any condition. Returns id and friendlyname unless output_fields names more. Count with core_object_count, not by paging. core_class_schema gives the attribute codes. Dates use iTop's format, not RFC 3339 (date-time 2026-09-16 14:30:00, date 2026-09-16).",
                 "annotations": {
                     "title": "Search Objects by OQL",
                     "readOnlyHint": true,
@@ -1515,7 +1515,7 @@
                         "fields"
                     ]
                 },
-                "description": "Update attributes of one object; omitted ones are left untouched. Only what the console form offers in the current state can be set: the state, and fields it locks, change with core_object_apply_stimulus. Read `overridden` as carefully as `changes`: a derived attribute is recomputed, so setting it changes nothing. Dates use iTop's format, not RFC 3339. To @mention in a case log, add {\"add_item\": {\"message\": \"<a data-object-class=\\\"Person\\\" data-object-key=\\\"12\\\">@Name</a>\", \"format\": \"html\"}} (class before key; each notifies; a refusal names the classes allowed and the limit).",
+                "description": "Update attributes of one object; omitted ones are left untouched. Only what the console form offers in the current state can be set: the state, and fields it locks, change with core_object_apply_stimulus. Read `overridden` as carefully as `changes`: a derived attribute is recomputed, so setting it changes nothing. Dates use iTop's format, not RFC 3339 (date-time 2026-09-16 14:30:00, date 2026-09-16). To @mention in a case log, add {\"add_item\": {\"message\": \"<a data-object-class=\\\"Person\\\" data-object-key=\\\"12\\\">@Name</a>\", \"format\": \"html\"}} (class before key; each notifies; a refusal names the classes allowed and the limit).",
                 "annotations": {
                     "title": "Update Object",
                     "readOnlyHint": false,

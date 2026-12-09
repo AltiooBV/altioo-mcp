@@ -14,8 +14,8 @@ require_once __DIR__.'/../bootstrap.php';
 
 /**
  * R28-2 (live review 2026-12-08): on a live install eight tools never matched their hash in tools-manifest.json,
- * because their descriptions added a date example and a mention sentence read from the instance. The manifest is
- * built without an iTop; a description built with one must be the same text, bar the one that is documented
+ * because the date examples were read from attribute classes the manifest's build has not loaded and the mention sentence
+ * was read from the instance. The manifest is built without an iTop; a description built with one must be the same text, bar the one that is documented
  * (core_object_apply_stimulus's transition labels, ADR 0028 Amendment 1).
  */
 class ToolDescriptionsStaticTest extends ItopDataTestCaseAlias

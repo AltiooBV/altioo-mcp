@@ -69,13 +69,13 @@ class ObjectUpdate extends AbstractMCPTool implements PortalAware
 	public function getDescription(): ?string
 	{
 		if (PortalMode::Current() !== null) {
-			return self::PORTAL_DESCRIPTION.' '.FilterDate::StaticHint(false);
+			return self::PORTAL_DESCRIPTION.' '.FilterDate::InstanceHint(false);
 		}
 
 		return 'Update attributes of one object; omitted ones are left untouched. '
 			.'Only what the console form offers in the current state can be set: the state, and fields it locks, change with core_object_apply_stimulus. '
 			.'Read `overridden` as carefully as `changes`: a derived attribute is recomputed, so setting it changes nothing.'
-			.' '.FilterDate::StaticHint(false).MentionPolicy::Hint();
+			.' '.FilterDate::InstanceHint(false).MentionPolicy::Hint();
 	}
 
 	/** What this tool is to a portal-mode connection, which has no class schema yet. */

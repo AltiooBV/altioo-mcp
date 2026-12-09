@@ -6,7 +6,7 @@
 
 **Context.** `tools-manifest.json` is what a client or gateway pins tool definitions against (OWASP MCP03), and its header says to
 compare a tool's hash with what a connection returns. On a stock console connection eight tools never matched: their descriptions
-added text read from the instance, the date examples of this iTop (`FilterDate::InstanceHint()`), the @mention sentence of the two
+added text that differed from what the manifest was built from: the date examples (`FilterDate::InstanceHint()`, which read nothing where no iTop is loaded), the @mention sentence of the two
 update tools, and the transition labels of `core_object_apply_stimulus` (ADR 0028, Amendment 1). A client that pins reports a rug pull on
 every install, or learns to ignore mismatches.
 
@@ -14,11 +14,13 @@ every install, or learns to ignore mismatches.
 `core_object_apply_stimulus`, whose list of the transitions the account may apply is the one description derived from the instance.
 That exception is named in `SECURITY.md` and in the manifest's header.
 
-- The descriptions say only that dates use iTop's format, not RFC 3339 (`FilterDate::StaticHint()`; a filter's refusal names the forms
-  it takes), and how to @mention, with a person as the example (`MentionPolicy::Hint()`: iTop's pattern wants the class before the key,
+- The descriptions say that dates use iTop's format, not RFC 3339, with the examples of iTop's internal storage format (`FilterDate::InstanceHint()`:
+  `AttributeDateTime::GetInternalFormat()` and `AttributeDate::GetInternalFormat()` return the constants `Y-m-d H:i:s` and `Y-m-d` on every instance,
+  and the example instant is fixed, so the text is the same everywhere; where those classes are not loaded, as when the manifest is built, the same
+  constants are used), and how to @mention, with a person as the example (`MentionPolicy::Hint()`: iTop's pattern wants the class before the key,
   and nothing else says so).
 - What the instance adds is not in a description: the classes a mention may name and the limit are in the refusal a write gets
-  (`MentionPolicy::Evaluate()`), which already named them. The date examples of this iTop were dropped. The server instructions are not
+  (`MentionPolicy::Evaluate()`), which already named them. The server instructions are not
   the place: they are cut to 2,000 characters for a client that truncates them, and a test holds that they say nothing about mentioning
   (PF-8).
 - Portal mode's descriptions differ from the console's as documented before, and carry no instance text either.

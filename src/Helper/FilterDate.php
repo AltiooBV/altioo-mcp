@@ -50,13 +50,25 @@ final class FilterDate
 	private const EXAMPLE_INSTANT = 1789569000; // 2026-09-16 14:30:00 UTC
 
 	/**
-	 * What a tool that takes or filters dates says about them, in its description: the same words on every instance,
-	 * so that the description matches its hash in tools-manifest.json (R28-2, ADR 0031). A filter's refusal names the
-	 * forms it takes.
+	 * iTop's internal storage formats, which `AttributeDateTime::GetInternalFormat()` and
+	 * `AttributeDate::GetInternalFormat()` return as constants on every instance (iTop 3.2 and 3.3). Used only where
+	 * those classes are not loaded, which is where the manifest is built, so that a description is the same text there
+	 * and on a connection (ADR 0031).
 	 */
-	public static function StaticHint(bool $bFilter): string
+	private const INTERNAL_DATE_TIME_FORMAT = 'Y-m-d H:i:s';
+	private const INTERNAL_DATE_FORMAT = 'Y-m-d';
+
+	/**
+	 * What a tool that takes or filters dates says about them, with the formats this iTop stores: read from the
+	 * attribute classes, which return constants, so the text is the same on every instance.
+	 */
+	public static function InstanceHint(bool $bFilter): string
 	{
-		return self::Hint($bFilter, null, null);
+		return self::Hint(
+			$bFilter,
+			self::internalFormatOf(AttributeDateTime::class) ?? self::INTERNAL_DATE_TIME_FORMAT,
+			self::internalFormatOf(AttributeDate::class) ?? self::INTERNAL_DATE_FORMAT
+		);
 	}
 
 	/**
