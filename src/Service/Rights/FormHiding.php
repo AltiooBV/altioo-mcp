@@ -187,20 +187,24 @@ final class FormHiding
 	 * join, and the same in every union branch and sub-query.
 	 *
 	 * @return array{php: array<string, array<int, string>>, nested: bool, too_many?: string} The attributes, by alias, that
-	 *         a condition reads on a class whose PHP decides what it hides, for the caller to ask of each object; `nested`
-	 *         when a sub-query reads one on a class it does not select, where no object can be asked; `too_many`, the class
-	 *         of a sub-query that matched more than {@see MostChecked()} such objects.
+	 *         a condition reads on a class whose PHP decides what it hides, for the caller to ask of each object (none for a
+	 *         union, whose branches are asked here); `nested` when a sub-query reads one on a class it does not select, where
+	 *         no object can be asked; `too_many`, the class of a sub-query, or of a union's branches, that matched more than
+	 *         {@see MostChecked()} such objects.
 	 */
 	public static function Guard(DBSearch|DBObjectSearch $oSearch): array
 	{
 		$aFound = ['php' => [], 'nested' => false];
 		if (method_exists($oSearch, 'GetSearches')) { // a union
+			$iLeft = self::MostChecked();
 			foreach ($oSearch->GetSearches() as $oBranch) {
 				$aBranch = self::Guard($oBranch);
-				$aFound['php'] = array_merge_recursive($aFound['php'], $aBranch['php']);
 				$aFound['nested'] = $aFound['nested'] || $aBranch['nested'];
 				if (isset($aBranch['too_many'])) {
 					$aFound['too_many'] = $aBranch['too_many'];
+				}
+				if ($aBranch['php'] !== [] && !$aFound['nested'] && !isset($aFound['too_many']) && !self::holdBranch($oBranch, $aBranch['php'], $iLeft)) {
+					$aFound['too_many'] = (string)$oBranch->GetClass();
 				}
 			}
 
@@ -318,6 +322,53 @@ final class FormHiding
 	}
 
 	/**
+	 * A union's branch that reads fields of a class whose PHP decides what it hides: its rows are asked here and the branch
+	 * is narrowed to the objects that pass. The caller cannot ask them: a union returns its rows under the first branch's
+	 * aliases, without the classes a branch joins, and no longer says which branch matched.
+	 *
+	 * @param array<string, array<int, string>> $aRead By alias, the fields the branch's conditions read.
+	 * @param int                               $iLeft How many rows this call may still ask, over all branches.
+	 *
+	 * @return bool False when the branch matched more than that.
+	 */
+	private static function holdBranch(DBObjectSearch $oBranch, array $aRead, int &$iLeft): bool
+	{
+		$sAlias = $oBranch->GetClassAlias();
+		$oWalked = $oBranch->DeepClone();
+		$oWalked->SetSelectedClasses(array_values(array_unique(array_merge([$sAlias], array_map('strval', array_keys($aRead))))));
+		$oSet = new \DBObjectSet($oWalked);
+		$iLeft -= $oSet->Count();
+		if ($iLeft < 0) {
+			return false;
+		}
+
+		$aIds = [];
+		while ($aRow = $oSet->FetchAssoc()) {
+			if (!($aRow[$sAlias] ?? null) instanceof DBObject) {
+				continue;
+			}
+			foreach ($aRead as $sRead => $aCodes) {
+				$oObject = $aRow[$sRead] ?? null;
+				foreach ($oObject instanceof DBObject ? array_unique($aCodes) : [] as $sAttCode) {
+					if (self::HiddenOn($oObject, $sAttCode)) {
+						continue 3;
+					}
+				}
+			}
+			$aIds[(int)$aRow[$sAlias]->GetKey()] = true;
+		}
+		$oBranch->AddConditionExpression(new BinaryExpression(new \FieldExpression('id', $sAlias), 'IN', self::ids(array_keys($aIds))));
+
+		return true;
+	}
+
+	/** @param array<int, int> $aIds */
+	private static function ids(array $aIds): \ListExpression
+	{
+		return new \ListExpression(array_map(static fn (int $iId): ScalarExpression => new ScalarExpression($iId), $aIds === [] ? [-1] : $aIds));
+	}
+
+	/**
 	 * A sub-query, guarded like the query. Where it reads a field of a class whose PHP decides what it hides, its objects
 	 * are asked one by one and it is replaced by the ids of those that show every field it read, as no query can ask
 	 * them; where that field is on another class of the sub-query, the call is refused (`nested`).
@@ -357,10 +408,10 @@ final class FormHiding
 					continue 2;
 				}
 			}
-			$aIds[] = new ScalarExpression((int)$oObject->GetKey());
+			$aIds[] = (int)$oObject->GetKey();
 		}
 
-		return new \ListExpression($aIds === [] ? [new ScalarExpression(-1)] : $aIds);
+		return self::ids($aIds);
 	}
 
 	/**

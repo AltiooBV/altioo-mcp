@@ -67,6 +67,8 @@ default * FormHidingTest::testAReadLeavesOutTheFieldWhereTheFormHidesIt
 default * FormHidingTest::testAFilterMatchesOnlyWhereTheFieldIsShown
 default * FormHidingTest::testAnOqlConditionAndAJoinMatchOnlyWhereTheFieldIsShown
 default * FormHidingTest::testACountAndAGroupReadTheHiddenValueAsEmpty
+default * FormHidingTest::testAParentClassIsGroupedByAFieldTheStatesOfItsChildrenHide
+default * FormHidingTest::testAUnionMatchesSortsAndGroupsOnlyWhereTheFieldIsShown
 default * FormHidingTest::testASortPutsWhereTheFieldIsHiddenLast
 default * FormHidingTest::testAFindByNameDoesNotMatchTheHiddenAgentsName
 default * FormHidingTest::testTheOperatorSetsHowManyObjectsOneCallChecks

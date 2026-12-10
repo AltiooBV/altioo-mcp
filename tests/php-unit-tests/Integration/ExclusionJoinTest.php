@@ -98,6 +98,7 @@ class ExclusionJoinTest extends ItopDataTestCaseAlias
 			'the class selected, with a condition' => ["SELECT Contact WHERE email LIKE 'zzz%'"],
 			'the class selected, from a join on a class with no excluded subclass' => ["SELECT c FROM Contact AS c JOIN Organization AS o ON c.org_id = o.id WHERE o.name LIKE 'zzz%'"],
 			'an organisation and its parent' => ["SELECT Organization AS o JOIN Organization AS p ON o.parent_id = p.id WHERE p.name LIKE 'zzz%'"],
+			'a union of classes with no excluded subclass' => ["SELECT Team AS t WHERE t.name LIKE 'zzz%' UNION SELECT Team AS u WHERE u.email LIKE 'zzz%'"],
 			'a sub-query on a class with no excluded subclass' => ["SELECT Contact AS c WHERE c.org_id IN (SELECT Organization AS o WHERE o.name LIKE 'zzz%')"],
 		];
 	}

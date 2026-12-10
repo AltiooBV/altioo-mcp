@@ -34,6 +34,7 @@ use AttributeExternalKey;
 use AttributeFinalClass;
 use AttributeInteger;
 use AttributeString;
+use BinaryExpression;
 use CMDBSource;
 use DBObjectSearch;
 use DBObjectSet;
@@ -569,29 +570,80 @@ class ObjectCount extends AbstractObjectSearch implements PortalAware
 			return self::groupsOfEach($sClass, $aAll['objects'], $aGroupBy, $fLabelOfKey, $aLabels);
 		}
 
+		// A field some state hides is grouped as empty there (doc/adr/0004, Amendment 3). That is asked in the search and not
+		// in the group: iTop takes no `id` in a group, and the states of a parent class's children are found by it. So each
+		// such field cuts the search in two, the rows with a value to show and the rows with none, which share no group.
 		$sAlias = $oSearch->GetClassAlias();
-		$aExpr = [];
-		foreach ($aGroupBy as $i => $sAttCode) {
-			// Grouped as empty where the object's form hides it (doc/adr/0004, Amendment 3).
+		$aParts = [['search' => $oSearch, 'empty' => []]];
+		foreach ($aGroupBy as $sAttCode) {
 			$sShown = FormHiding::StateCondition($sClass, $sAlias, $sAttCode);
-			$oField = new FieldExpression($sAttCode, $sAlias);
-			$aExpr['g'.$i] = $sShown === null ? $oField : new FunctionExpression('IF', [Expression::FromOQL($sShown), $oField, new ScalarExpression(null)]);
+			if ($sShown === null) {
+				continue;
+			}
+			$aCut = [];
+			foreach ($aParts as $aPart) {
+				foreach ([0, 1] as $iEmpty) {
+					$oPart = $aPart['search']->DeepClone();
+					$oValue = new FunctionExpression('IF', [Expression::FromOQL($sShown), new FieldExpression($sAttCode, $sAlias), new ScalarExpression(null)]);
+					$oPart->AddConditionExpression(new BinaryExpression(new FunctionExpression('ISNULL', [$oValue]), '=', new ScalarExpression($iEmpty)));
+					$aCut[] = ['search' => $oPart, 'empty' => array_merge($aPart['empty'], $iEmpty === 1 ? [$sAttCode] : [])];
+				}
+			}
+			$aParts = $aCut;
 		}
-		$sSql = $oSearch->MakeGroupByQuery([], $aExpr, false, [], ['_itop_count_' => false], self::MAX_GROUPS + 1);
-		$oResult = CMDBSource::Query($sSql);
+
+		$aRows = [];
+		foreach ($aParts as $aPart) {
+			$aRows = array_merge($aRows, self::rowsOf($aPart['search'], $sAlias, array_values(array_diff($aGroupBy, $aPart['empty']))));
+		}
+		usort($aRows, static fn (array $a, array $b): int => $b['count'] <=> $a['count']);
+
+		// Cut before the labels are asked for: a label is a read of the object it names.
 		$aGroups = [];
-		while ($aRow = $oResult->fetch_assoc()) {
+		foreach (array_slice($aRows, 0, self::MAX_GROUPS + 1) as $aRow) {
 			$aValue = [];
 			$aLabel = [];
-			foreach ($aGroupBy as $i => $sAttCode) {
-				$mValue = $aRow['g'.$i];
+			foreach ($aGroupBy as $sAttCode) {
+				$mValue = $aRow['values'][$sAttCode] ?? null;
 				$aValue[$sAttCode] = self::plain(MetaModel::GetAttributeDef($sClass, $sAttCode), $mValue);
 				$aLabel[$sAttCode] = self::labelOf($sClass, $sAttCode, $mValue, $fLabelOfKey, $aLabels);
 			}
-			$aGroups[] = ['value' => $aValue, 'label' => $aLabel, 'count' => (int)$aRow['_itop_count_']];
+			$aGroups[] = ['value' => $aValue, 'label' => $aLabel, 'count' => $aRow['count']];
 		}
 
 		return $aGroups;
+	}
+
+	/**
+	 * The database's own groups of a search, largest first, at most one more than an answer carries; with nothing to
+	 * group by, all its rows as one.
+	 *
+	 * @param array<int, string> $aGroupBy
+	 *
+	 * @return array<int, array{values: array<string, mixed>, count: int}>
+	 */
+	private static function rowsOf(DBSearch|DBObjectSearch $oSearch, string $sAlias, array $aGroupBy): array
+	{
+		if ($aGroupBy === []) {
+			$iCount = (new DBObjectSet($oSearch))->Count();
+
+			return $iCount === 0 ? [] : [['values' => [], 'count' => $iCount]];
+		}
+		$aExpr = [];
+		foreach ($aGroupBy as $i => $sAttCode) {
+			$aExpr['g'.$i] = new FieldExpression($sAttCode, $sAlias);
+		}
+		$oResult = CMDBSource::Query($oSearch->MakeGroupByQuery([], $aExpr, false, [], ['_itop_count_' => false], self::MAX_GROUPS + 1));
+		$aRows = [];
+		while ($aRow = $oResult->fetch_assoc()) {
+			$aValues = [];
+			foreach ($aGroupBy as $i => $sAttCode) {
+				$aValues[$sAttCode] = $aRow['g'.$i];
+			}
+			$aRows[] = ['values' => $aValues, 'count' => (int)$aRow['_itop_count_']];
+		}
+
+		return $aRows;
 	}
 
 	/**
