@@ -187,10 +187,10 @@ top rank, `Helper`, `Model` and `Exception` the bottom one):
 | `Core` | The core tools, resources, resource templates and prompts, and `ServerInstructions` |
 | `Service\Portal` | The portal: `PortalPolicy` and what it is compiled from (with `PortalLists`, the columns it lists), `PortalAccess` (the portal's `ObjectAccess`, which also decides the rows of a link set), the description and the rows a list is built from |
 | `Service\Write` | Turning a caller's fields into a checked write: `DryRun`, `WritePlan`, `WriteValues`, `DeletionCascade`, `WriteOutcome` and the rules a value must pass (`EditPolicy`, `MentionPolicy`, `FormulaPolicy`, `ExternalKeyPolicy`, `UnservedColumns`, `RowChecks`) |
-| `Service\Access` | The question every tool asks of an object: may this caller see it, change it? `ObjectAccess` answers by the console's rules; `DocumentFetch` is the rights half of reading a document |
+| `Service\Access` | The question every tool asks of an object: may this caller see it, change it? `ObjectAccess` answers by the console's rules; `DocumentFetch` is the rights half of reading a document, and `AllowedValues` the objects a key accepts |
 | `Service\Read` | Reading objects out: `ObjectQuery`, `ObjectSerializer` (with `ObjectGrades`, `UntrustedMarker`, `OutputFields`, `ValueCeilings` and `LinkedRows`, where a link set asks which of its rows the mode shows), `ObjectHistory`, `DocumentAccess`, `CurrentUserReader`, and the datamodel description (`DatamodelReader`, `ClassCatalog`, `AttributeDescription`, `AttributeFormat`) |
-| `Service\Rights` | The rules everything above asks: `TokenScopes`, `AccessPolicy`, `ServedAccess`, `ExclusionPolicy` (with `ExclusionSettings` and `ExclusionSearches`), `SecretPolicy`, the barrier on access-granting classes (`AccessGrants` and its parts) and the grading of a class's rights |
-| `Service\Audit` | The audit trail: `AuditRetention`, `ChangeSummary`, `ReadSummary` |
+| `Service\Rights` | The rules everything above asks: `TokenScopes`, `AccessPolicy`, `ServedAccess`, `ExclusionPolicy` (with `ExclusionSettings` and `ExclusionSearches`), `SecretPolicy`, `FormHiding` (what an object's own form hides), the barrier on access-granting classes (`AccessGrants` and its parts) and the grading of a class's rights |
+| `Service\Audit` | The audit trail: `AuditRetention`, `ChangeSummary`, `ReadSummary`, `WriteSummary` (what a tool says it committed) and `AttemptSummary` (what a refused write was aimed at) |
 | `Helper`, `Model`, `Exception` | Small stateless utilities and per-request facts (`Settings` and its catalogue `SettingNames`, `MCPLog`, `PortalMode`, `ObjectId`, `MCPHttp`), the value object `MCPResult`, and the exceptions |
 | `Api` | What a pack extends or calls: the abstract elements, `iMCPServiceProvider`, `MCPRegistry`, `MCPExtensionCollector`, `ToolOutput`, `ResourceOutput`, `ToolRefusal`, `ResourceRefusal`, `ChangeTracking`, `MCPModule` and `Testing\ElementContract`; the classes beside it that a pack may call are on the `@api` surface below. iTop has no equivalent folder |
 
@@ -269,7 +269,7 @@ succeeds.
 
 ## Troubleshooting: where a request stops
 
-Four flowcharts for whoever has a client reporting an error and has to find which step said it.
+Five flowcharts for whoever has a client reporting an error and has to find which step said it.
 Each stop is a red box with a number; the table under the diagram gives, for that number, what the
 client sees, the class and method that produced it, and what the operator finds in `log/error.log`.
 The order of the gates is `Controller\MCPController::GATES` and the reason for it is on
@@ -709,6 +709,15 @@ as the portal's own form does; the answer says so with `links_kept`, generically
 row exists. `changes` and `applied` are filtered by what the portal shows
 (`PortalAccess::KeepHiddenLinks`, `PortalAccess::Disclosed`, `WriteOutcome::LinksKept`).
 
+**What `changes` leaves out, in both modes.** An excluded attribute, and a field the object's own form hides
+([ADR 0004](adr/0004-writes-follow-the-console-form.md), Amendment 5). For a transition, hidden is asked of the state it
+leads to, so the agent `ev_assign` sets is shown. A field the account may not read is still named, as `*****`: the write
+touches it, and whoever approves the dry run should know (`WriteOutcome::Changes`, `FormHiding::HiddenAfter`).
+
+**The choices at the end of a refusal.** A write refused over a key that is empty or holds a value it does not accept
+ends with the first ten objects the key accepts. Nothing is added where `core_object_allowed_values` would
+not answer for that field: [diagram 5](#5-core_object_allowed_values-why-is-there-no-list) (`AllowedValues::ChoicesFor`).
+
 **Where the change is attributed.** `ChangeTracking::ForRequest` (called from `MCPService::run`,
 before anything can write) and `ChangeTracking::Explain` (called by each tool just before it
 writes) both end in `ChangeTracking::apply`, which sets the origin to `custom-extension` and the
@@ -836,6 +845,64 @@ A column of a row is missing for the same kind of reason: the list shows the bri
 the excluded attributes, minus those the account may not read or the row's own form hides, with a secret masked; a link-set
 column shows only the rows the portal shows (`ObjectSerializer::Serialize` and `LinkedRows::Of`, as diagram 2).
 
+### 5. `core_object_allowed_values`: why is there no list?
+
+The objects one external key accepts for one object
+([ADR 0027](adr/0027-the-objects-a-key-accepts-are-a-tool-and-a-refusal-says-them.md)), in both modes. The object is
+built in memory and never saved.
+
+```mermaid
+flowchart TD
+  inv(["tools/call core_object_allowed_values<br/>class, attribute, id, values, stimulus, contains"])
+  arg{"arguments<br/>a stimulus needs an id"}
+  ref{"AllowedValues::Refusal<br/>class, key and target class served and readable,<br/>nothing excluded in the key's filter?"}
+  obj{"objectInMemory<br/>the object readable, or a new one prepared,<br/>the stimulus possible and allowed?"}
+  form{"RefusalToApply, RefusalToSet<br/>portal mode only: a field its form<br/>lets the user set?"}
+  vals{"values given<br/>could a write set them?"}
+  hid{"AllowedValues::HiddenRefusal<br/>a stored object: does its form, or the stimulus's,<br/>show the key and each field the filter reads?"}
+  rows["AllowedValues::Choices<br/>the datamodel's filter for this object;<br/>console: each row read again,<br/>portal: within the read scope"]
+  out(["200: values, more, limit<br/>possibly empty"])
+
+  a1["A1: arguments"]:::stop
+  a2["A2: class or attribute"]:::stop
+  a3["A3: object or stimulus"]:::stop
+  a4["A4: portal form"]:::stop
+  a5["A5: values refused"]:::stop
+  a6["A6: hidden on this object"]:::stop
+  a7["A7: cannot be listed"]:::stop
+
+  inv --> arg
+  arg -- refused --> a1
+  arg --> ref
+  ref -- no --> a2
+  ref -- yes --> obj
+  obj -- no --> a3
+  obj -- yes --> form
+  form -- no --> a4
+  form -- yes --> vals
+  vals -- no --> a5
+  vals -- yes --> hid
+  hid -- no --> a6
+  hid -- yes --> rows
+  rows -- "iTop cannot run the filter" --> a7
+  rows --> out
+
+  classDef stop fill:#fde8e8,stroke:#b42318,color:#7a1a12
+```
+
+| # | The client sees | Step | Produced by |
+|---|---|---|---|
+| A1 | *Missing class or attribute argument.* · *Invalid ID 'n'.* · *Invalid limit. …* · *A stimulus is applied to an existing object: pass its id.* · *action and from_id prepare a new object: leave them out when id names one.* (asked after A2) | arguments | `ObjectAllowedValues::execute` |
+| A2 | The class sentence of S1, for the class or the one the key points at · S2 for the change log · *Unknown attribute 'f' on class 'C'.* for a code the class lacks, one excluded or unreadable, and a key whose target or filter names something excluded · *'f' is not an external key, so it has no objects to choose from. …* · *The objects of this key are not named here, so they cannot be searched by name.* (`contains`) | the key, before any object | `AllowedValues::Refusal` |
+| A3 | *Object X::id not found.* (S4) · *Invalid stimulus 's' on C::id in state 'st'.* · *Access denied: cannot apply stimulus …* · *Class 'C' is abstract: name the class of the object to create.* · in portal mode the create action's refusals, W20 | the object | `ObjectAllowedValues::objectInMemory` |
+| A4 | *'f' is not a field the portal's … form lets you set. Fields you may set: …* (W12) | portal form | `PortalAccess::RefusalToApply`, `RefusalToSet` |
+| A5 | *The fields given cannot be set on this object, so the list cannot be asked for them: …*, with the issues of W16 | `values` | `WriteValues::Validated`, `EditPolicy::RefusalsForExternalKeys`, `ObjectAccess::RefusalsForReach` |
+| A6 | *The objects 'f' accepts are not listed for this C as it stands: its form does not show the field, or one the list follows. Pass the stimulus whose form asks for it: …* A new request's agents are its team's members, so the list would tell the team its form hides; with `ev_assign` it is given. The same words whatever the object holds. A new object, and a field the caller gave in `values`, are not asked | after the object is built ([ADR 0004](adr/0004-writes-follow-the-console-form.md), Amendment 5) | `AllowedValues::HiddenRefusal` → `FormHiding::HiddenFromForm` |
+| A7 | *The objects 'f' accepts cannot be listed for this object.* (from A2's step, *… cannot be listed here.*) | the datamodel's filter | `ObjectAllowedValues::execute`, `AllowedValues::Refusal` |
+
+**An empty `values` is an answer, not a refusal:** no object this account may read matches the key's filter for this object,
+often because a field the filter follows is empty.
+
 ## What it leaves out
 
 - **Components** — the classes inside a folder. The code under `src/` is the reference; the
@@ -861,8 +928,8 @@ from Altioo MCP that leaves the iTop boundary is the one change that would make 
 privacy section false**, so a pull request adding one fixes both, and says so in its
 description.
 
-**The four flowcharts under "Troubleshooting: where a request stops" name classes, methods, settings
+**The five flowcharts under "Troubleshooting: where a request stops" name classes, methods, settings
 and the text a client reads.** Change them in the same pull request as a rename, a new or reordered
-gate, a new refusal or a reworded message in any class they cite, a new check in `ObjectGet`, the write tools or `PortalList`, and a new refusal text in `ClassRefusal`, `AccessGrantRefusals` or `EditPolicy`.
+gate, a new refusal or a reworded message in any class they cite, a new check in `ObjectGet`, the write tools, `PortalList` or `ObjectAllowedValues`, and a new refusal text in `ClassRefusal`, `AccessGrantRefusals` or `EditPolicy`.
 The names are not read by a test: `grep` each one against `src/` when you touch the section, and the
 SDK's own texts (rows R15 to R17 and R19) against `vendor/mcp/sdk` after `composer update mcp/sdk`.

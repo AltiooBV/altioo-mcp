@@ -364,6 +364,13 @@ such a field allows a single value it is filled in, as the console preselects it
 empty is not asked for. `core_class_schema` marks them `mandatoryOnCreate`, and
 `required_only=true` lists what a create needs. REST `core/create` asks for none of this.
 
+A read follows that form as well (the same record, Amendments 3 and 5). **A field the object's own form hides is
+absent from that object**, in both modes: a stock user request shows no team or agent while it is `new`, and no
+solution before it is resolved. A filter, a sort, a count or a find by name treats the hidden value as "none", so
+`agent_id = 0` finds the new requests whatever agent they hold. This is narrower than iTop's lists, exports and REST,
+which show those fields. `core_object_history` is the exception: it follows the console's activity panel, which shows
+such changes; in portal mode it still gives only the fields the portal's view form shows.
+
 `bulkCreate` is the one key iTop does not answer. There is no `UR_ACTION_BULK_CREATE`, so
 `core_object_bulk_create` is gated on `UR_ACTION_CREATE` and `UR_ACTION_BULK_MODIFY` together
 and the block reports the stricter of the two. The other two bulk tools pair with the rights
