@@ -153,6 +153,15 @@ calls them. Read the tags rather than this table: the tags are what a test enfor
   account may not read) as it refuses a name the class does not have: a condition on a value the read withholds reads it
   one prefix at a time. A search by name through `ExclusionSearches::AddFullText()` passes it as the third argument;
   the two-argument call leaves out only what is excluded. Extending `AbstractObjectSearch` does the filter and sort half.
+- **Keys a write sets.** A tool that writes an external key asks `ExclusionPolicy::RefusalToSetKeys($sClass, array_keys($aValues))`
+  (or `RefusalToSetKey()` for one) before it looks at any value or object, and throws what it returns: a key whose accepted values
+  follow what the operator excluded is refused whatever the value, so that accepting or refusing one tells nothing about data this
+  channel never serves ([ADR 0012](adr/0012-this-channel-can-exclude-classes-and-attributes.md), Amendment 6).
+- **A transition.** A tool that applies a stimulus asks `ExclusionPolicy::RefusalToTransition($sClass, $sStimulus, $sTargetState, $sOriginState)`
+  before it reads the object, and then `ObjectAccess::Current()->MandatoryForStimulus($oObject, $sStimulus, $aAmong)` for the fields
+  this mode asks the caller to have filled; a transition into a state that makes an excluded attribute mandatory is refused for every
+  object, and portal mode asks only for what the portal's transition form lets the user set
+  ([ADR 0004](adr/0004-writes-follow-the-console-form.md), Amendment 2).
 - **Access-granting classes and the change log.** A write asks `AccessGrants::RefusalFor()` and
   `ChangeLogReservation::IsReserved()`, as every core write does.
 - **Attachments.** A write tool that takes a class from the caller refuses `AttachmentReservation::IsReserved($sClass)`,
