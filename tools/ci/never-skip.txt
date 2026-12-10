@@ -104,3 +104,9 @@ default * LinkRowGuardTest::testTheHintSaysWhatEachListTakes
 default * LinkRowGuardTest::testHowToAttachDoesNotNameAnExcludedKey
 default * RolledBackCreateTest::testACreateThatWasRolledBackIsNotAnsweredAsOne
 default * PortalLinkRowsTest::testAListSentBackKeepsTheColumnsThePortalDoesNotShow
+
+# What a key's list and a write's changes may not tell of a hidden field (ADR 0004, Amendment 5).
+default * ObjectAllowedValuesTest::testAKeyTheFormHidesIsNotListedWhateverTheHiddenTeam
+default * FormHidingTest::testTheChangesOfACreateLeaveOutWhatTheFormHides
+default * FormHidingTest::testTheChangesOfATransitionShowWhatItsTargetStateShows
+default * ObjectAllowedValuesTest::testAKeyWhoseFilterReadsTheObjectsOwnIdIsListed

@@ -310,6 +310,16 @@ The decision, in both modes, on a dry run and a real write:
 - **The values of each row added or changed are checked before the write**, as iTop checks them when it writes the row, and the refusal
   names the list, the row and the column. A rule of the row's own class is still asked only by the write, since it may
   read an object that a create has not stored yet.
+- **The objects a key accepts are not listed where the list would tell a hidden field** (Guy Couronne, 2026-12-10, "Yes, fix
+  both", on the check of the code against this record: R37-1, R37-2). A request's agents are its team's members, so the
+  list told the team a new request does not show. `core_object_allowed_values`, and the list in a refusal, answer for a
+  stored object only where its form, or the form of the stimulus named, shows the key and each field the key's filter
+  reads from the object (`AllowedValues::HiddenRefusal()`), in one sentence whatever the object holds. A field the caller
+  gave is theirs. With `ev_assign` the list is given, as that form shows the team. The filter itself is still not rewritten.
+- **`changes` leaves a hidden field out**, where it named each one as masked (some thirty on a new request). For a
+  transition, hidden is asked of the state it leads to, so the agent being assigned is in it. A field the account may not
+  read is still named and masked: the write does touch it, and whoever approves the dry run should know.
 
-Enforced by: `ConditionRoutesContractTest` (unit suite), `LinkRowGuardTest`, `RolledBackCreateTest` and `PortalLinkRowsTest`
+Enforced by: `ConditionRoutesContractTest`, `AllowedValuesContractTest` and `WriteToolContractTest` (unit suite),
+`LinkRowGuardTest`, `RolledBackCreateTest`, `PortalLinkRowsTest`, `ObjectAllowedValuesTest` and `FormHidingTest`
 (integration suite, on the list of tests that may not skip).

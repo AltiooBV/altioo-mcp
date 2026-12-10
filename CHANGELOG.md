@@ -421,6 +421,9 @@ entry itself, not left to be inferred from it.
   criteria matched by such a field. A row that sends a column its stored object does not show is now refused whatever the value, and a key's search reads a hidden
   field as "none". A team's `tickets_list` leaves out the requests whose form does not show their team yet. This completes [the entry on hidden fields](#u-form-hidden);
   earlier versions serve those fields on a read. For packs: `ObjectAccess::ServedRowColumns()` is new.
+  `core_object_allowed_values` (new in this release) does not list what a key accepts where the object's form hides the key or a field the list follows, since the agents
+  offered told the team of a new request: pass the `stimulus` whose form asks for it (`ev_assign`). A write's `changes` and `defaulted` leave hidden
+  fields out, where a create named each one as `*****`, and a transition's `changes` show the agent it assigns (R37-1, R37-2).
 
 - <a id="u-form-hidden"></a>**A field the object's own form hides was served and matched on that object** (ADR 0004,
   Amendment 3, decided 2026-12-10). The console's details page leaves out what an object's lifecycle state or its class's

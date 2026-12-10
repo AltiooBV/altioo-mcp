@@ -14,6 +14,7 @@ use Altioo\iTop\Extension\MCP\Core\Tools\ObjectAllowedValues;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectApplyStimulus;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectCreate;
 use Altioo\iTop\Extension\MCP\Service\Access\AllowedValues;
+use Altioo\iTop\Extension\MCP\Service\Access\ObjectAccess;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionSettings;
 use Altioo\iTop\Extension\MCP\Test\Support\ItopDataTestCaseAlias;
@@ -108,7 +109,7 @@ class ObjectAllowedValuesTest extends ItopDataTestCaseAlias
 
 	public function testAnExistingTicketOffersItsTeamsMembersAndNamesTheirClass(): void
 	{
-		$aAnswer = $this->ask(['class' => 'UserRequest', 'attribute' => 'agent_id', 'id' => $this->iTicket]);
+		$aAnswer = $this->ask(['class' => 'UserRequest', 'attribute' => 'agent_id', 'id' => $this->iTicket, 'stimulus' => 'ev_assign']);
 
 		$this->assertSame('Person', $aAnswer['targetClass']);
 		$this->assertSame(2, $aAnswer['total']);
@@ -116,6 +117,50 @@ class ObjectAllowedValuesTest extends ItopDataTestCaseAlias
 		$this->assertContains($this->iAlder, array_column($aAnswer['values'], 'id'));
 		$this->assertNotContains($this->iOutsider, array_column($aAnswer['values'], 'id'));
 		$this->assertSame('Alder Member'.$this->sSuffix, $aAnswer['values'][0]['friendlyname']);
+	}
+
+	/**
+	 * A new request hides its team and its agent, and the agents are the team's: the list told which team it holds, also
+	 * to an account that may not assign it (doc/adr/0004, Amendment 5; R37-1).
+	 */
+	public function testAKeyTheFormHidesIsNotListedWhateverTheHiddenTeam(): void
+	{
+		$iOther = (int)$this->CreateUserRequest(2, ['org_id' => $this->iOrg, 'team_id' => $this->iEmptyTeam])->GetKey();
+		$iNone = (int)$this->CreateUserRequest(3, ['org_id' => $this->iOrg])->GetKey();
+		$aRefusals = [];
+		foreach ([$this->iTicket, $iOther, $iNone] as $iTicket) {
+			$aRefusals[] = $this->refusalOf(fn () => ObjectAllowedValues::execute('UserRequest', 'agent_id', $iTicket));
+		}
+		$this->assertCount(1, array_unique($aRefusals), 'the same words whatever the request holds');
+		$this->assertStringContainsString('stimulus', $aRefusals[0], 'it says how to ask');
+		$this->assertStringNotContainsString('Alder', $aRefusals[0]);
+
+		$oTicket = MetaModel::GetObject('UserRequest', $this->iTicket);
+		$oTicket->Set('agent_id', $this->iOutsider);
+		$this->assertSame('', AllowedValues::ChoicesFor(ObjectAccess::Current(), $oTicket, ['agent_id']), 'nor does a refusal list them');
+	}
+
+	public function testAnAssignedTicketStillListsItsTeamsMembers(): void
+	{
+		\CMDBSource::Query('UPDATE '.MetaModel::DBGetTable('UserRequest')." SET status = 'assigned' WHERE id = {$this->iTicket}");
+
+		$this->assertSame(2, $this->ask(['class' => 'UserRequest', 'attribute' => 'agent_id', 'id' => $this->iTicket])['total'], 'its form shows both fields');
+	}
+
+	/** The filter of a parent leaves out the object itself by its `id`, which is no attribute and was answered as unknown (R37-3). */
+	public function testAKeyWhoseFilterReadsTheObjectsOwnIdIsListed(): void
+	{
+		$sFilter = (string)MetaModel::GetAttributeDef('UserRequest', 'parent_request_id')->GetValuesDef()->GetFilterExpression();
+		$this->assertStringContainsString(':this->id', $sFilter, 'the stock filter');
+		$oOther = $this->CreateUserRequest(4, ['org_id' => $this->iOrg]);
+		$iOther = (int)$oOther->GetKey();
+		$sRef = (string)$oOther->GetRawName();
+		$sOwnRef = (string)MetaModel::GetObject('UserRequest', $this->iTicket)->GetRawName();
+
+		$fIds = fn (array $aArgs): array => array_column($this->ask(['class' => 'UserRequest', 'attribute' => 'parent_request_id'] + $aArgs)['values'], 'id');
+		$this->assertSame([$iOther], $fIds(['id' => $this->iTicket, 'contains' => $sRef]), 'another request');
+		$this->assertSame([], $fIds(['id' => $this->iTicket, 'contains' => $sOwnRef]), 'not the request itself');
+		$this->assertSame([$iOther], $fIds(['values' => ['org_id' => $this->iOrg], 'contains' => $sRef]), 'for a request being created too');
 	}
 
 	public function testANewTicketIsAskedByTheFieldsGiven(): void
@@ -150,9 +195,9 @@ class ObjectAllowedValuesTest extends ItopDataTestCaseAlias
 
 	public function testContainsAndLimit(): void
 	{
-		$this->assertSame(1, $this->ask(['class' => 'UserRequest', 'attribute' => 'agent_id', 'id' => $this->iTicket, 'contains' => 'birch'])['total']);
+		$this->assertSame(1, $this->ask(['class' => 'UserRequest', 'attribute' => 'agent_id', 'id' => $this->iTicket, 'stimulus' => 'ev_assign', 'contains' => 'birch'])['total']);
 
-		$aAnswer = $this->ask(['class' => 'UserRequest', 'attribute' => 'agent_id', 'id' => $this->iTicket, 'limit' => 1]);
+		$aAnswer = $this->ask(['class' => 'UserRequest', 'attribute' => 'agent_id', 'id' => $this->iTicket, 'stimulus' => 'ev_assign', 'limit' => 1]);
 		$this->assertSame(1, $aAnswer['total']);
 		$this->assertTrue($aAnswer['more']);
 	}

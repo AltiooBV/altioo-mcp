@@ -16,6 +16,7 @@ use Altioo\iTop\Extension\MCP\Service\Read\UntrustedMarker;
 use Altioo\iTop\Extension\MCP\Service\Rights\ChangeLogReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionSearches;
+use Altioo\iTop\Extension\MCP\Service\Rights\FormHiding;
 use Altioo\iTop\Extension\MCP\Service\Rights\ServedAccess;
 use AttributeExternalKey;
 use BinaryExpression;
@@ -33,7 +34,7 @@ use ValueSetObjects;
  * The objects iTop offers for an external key of one object (doc/adr/0027): the datamodel's own value set, bound to the
  * object, cut to what this request's access lets the caller read, and what the write tools say of it when they refuse a key.
  *
- * Three questions, and the first is a check, so it is taught to the contract tests by name (doc/adr/0014, second rule):
+ * Four questions, and the first two are checks, so they are taught to the contract tests by name (doc/adr/0014, second rule):
  * {@see Refusal()} is what `core_object_allowed_values` asks in its own source before it answers and what
  * {@see ChoicesFor()} asks before a refusal lists anything, so a list in a refusal can never be longer than the tool's.
  * `AllowedValuesContractTest` pins its body.
@@ -41,6 +42,7 @@ use ValueSetObjects;
  * - {@see Refusal()}: may this account ask for the objects of this key at all - the class, the attribute, the class the
  *   key points at, what the operator excluded among everything the datamodel's filter names (ADR 0012), and nothing
  *   else of the filter (ADR 0023, Amendment 1).
+ * - {@see HiddenRefusal()}: may it be told them for this object, whose form may hide the key or what the filter reads.
  * - {@see Choices()}: the rows. iTop's value set may allow all data, which skips the account's rights, so each row is
  *   read again as a direct read of it would be; in portal mode the filter is intersected with the portal's scope, with
  *   AllowAllData when the scope allows it, as the portal's own picker does ({@see ObjectAccess::Bounded()}).
@@ -132,6 +134,9 @@ final class AllowedValues
 		// A field of the object that the filter binds (`:this->team_id`) and the operator excluded leaves nothing to compute from.
 		if (preg_match_all('/:this->([A-Za-z0-9_]+)/', $sFilterOql, $aBound) > 0) {
 			foreach ($aBound[1] as $sBound) {
+				if ($sBound === 'id') {
+					continue; // the object's own key, no attribute: a parent's filter leaves out the object itself (R37-3)
+				}
 				if (!MetaModel::IsValidAttCode($sClass, $sBound) || ExclusionPolicy::ExcludesAttribute($sClass, $sBound)) {
 					return $sUnknown;
 				}
@@ -152,6 +157,36 @@ final class AllowedValues
 		}
 
 		return null;
+	}
+
+	/**
+	 * Why the objects of $sAttCode are not listed for this stored object, or null when they are: its form hides the key, or
+	 * a field the datamodel's filter reads from it (`:this->team_id`), and the form of $sStimulus does not ask for it. The
+	 * agents offered are the team's members, so the list told the team a new request does not show (doc/adr/0004,
+	 * Amendment 5; R37-1). One sentence whatever the object holds. A field the caller gave is theirs, and so is a new object.
+	 */
+	public static function HiddenRefusal(DBObject $oObject, string $sAttCode, string $sStimulus = ''): ?string
+	{
+		if ($oObject->IsNew()) {
+			return null;
+		}
+		$sClass = get_class($oObject);
+		$aRead = [];
+		preg_match_all('/:this->([A-Za-z0-9_]+)/', (string)MetaModel::GetAttributeDef($sClass, $sAttCode)->GetValuesDef()->GetFilterExpression(), $aRead);
+		$aGiven = $oObject->ListChanges();
+		foreach (array_unique($aRead[1]) as $sRead) {
+			if (MetaModel::IsValidAttCode($sClass, $sRead) && !array_key_exists($sRead, $aGiven) && FormHiding::HiddenFromForm($oObject, $sRead, $sStimulus)) {
+				return self::notShown($sClass, $sAttCode);
+			}
+		}
+		// The key itself only has to be offered: a list says nothing of what it holds.
+		return FormHiding::HiddenFromForm($oObject, $sAttCode, $sStimulus, true) ? self::notShown($sClass, $sAttCode) : null;
+	}
+
+	private static function notShown(string $sClass, string $sAttCode): string
+	{
+		return "The objects '{$sAttCode}' accepts are not listed for this {$sClass} as it stands: its form does not show the field, or one the list follows. "
+			.'Pass the stimulus whose form asks for it: core_class_schema says what each one asks for.';
 	}
 
 	/**
@@ -289,7 +324,7 @@ final class AllowedValues
 		$bListing = self::$iListed < self::REFUSALS_LISTED;
 		foreach (array_slice(array_values(array_unique($aAttCodes)), 0, 3) as $sAttCode) {
 			try {
-				if (self::Refusal($sClass, $sAttCode) !== null) {
+				if (self::Refusal($sClass, $sAttCode) !== null || self::HiddenRefusal($oObject, $sAttCode, $sStimulus) !== null) {
 					continue;
 				}
 				if (PortalMode::Current() !== null && $oAccess->RefusalToSet($oObject, [$sAttCode => null], $sStimulus) !== null) {
