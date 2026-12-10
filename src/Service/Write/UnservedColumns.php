@@ -96,7 +96,7 @@ final class UnservedColumns
 		foreach (is_array($mSent) ? array_values($mSent) : [] as $iSent => $mRow) {
 			$aRow = $mRow instanceof \stdClass ? get_object_vars($mRow) : (array)$mRow;
 			// MakeValue() makes no link of a row that points at nothing.
-			if ($sToRemote === null || !empty($aRow[$sToRemote])) {
+			if ($sToRemote === null || (int)($aRow[$sToRemote] ?? 0) !== 0) {
 				$aSent[] = ['at' => $iSent + 1, 'codes' => array_map('strval', array_keys($aRow))];
 			}
 		}
@@ -150,7 +150,8 @@ final class UnservedColumns
 	 * Why a set that allows several links to one object may not be written with these differences, or null when it may.
 	 *
 	 * iTop knows such a link only by its whole row, so an edited row is a new link and the stored one is deleted, with the
-	 * columns the caller was never shown (R35-5). Asked of which columns those are, never of what they hold.
+	 * columns the caller was never shown (R35-5). Asked of which columns those are, never of what they hold. Nor may a
+	 * stored link give way to one that is empty where it holds something: a device sent as its id alone lost its ports (R39-3).
 	 *
 	 * @param array<int|string, DBObject> $aAdded   As DBObjectSetComparator::GetDifferences() answers.
 	 * @param array<int|string, DBObject> $aRemoved As the same.
@@ -164,22 +165,45 @@ final class UnservedColumns
 		$sToRemote = $oAttDef->GetExtKeyToRemote();
 		$aAgain = [];
 		foreach ($aAdded as $oLink) {
-			$aAgain[(int)$oLink->Get($sToRemote)] = true;
+			$aAgain[(int)$oLink->Get($sToRemote)][] = $oLink;
 		}
 		$aServedRows = ObjectAccess::Current()->ServedRowColumns($oObject, $oAttDef->GetCode());
 		foreach ($aRemoved as $oLink) {
-			if (isset($aAgain[(int)$oLink->Get($sToRemote)]) && self::unservedOn($oLink, $oAttDef, $aServedRows[(int)$oLink->GetKey()] ?? null) !== []) {
-				$sLinkClass = $oAttDef->GetLinkedClass();
-
+			$aNew = $aAgain[(int)$oLink->Get($sToRemote)] ?? [];
+			if ($aNew === []) {
+				continue;
+			}
+			$sLinkClass = $oAttDef->GetLinkedClass();
+			if (self::unservedOn($oLink, $oAttDef, $aServedRows[(int)$oLink->GetKey()] ?? null) !== []) {
 				return "Attribute '{$oAttDef->GetCode()}': this list would delete a stored {$sLinkClass} and create another to the same object, "
 					.'without the columns this connection does not show. '
 					.(PortalMode::Current() !== null
 						? 'Send that row back as it was read.'
 						: "Send that row back as it was read, and change the {$sLinkClass} itself with core_object_update; core_object_search_by_class finds it.");
 			}
+			if (array_filter($aNew, static fn (DBObject $oNew): bool => !self::isEmptier($oNew, $oLink, $oAttDef)) === []) {
+				return "Attribute '{$oAttDef->GetCode()}': this list would delete a stored {$sLinkClass} and create another to the same object, "
+					.'empty in a column the stored one fills. A link is kept only when its whole row matches: send that row back as it was read, '
+					.'with every column, and the new one beside it. To empty a column, or to replace the link, '
+					.(PortalMode::Current() !== null ? 'use iTop itself.' : "change the {$sLinkClass} with core_object_update.");
+			}
 		}
 
 		return null;
+	}
+
+	/** Whether $oNew holds only a new link's default in a column where $oStored holds something else. */
+	private static function isEmptier(DBObject $oNew, DBObject $oStored, AttributeLinkedSet $oAttDef): bool
+	{
+		$oBlank = MetaModel::NewObject(get_class($oNew));
+		foreach (self::columns($oNew, $oAttDef) as $sCode) {
+			$sBlank = self::mark($oBlank, [$sCode]);
+			if (self::mark($oNew, [$sCode]) === $sBlank && self::mark($oStored, [$sCode]) !== $sBlank) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**

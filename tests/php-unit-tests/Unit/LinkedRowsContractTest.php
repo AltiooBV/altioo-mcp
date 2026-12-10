@@ -22,6 +22,7 @@ use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Server\RequestScope;
 use Altioo\iTop\Extension\MCP\Service\Write\ChildRows;
 use Altioo\iTop\Extension\MCP\Service\Write\EditPolicy;
+use Altioo\iTop\Extension\MCP\Service\Write\RowValues;
 use Altioo\iTop\Extension\MCP\Service\Write\UnservedColumns;
 use Altioo\iTop\Extension\MCP\Service\Write\WriteOutcome;
 use Altioo\iTop\Extension\MCP\Service\Write\WriteValues;
@@ -134,6 +135,22 @@ class LinkedRowsContractTest extends TestCase
 		$oPolicy = SourceCalls::OfClass(EditPolicy::class);
 		$this->assertTrue($oPolicy->CallsInOrder(['->GetDifferences', ChildRows::class.'::RefusalToReplace', 'UserRights::IsActionAllowed'], 'RefusalForLinkSet'));
 		$this->assertTrue(SourceCalls::OfClass(WriteValues::class)->HasCall(ChildRows::class.'::HintForRefusedRows', 'Validated'));
+	}
+
+	/** A value in a row meets the rules of WriteValues::Validated(), and a rule added there is added to the rows (doc/adr/0004, Amendment 7). */
+	public function testTheValuesInARowMeetTheRulesOfAWrite(): void
+	{
+		$oValidator = SourceCalls::OfClass(WriteValues::class);
+		$this->assertTrue($oValidator->CallsInOrder([RowValues::class.'::RefusalForSent', RowValues::class.'::WithLinksTakenBack', EditPolicy::class.'::RefusalForLinkSet'], 'Validated'));
+		$this->assertTrue(SourceCalls::OfClass(EditPolicy::class)->CallsInOrder(['->GetDifferences', RowValues::class.'::RefusalForChanged'], 'RefusalForLinkSet'));
+
+		preg_match_all('/(\w+Policy)::RefusalFor\(/', $oValidator->Code('Validated'), $aAsked);
+		$this->assertContains('FormulaPolicy', $aAsked[1], 'the premise');
+		$sRows = SourceCalls::OfClass(RowValues::class)->Code();
+		// ExternalKeyPolicy walks the rows itself.
+		foreach (array_diff(array_unique($aAsked[1]), ['ExternalKeyPolicy']) as $sPolicy) {
+			$this->assertStringContainsString($sPolicy.'::RefusalFor(', $sRows, "{$sPolicy} is asked of an attribute and not of the same attribute in a list's row");
+		}
 	}
 
 	/** What a read left out of a row is kept when the set is written back, before what the write changes is judged. */

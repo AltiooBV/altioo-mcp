@@ -186,7 +186,7 @@ top rank, `Helper`, `Model` and `Exception` the bottom one):
 | `Service\Server` | Builds the MCP server for one request from the registry (`MCPService`), opens and closes the request's state (`RequestScope`), what a caller is served (`ServedElements`), the warnings about stale settings (`SettingsWarnings`), and the answer to a `DELETE` (`NoSessionTeardownMiddleware`): the endpoint keeps no session |
 | `Core` | The core tools, resources, resource templates and prompts, and `ServerInstructions` |
 | `Service\Portal` | The portal: `PortalPolicy` and what it is compiled from (with `PortalLists`, the columns it lists), `PortalAccess` (the portal's `ObjectAccess`, which also decides the rows of a link set), the description and the rows a list is built from |
-| `Service\Write` | Turning a caller's fields into a checked write: `DryRun`, `WritePlan`, `WriteValues`, `DeletionCascade`, `WriteOutcome` and the rules a value must pass (`EditPolicy`, `MentionPolicy`, `FormulaPolicy`, `ExternalKeyPolicy`, `UnservedColumns`, `RowChecks`) |
+| `Service\Write` | Turning a caller's fields into a checked write: `DryRun`, `WritePlan`, `WriteValues`, `DeletionCascade`, `WriteOutcome` and the rules a value must pass (`EditPolicy`, `MentionPolicy`, `FormulaPolicy`, `ExternalKeyPolicy`, `UnservedColumns`, `RowValues`, `RowChecks`) |
 | `Service\Access` | The question every tool asks of an object: may this caller see it, change it? `ObjectAccess` answers by the console's rules; `DocumentFetch` is the rights half of reading a document, and `AllowedValues` the objects a key accepts |
 | `Service\Read` | Reading objects out: `ObjectQuery`, `ObjectSerializer` (with `ObjectGrades`, `UntrustedMarker`, `OutputFields`, `ValueCeilings` and `LinkedRows`, where a link set asks which of its rows the mode shows), `ObjectHistory`, `DocumentAccess`, `CurrentUserReader`, and the datamodel description (`DatamodelReader`, `ClassCatalog`, `AttributeDescription`, `AttributeFormat`) |
 | `Service\Rights` | The rules everything above asks: `TokenScopes`, `AccessPolicy`, `ServedAccess`, `ExclusionPolicy` (with `ExclusionSettings` and `ExclusionSearches`), `SecretPolicy`, `FormHiding` (what an object's own form hides), the barrier on access-granting classes (`AccessGrants` and its parts) and the grading of a class's rights |
@@ -576,7 +576,7 @@ flowchart TD
   stim{"stimulus only<br/>transition from this state,<br/>one a person applies,<br/>IsStimulusAllowed"}
   trx{"stimulus only<br/>ExclusionPolicy::RefusalToTransition"}
   keys{"ExclusionPolicy::RefusalToSetKeys<br/>update asks it before IsReadOnly<br/>and the obsolete check"}
-  val{"WriteValues::Validated<br/>each field in turn"}
+  val{"WriteValues::Validated<br/>each field in turn, and the values<br/>in a list's rows: RowValues"}
   reach{"RefusalsForExternalKeys,<br/>RefusalsForReach"}
   mand{"stimulus only<br/>mandatory in the target state?"}
   chk{"DryRun::Check: iTop's CheckToWrite, then<br/>RowChecks::Issues for the rows of a link set<br/>WritePlan::CheckRequested"}
@@ -698,6 +698,13 @@ the one reported for that field:
 | a mention, a formula or a secret that may not be written: *The value for 'f' is a secret this instance keeps … unless mcp_allow_privilege_escalation is on* | | `MentionPolicy::RefusalFor`, `FormulaPolicy::RefusalFor`, `SecretPolicy::RefusalFor` |
 | *Attribute 'f' is not edited from the C it belongs to. …* · *… attaches and detaches existing T objects and creates none …* · *… would remove a stored T and create another in its place …* · *… only accepts additions …* · *… row n sends 'c', which the stored T it stands for does not show …* · *… would delete a stored T and create another to the same object …* · *… this account may not \<verb> T objects.* | a link set follows the console's rules, and a 1-n one never replaces a child by a copy ([ADR 0004](adr/0004-writes-follow-the-console-form.md), Amendment 4); a row neither tells nor empties what a read leaves out (Amendment 5); its values are checked later, in W18 | `EditPolicy::RefusalForLinkSet`, `ChildRows::RefusalToReplace`, `UnservedColumns::Keep`, `UnservedColumns::RefusalToRecreate`, `WriteValues::RefusalForDroppedSetValues` |
 | *Invalid value for attribute 'f'* followed by a hint | the value does not convert | `ErrorReport::RejectedValue`, `AttributeDescription::ValueHint`, `ChildRows::HintForRefusedRows` |
+
+**What a list's row is held to.** The rules of this table that concern a value (the state, a locked field,
+a stopwatch, a case log, a mention, a formula, a secret) are asked of the values inside a list's rows too,
+and the refusal starts with *In 'f' (T): …* (`RowValues::RefusalForSent` for what was sent,
+`RowValues::RefusalForChanged` for what a row adds or changes). *Attribute 'f' names the object n more than
+once …* refuses a repeated link. `RowValues::WithLinksTakenBack` takes back a stored link to an object the account
+may not read ([ADR 0004](adr/0004-writes-follow-the-console-form.md), Amendment 7).
 
 **What a link's row leaves alone.** In an n-n list that allows one link per object, a column the row
 does not send keeps its stored value, in both modes (`UnservedColumns::Keep`,

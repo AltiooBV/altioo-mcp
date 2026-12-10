@@ -76,7 +76,14 @@ class LinkRowGuardTest extends ItopDataTestCaseAlias
 	{
 		$this->exclude($this->aExcludedBefore);
 		RequestScope::Close();
+		$this->forgetQueries();
 		parent::tearDown();
+	}
+
+	/** iTop keeps the queries of GetObject(), with the organisations of the user who asked first. */
+	private function forgetQueries(): void
+	{
+		(new \ReflectionProperty(MetaModel::class, 'aQueryCacheGetObject'))->setValue(null, []);
 	}
 
 	/** Stored as a transition would leave it: the form of a new ticket takes no agent. */
@@ -131,6 +138,132 @@ class LinkRowGuardTest extends ItopDataTestCaseAlias
 		ObjectUpdate::execute('UserRequest', $this->iRequest, ['contacts_list' => [['contact_id' => $this->iAgent]]], false);
 		$this->assertEquals([$this->iAgent => 'manual'], $fRoles(), 'a link left out is still removed');
 		$this->assertStringContainsString('column left out', (string)json_encode(ToolOutput::Decode(ClassSchema::execute('UserRequest', 'attributes', 'contacts_list'))));
+	}
+
+	/** @return array<string, array{0: array<string, mixed>, 1: string}> What a new work order sends, and words of the refusal. */
+	public static function refusedOnTheObject(): array
+	{
+		$fMention = static fn (int $iId): string => '<a data-object-class="Person" data-object-key="'.$iId.'">@x</a>';
+
+		return [
+			'an entry with a date'    => [['log' => ['add_item' => ['date' => '2001-01-01 00:00:00', 'message' => 'old']]], 'is a case log'],
+			'a whole log'             => [['log' => ['items' => [['date' => '2001-01-01 00:00:00', 'message' => 'old']]]], 'is a case log'],
+			'a mention of no one'     => [['log' => ['add_item' => ['message' => $fMention(999999999), 'format' => 'html']]], 'mentions'],
+			'a mention as plain text' => [['log' => $fMention(999999999)], 'mentions'],
+			'a formula'               => [['name' => '=HYPERLINK("http://example.com")'], 'formula'],
+			'a lifecycle state'       => [['status' => 'closed'], "'status'"],
+		];
+	}
+
+	/**
+	 * R39-1: what is refused of an object is refused of the same object sent as a row of a list (doc/adr/0004, Amendment 7).
+	 *
+	 * @dataProvider refusedOnTheObject
+	 */
+	public function testARowIsHeldToTheRulesOfTheObjectItStandsFor(array $aRefused, string $sWords): void
+	{
+		$iTeam = (int)$this->createObject('Team', ['name' => $this->sTag, 'org_id' => $this->iOrg])->GetKey();
+		$aRow = $aRefused + ['name' => $this->sTag, 'description' => 'D', 'team_id' => $iTeam, 'start_date' => '2026-12-10 17:00:00'];
+		$aNew = ['org_id' => $this->iOrg, 'caller_id' => $this->iMe, 'title' => $this->sTag, 'description' => 'D'];
+		$fRefusal = function (callable $fCall): string {
+			try {
+				$fCall();
+			} catch (ToolCallException $e) {
+				return $e->getMessage();
+			}
+			$this->fail('Accepted.');
+		};
+
+		foreach ([true, false] as $bSimulate) {
+			$this->assertStringContainsString($sWords, $fRefusal(fn () => ObjectCreate::execute('WorkOrder', $aRow + ['ticket_id' => $this->iRequest], $bSimulate)), 'the premise');
+			$this->assertStringContainsString($sWords, $this->refusal('UserRequest', $this->iRequest, ['workorders_list' => [$aRow]], $bSimulate), 'on an update');
+			$this->assertStringContainsString($sWords, $fRefusal(fn () => ObjectCreate::execute('UserRequest', $aNew + ['workorders_list' => [$aRow]], $bSimulate)), 'on a create');
+		}
+	}
+
+	/** R39-1, the other side: a plain row passes, and so does a list sent back, whatever its stored rows hold. */
+	public function testARowSentBackIsNotHeldToWhatItAlreadyHolds(): void
+	{
+		$iTeam = (int)$this->createObject('Team', ['name' => $this->sTag, 'org_id' => $this->iOrg])->GetKey();
+		$aRow = ['description' => 'D', 'team_id' => $iTeam, 'start_date' => '2026-12-10 17:00:00'];
+		$this->createObject('WorkOrder', $aRow + ['name' => '=stored', 'ticket_id' => $this->iRequest]);
+
+		ObjectUpdate::execute('UserRequest', $this->iRequest, ['workorders_list' => [
+			...array_map(static fn (array $aServed): array => array_diff_key($aServed, ['log' => 0]), $this->served('UserRequest', $this->iRequest, 'workorders_list')),
+			$aRow + ['name' => 'added', 'status' => 'open', 'log' => 'A first entry'],
+		]], false);
+		$this->assertEqualsCanonicalizing(['=stored', 'added'], array_column($this->served('UserRequest', $this->iRequest, 'workorders_list'), 'name'));
+
+		$this->createObject('lnkContactToTicket', ['ticket_id' => $this->iRequest, 'contact_id' => $this->iOther, 'role' => '=stored']);
+		ObjectUpdate::execute('UserRequest', $this->iRequest, ['contacts_list' => [['contact_id' => $this->iOther, 'role' => '=stored'], ['contact_id' => $this->iAgent]]], false);
+		$this->assertCount(2, $this->served('UserRequest', $this->iRequest, 'contacts_list'));
+		$this->assertStringContainsString('formula', $this->refusal('UserRequest', $this->iRequest, ['contacts_list' => [['contact_id' => $this->iOther, 'role' => '=changed'], ['contact_id' => $this->iAgent]]]));
+	}
+
+	/** R39-2: a contact the account may not read, already on the ticket, is sent back with the others (doc/adr/0004, Amendment 7). */
+	public function testALinkToAnObjectNotReadableIsSentBack(): void
+	{
+		$iElsewhere = (int)$this->CreateOrganization($this->sTag.' elsewhere')->GetKey();
+		$iForeign = (int)$this->CreatePerson(4, $iElsewhere)->GetKey();
+		$iUnlinked = (int)$this->CreatePerson(5, $iElsewhere)->GetKey();
+		$iLink = (int)$this->createObject('lnkContactToTicket', ['ticket_id' => $this->iRequest, 'contact_id' => $iForeign, 'role' => 'kept'])->GetKey();
+		$iProfile = (int)(new DBObjectSet(DBObjectSearch::FromOQL_AllData('SELECT URP_Profiles WHERE name = "Service Desk Agent"')))->Fetch()->GetKey();
+		$oUser = $this->CreateUser('login'.$this->sTag, $iProfile, 'Row-Guard-'.$this->sTag.'-1!', $this->iOther);
+		$this->createObject('URP_UserOrg', ['userid' => $oUser->GetKey(), 'allowed_org_id' => $this->iOrg]);
+		UserRights::Login('login'.$this->sTag);
+		$this->forgetQueries();
+		$this->assertNull(MetaModel::GetObject('Person', $iForeign, false), 'the premise');
+
+		$aRows = $this->served('UserRequest', $this->iRequest, 'contacts_list');
+		$this->assertEquals([$iForeign], array_column($aRows, 'contact_id'), 'the premise: its id is served');
+		foreach ([true, false] as $bSimulate) {
+			ObjectUpdate::execute('UserRequest', $this->iRequest, ['contacts_list' => [...$aRows, ['contact_id' => $this->iAgent]]], $bSimulate);
+		}
+		$oLinks = new DBObjectSet(DBObjectSearch::FromOQL_AllData("SELECT lnkContactToTicket WHERE ticket_id = {$this->iRequest}"));
+		$this->assertEqualsCanonicalizing([$iForeign, $this->iAgent], array_map('intval', $oLinks->GetColumnAsArray('contact_id', false)));
+		$this->assertSame('kept', MetaModel::GetObject('lnkContactToTicket', $iLink, true, true)->Get('role'), 'the same link, as it was');
+
+		$this->refusal('UserRequest', $this->iRequest, ['contacts_list' => [...$aRows, ['contact_id' => $iUnlinked]]]);
+	}
+
+	/** R39-3: a device sent as its id alone emptied the ports of the connection already there (doc/adr/0004, Amendment 7). */
+	public function testAConnectionIsNotReplacedByAnEmptierOne(): void
+	{
+		$iPc = (int)$this->createObject('PC', ['name' => $this->sTag, 'org_id' => $this->iOrg])->GetKey();
+		$iType = (int)$this->createObject('NetworkDeviceType', ['name' => $this->sTag])->GetKey();
+		$fSwitch = fn (string $sName): int => (int)$this->createObject('NetworkDevice', ['name' => $sName, 'org_id' => $this->iOrg, 'networkdevicetype_id' => $iType])->GetKey();
+		$iSwitch = $fSwitch('one');
+		$iOther = $fSwitch('two');
+		$this->createObject('lnkConnectableCIToNetworkDevice', ['connectableci_id' => $iPc, 'networkdevice_id' => $iSwitch, 'network_port' => 'P7', 'device_port' => 'D7', 'connection_type' => 'uplink']);
+		$aRows = $this->served('PC', $iPc, 'networkdevice_list');
+
+		foreach ([true, false] as $bSimulate) {
+			$this->assertStringContainsString('as it was read', $this->refusal('PC', $iPc, ['networkdevice_list' => [['networkdevice_id' => $iSwitch], ['networkdevice_id' => $iOther]]], $bSimulate));
+		}
+		$this->assertEquals($aRows, $this->served('PC', $iPc, 'networkdevice_list'));
+
+		ObjectUpdate::execute('PC', $iPc, ['networkdevice_list' => [...$aRows, ['networkdevice_id' => $iOther], ['networkdevice_id' => $iSwitch, 'network_port' => 'P8']]], false);
+		$this->assertEqualsCanonicalizing(['P7', '', 'P8'], array_column($this->served('PC', $iPc, 'networkdevice_list'), 'network_port'), 'connections are added');
+		ObjectUpdate::execute('PC', $iPc, ['networkdevice_list' => [['network_port' => 'P9'] + $aRows[0]]], false);
+		$this->assertEquals([['network_port' => 'P9'] + $aRows[0]], array_map(static fn (array $aRow): array => ['network_port' => $aRow['network_port']] + $aRow, $this->served('PC', $iPc, 'networkdevice_list')), 'a whole row is still edited');
+		$this->assertStringContainsString('as it was read', (string)json_encode(ToolOutput::Decode(ClassSchema::execute('PC', 'attributes', 'networkdevice_list'))));
+	}
+
+	/** R39-4: one contact twice passed the dry run and failed as a fault of the server. */
+	public function testAnObjectNamedTwiceInAListIsRefusedOnTheDryRun(): void
+	{
+		foreach ([true, false] as $bSimulate) {
+			$sRefusal = $this->refusal('UserRequest', $this->iRequest, ['contacts_list' => [['contact_id' => $this->iAgent, 'role_code' => 'manual'], ['contact_id' => (string)$this->iAgent, 'role_code' => 'do_not_notify']]], $bSimulate);
+			$this->assertStringContainsString('more than once', $sRefusal);
+		}
+	}
+
+	/** R39-6: iTop makes no link of "00", and the rows after it were read with the columns of the one before. */
+	public function testARowThatPointsAtNothingDoesNotShiftTheOthers(): void
+	{
+		$this->createObject('lnkContactToTicket', ['ticket_id' => $this->iRequest, 'contact_id' => $this->iOther, 'role_code' => 'do_not_notify']);
+		ObjectUpdate::execute('UserRequest', $this->iRequest, ['contacts_list' => [['contact_id' => '00'], ['contact_id' => $this->iOther, 'role_code' => 'manual']]], false);
+		$this->assertSame(['manual'], array_column($this->served('UserRequest', $this->iRequest, 'contacts_list'), 'role_code'));
 	}
 
 	/** R35-11: a right guess and a wrong one are the same refusal, whatever the key in the row is given as. */

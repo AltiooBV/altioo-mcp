@@ -96,6 +96,8 @@ Settings agent skills read here.
   Also: a write tells nothing a read hides: a list's row that sends a column its stored object does not show is refused whatever the value, what the row
   does not show is kept (`UnservedColumns`, `ObjectAccess::ServedRowColumns()`), and a 1-n list leaves out a child whose form hides its key (0004, Amendment 5).
   Also: only a `StimulusUserAction` is offered or applied, for an administrator too, and in an n-n list a column a row does not send keeps its stored value (0004, Amendment 6).
+  Also: a value inside a list's row meets the rules it meets on the object itself (case log, mention, secret, formula, state, locked field): a new value rule
+  in `WriteValues::Validated()` goes in `RowValues` too (0004, Amendment 7).
   In console mode `core_object_attach` refuses an object whose files the attachments module freezes, as the delete tools do (0026, Amendment 5).
   Nor does a key's list: `AllowedValues::HiddenRefusal()` is asked before `Choices()`; and a write's `changes` leaves a hidden field out, asked of the state
   a transition leads to (`FormHiding::HiddenAfter()`), while one the account may not read stays named and masked (same amendment).

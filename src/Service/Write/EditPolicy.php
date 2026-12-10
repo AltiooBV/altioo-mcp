@@ -153,6 +153,10 @@ final class EditPolicy
 		if ($oAttDef->GetEditMode() === LINKSET_EDITMODE_ADDONLY && (!empty($aModified) || !empty($aRemoved))) {
 			return "Attribute '{$sAttCode}' only accepts additions: send the current items with the new ones, unchanged.".$sOther;
 		}
+		$sBadValue = RowValues::RefusalForChanged($oAttDef, array_merge(array_values($aAdded), $aModified));
+		if ($sBadValue !== null) {
+			return $sBadValue;
+		}
 
 		// A removal is a delete, except from a direct set whose key may be
 		// null: that one only detaches the child, which is a modification.

@@ -126,11 +126,19 @@ final class WriteValues
 			}
 
 			try {
+				// The same rules for the values inside a list's rows. See RowValues.
+				$sBadRow = RowValues::RefusalForSent($sClass, $sAttCode, $value);
+				if ($sBadRow !== null) {
+					$aIssues[$sAttCode] = $sBadRow;
+					continue;
+				}
 				// The SDK hands us arrays for nested JSON objects; RestUtils
 				// branches on stdClass. See RestValue. A key given as a query or
 				// criteria goes in as the id the policy found: iTop's own lookup
 				// would run it again without the rules it was held to.
-				$aValidatedValues[$sAttCode] = RestUtils::MakeValue($sClass, $sAttCode, RestValue::FromDecodedJson($iFound ?? $value));
+				$mToMake = RestValue::FromDecodedJson($iFound ?? $value);
+				$aValidatedValues[$sAttCode] = RowValues::WithLinksTakenBack($oObject, $sAttCode, $mToMake)
+					?? RestUtils::MakeValue($sClass, $sAttCode, $mToMake);
 				// iTop's set attributes throw away an element they do not
 				// recognise without saying so. A value the caller sent and the
 				// object will not hold is a refusal here, the way a scalar enum
