@@ -99,7 +99,8 @@ final class WriteValues
 			// Asked before the ORM sees it: an id pointing at nothing is a
 			// mistake the caller can correct, and iTop answers it with an
 			// exception this module can only report opaquely.
-			$sBadTarget = ExternalKeyPolicy::RefusalFor($sClass, $sAttCode, $value);
+			$iFound = null;
+			$sBadTarget = ExternalKeyPolicy::RefusalFor($sClass, $sAttCode, $value, $iFound);
 			if ($sBadTarget !== null) {
 				$aIssues[$sAttCode] = $sBadTarget;
 				continue;
@@ -126,8 +127,10 @@ final class WriteValues
 
 			try {
 				// The SDK hands us arrays for nested JSON objects; RestUtils
-				// branches on stdClass. See RestValue.
-				$aValidatedValues[$sAttCode] = RestUtils::MakeValue($sClass, $sAttCode, RestValue::FromDecodedJson($value));
+				// branches on stdClass. See RestValue. A key given as a query or
+				// criteria goes in as the id the policy found: iTop's own lookup
+				// would run it again without the rules it was held to.
+				$aValidatedValues[$sAttCode] = RestUtils::MakeValue($sClass, $sAttCode, RestValue::FromDecodedJson($iFound ?? $value));
 				// iTop's set attributes throw away an element they do not
 				// recognise without saying so. A value the caller sent and the
 				// object will not hold is a refusal here, the way a scalar enum
@@ -144,7 +147,12 @@ final class WriteValues
 				// Before the comparison below, which would read a hidden row as removed.
 				if ($aValidatedValues[$sAttCode] instanceof DBObjectSet && MetaModel::GetAttributeDef($sClass, $sAttCode)->IsLinkSet()) {
 					// So do the columns a read leaves out of a row they were shown.
-					UnservedColumns::Keep($oObject, $sAttCode, $aValidatedValues[$sAttCode], $value);
+					$sUnserved = UnservedColumns::Keep($oObject, $sAttCode, $aValidatedValues[$sAttCode], $value);
+					if ($sUnserved !== null) {
+						unset($aValidatedValues[$sAttCode]);
+						$aIssues[$sAttCode] = $sUnserved;
+						continue;
+					}
 					ObjectAccess::Current()->KeepHiddenLinks($oObject, $sAttCode, $aValidatedValues[$sAttCode]);
 				}
 				// What the set would add, change and remove, judged before

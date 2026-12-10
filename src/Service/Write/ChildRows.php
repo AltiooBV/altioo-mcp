@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Altioo\iTop\Extension\MCP\Service\Write;
 
+use Altioo\iTop\Extension\MCP\Helper\PortalMode;
 use Altioo\iTop\Extension\MCP\Service\Read\AttachOnlySet;
 use AttributeLinkedSet;
 use DBObject;
@@ -56,7 +57,9 @@ final class ChildRows
 
 		return "Attribute '{$sAttCode}': this list would remove a stored {$sLinkedClass} and create another in its place, without its history. "
 			."A row stands for a stored object only when it matches it in every column, so one that was edited, or that leaves out a column, is a new object. "
-			."Change a {$sLinkedClass} with core_object_update on it, add one with core_object_create, and remove one with core_object_delete.";
+			."Change a {$sLinkedClass} with core_object_update on it".(PortalMode::Current() !== null
+				? ' and add one with core_object_create.' // the portal deletes nothing (R35-7)
+				: ', add one with core_object_create, and remove one with core_object_delete.');
 	}
 
 	/**

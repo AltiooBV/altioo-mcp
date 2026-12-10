@@ -89,3 +89,18 @@ default * ChildRowsTest::testAListWhoseRowsMatchIsStillWritten
 default * ChildRowsTest::testTheColumnsITopRefusesAreNamedTogether
 default * ChildRowsTest::testTheConditionGivenWithAReferenceFindsTheAuditRow
 default * ChildRowsTest::testTheSchemaSaysHowEachListIsWritten
+
+# What a list's rows and a key's search may say, and what they may not tell (ADR 0004, Amendment 5; ADR 0023, Amendment 2).
+default * LinkRowGuardTest::testAKeyInARowTakesAnIdOnly
+default * LinkRowGuardTest::testTheAcceptedValuesToolTakesNoQueryInARowEither
+default * LinkRowGuardTest::testACriteriaObjectIsHeldToWhatASearchIs
+default * LinkRowGuardTest::testAKeysSearchDoesNotMatchAHiddenField
+default * LinkRowGuardTest::testARowThatGuessesAHiddenColumnIsRefusedWhateverTheValue
+default * LinkRowGuardTest::testALinkWithAColumnNotServedIsNotRecreated
+default * LinkRowGuardTest::testAContactSentTwiceDoesNotLoseAColumn
+default * LinkRowGuardTest::testARowWithoutAMandatoryColumnIsRefusedBeforeTheWrite
+default * LinkRowGuardTest::testATeamDoesNotListARequestThatHidesItsTeam
+default * LinkRowGuardTest::testTheHintSaysWhatEachListTakes
+default * LinkRowGuardTest::testHowToAttachDoesNotNameAnExcludedKey
+default * RolledBackCreateTest::testACreateThatWasRolledBackIsNotAnsweredAsOne
+default * PortalLinkRowsTest::testAListSentBackKeepsTheColumnsThePortalDoesNotShow

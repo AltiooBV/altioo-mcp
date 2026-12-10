@@ -10,6 +10,7 @@ namespace Altioo\iTop\Extension\MCP\Service\Write;
 
 use Altioo\iTop\Extension\MCP\Helper\ErrorReport;
 use Altioo\iTop\Extension\MCP\Helper\PortalMode;
+use Altioo\iTop\Extension\MCP\Service\Read\AttachOnlySet;
 use Altioo\iTop\Extension\MCP\Service\Access\ObjectAccess;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionSearches;
@@ -137,14 +138,15 @@ final class EditPolicy
 		}
 
 		$sLinkedClass = $oAttDef->GetLinkedClass();
-		$sOther = " Change the {$sLinkedClass} objects themselves with core_object_create, core_object_update and core_object_delete.";
+		$sOther = " Change the {$sLinkedClass} objects themselves with core_object_create"
+			.(PortalMode::Current() !== null ? ' and core_object_update.' : ', core_object_update and core_object_delete.');
 
-		if (!in_array($oAttDef->GetEditWhen(), [LINKSET_EDITWHEN_ALWAYS, LINKSET_EDITWHEN_ON_HOST_EDITION], true)
-			|| $oAttDef->GetEditMode() === LINKSET_EDITMODE_NONE) {
+		if (!AttachOnlySet::IsWritten($oAttDef)) {
 			return "Attribute '{$sAttCode}' is not edited from the {$sClass} it belongs to.".$sOther;
 		}
 		// Before the next rule, whose advice (the same rows, unchanged) a row iTop cannot match has no way to follow.
 		$sReplaces = ChildRows::RefusalToReplace($oAttDef, $aAdded, $aRemoved);
+		$sReplaces ??= UnservedColumns::RefusalToRecreate($oObject, $oAttDef, $aAdded, $aRemoved);
 		if ($sReplaces !== null) {
 			return $sReplaces;
 		}

@@ -244,6 +244,26 @@ class PortalLinkRowsTest extends ItopDataTestCaseAlias
 		$this->assertStringNotContainsString('foreign-role-'.$this->sSuffix, json_encode($aDone, JSON_THROW_ON_ERROR));
 	}
 
+	/** The portal's row of a contact has no role, so a list sent back does not empty one (review 2026-12-10, R35-3). */
+	public function testAListSentBackKeepsTheColumnsThePortalDoesNotShow(): void
+	{
+		$iLink = (int)$this->createObject('lnkContactToTicket', [
+			'ticket_id' => $this->iTicket, 'contact_id' => $this->iColleague, 'role' => 'kept', 'role_code' => 'do_not_notify',
+		])->GetKey();
+		$this->assertArrayNotHasKey('role', $this->rowsOf('UserRequest', $this->iTicket, 'contacts_list')[0], 'the premise');
+
+		$aDone = ToolOutput::Decode(ObjectUpdate::execute('UserRequest', $this->iTicket, ['contacts_list' => [['contact_id' => $this->iColleague], ['contact_id' => $this->iContact]]], false));
+
+		$oLink = MetaModel::GetObject('lnkContactToTicket', $iLink, true, true);
+		$this->assertSame(['kept', 'do_not_notify'], [$oLink->Get('role'), $oLink->Get('role_code')]);
+		$this->assertContains($this->iContact, $this->contactsOf($this->iTicket), 'the other contact is added');
+		$this->assertStringNotContainsString('do_not_notify', json_encode($aDone, JSON_THROW_ON_ERROR), 'what is kept is not reported');
+
+		$this->expectException(ToolCallException::class);
+		$this->expectExceptionMessage("sends 'role'");
+		ObjectUpdate::execute('UserRequest', $this->iTicket, ['contacts_list' => [['contact_id' => $this->iColleague, 'role' => 'mine']]]);
+	}
+
 	/** Emptying the set is what the portal's form does to every row it shows, and no more. */
 	public function testEmptyingTheSetRemovesWhatIsShownAndKeepsWhatIsHidden(): void
 	{

@@ -238,6 +238,27 @@ final class PortalAccess extends ObjectAccess
 	}
 
 	/**
+	 * The columns of the rows {@see LinkedRows()} describes, without describing them: a write is no read of them.
+	 *
+	 * @throws \Altioo\iTop\Extension\MCP\Exception\MCPPortalException When the portal's forms cannot be read.
+	 */
+	#[\Override]
+	public function ServedRowColumns(DBObject $oObject, string $sAttCode): array
+	{
+		[$aLinks, $oAttDef] = $this->linksOf($oObject, $sAttCode);
+		$aColumns = [];
+		foreach ($aLinks as $aLink) {
+			if ($oAttDef !== null && $aLink['shown'] && !$aLink['link']->IsNew()) {
+				$aColumns[(int)$aLink['link']->GetKey()] = $oAttDef instanceof \AttributeLinkedSetIndirect
+					? array_merge([$oAttDef->GetExtKeyToRemote()], $this->indirectColumns($oObject, $oAttDef, $aLink['link']))
+					: $this->directColumns($oAttDef, $aLink['link']);
+			}
+		}
+
+		return $aColumns;
+	}
+
+	/**
 	 * The links of a set as it stands now, each with the remote object the
 	 * portal would ask about and whether the user is shown it. One query per
 	 * class and chunk of ids, not per row.
@@ -280,7 +301,11 @@ final class PortalAccess extends ObjectAccess
 			$bNew = $sKeyToRemote === null && $oLink->IsNew();
 			$bShown = $bNew || ($oRemote !== null && $this->consoleReads($oRemote, $sRemoteClass));
 
-			$aClassified[] = ['link' => $oLink, 'remote' => $oRemote, 'shown' => $bShown && ($sKeyToRemote === null || $iRemote > 0)];
+			$aClassified[] = [
+				'link'   => $oLink,
+				'remote' => $oRemote,
+				'shown'  => $bShown && ($sKeyToRemote === null || $iRemote > 0) && StoredValue::IsListed($oAttDef, $oLink),
+			];
 		}
 
 		return [$aClassified, $oAttDef, $sRemoteClass];
@@ -313,7 +338,6 @@ final class PortalAccess extends ObjectAccess
 	{
 		$sRowClass = get_class($oRow);
 		$sLinkedClass = $oAttDef->GetLinkedClass();
-		$fShown = $this->ShownOf($oRow);
 
 		$aRow = [];
 		if (!$oRow->IsNew()) {
@@ -324,20 +348,30 @@ final class PortalAccess extends ObjectAccess
 			$aRow['finalclass'] = $sRowClass;
 		}
 
-		foreach ($this->oPolicy->ListColumns($sLinkedClass) as $sCode) {
-			if ($sCode === 'friendlyname') {
-				if (MetaModel::IsValidAttCode($sRowClass, $sCode) && !ExclusionPolicy::ExcludesAttribute($sRowClass, $sCode)) {
-					$aRow[$sCode] = $oRow->GetRawName();
-				}
-				continue;
-			}
-			if ($sCode === $oAttDef->GetExtKeyToMe() || $sCode === 'finalclass' || !$fShown($sCode)) {
-				continue;
-			}
+		if (in_array('friendlyname', $this->oPolicy->ListColumns($sLinkedClass), true)
+			&& MetaModel::IsValidAttCode($sRowClass, 'friendlyname') && !ExclusionPolicy::ExcludesAttribute($sRowClass, 'friendlyname')) {
+			$aRow['friendlyname'] = $oRow->GetRawName();
+		}
+		foreach ($this->directColumns($oAttDef, $oRow) as $sCode) {
 			$this->addColumn($aRow, $oRow, $sRowClass, $sCode, $oInstanceSet);
 		}
 
 		return $aRow;
+	}
+
+	/**
+	 * The columns of a 1-n set's row, before the attribute rights.
+	 *
+	 * @return array<int, string>
+	 */
+	private function directColumns(\AttributeLinkedSet $oAttDef, DBObject $oRow): array
+	{
+		$fShown = $this->ShownOf($oRow);
+
+		return array_values(array_filter(
+			$this->oPolicy->ListColumns($oAttDef->GetLinkedClass()),
+			static fn (string $sCode): bool => !in_array($sCode, ['friendlyname', 'finalclass', $oAttDef->GetExtKeyToMe()], true) && $fShown($sCode)
+		));
 	}
 
 	/**
@@ -364,9 +398,27 @@ final class PortalAccess extends ObjectAccess
 			$aRow['finalclass'] = $sLinkClass;
 		}
 
-		// ObjectFormManager::GetZListAttDefsFilteredForIndirectLinkClass(), which is private: the
-		// list's columns, but not the state, the keys at either end or the class, and only those
-		// that are writable and neither hidden nor read-only in the host's default state.
+		foreach ($this->indirectColumns($oHost, $oAttDef, $oLink) as $sCode) {
+			$this->addColumn($aRow, $oLink, $sLinkClass, $sCode, $oInstanceSet);
+		}
+
+		return $aRow;
+	}
+
+	/**
+	 * The link's own columns of an n-n set's row, before the attribute rights.
+	 *
+	 * ObjectFormManager::GetZListAttDefsFilteredForIndirectLinkClass(), which is private: the
+	 * list's columns, but not the state, the keys at either end or the class, and only those
+	 * that are writable and neither hidden nor read-only in the host's default state.
+	 *
+	 * @return array<int, string>
+	 */
+	private function indirectColumns(DBObject $oHost, \AttributeLinkedSetIndirect $oAttDef, DBObject $oLink): array
+	{
+		$sLinkClass = get_class($oLink);
+		$sKeyToRemote = $oAttDef->GetExtKeyToRemote();
+		$aColumns = [];
 		$sStateCode = MetaModel::GetStateAttributeCode(get_class($oHost));
 		$sDefaultState = MetaModel::GetDefaultState(get_class($oHost));
 		foreach ($this->oPolicy->ListColumns($oAttDef->GetLinkedClass()) as $sCode) {
@@ -380,10 +432,10 @@ final class PortalAccess extends ObjectAccess
 			if (($iFlags & (OPT_ATT_HIDDEN | OPT_ATT_READONLY)) !== 0) {
 				continue;
 			}
-			$this->addColumn($aRow, $oLink, $sLinkClass, $sCode, $oInstanceSet);
+			$aColumns[] = $sCode;
 		}
 
-		return $aRow;
+		return $aColumns;
 	}
 
 	/**

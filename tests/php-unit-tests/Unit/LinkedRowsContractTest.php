@@ -178,9 +178,14 @@ class LinkedRowsContractTest extends TestCase
 		$this->assertTrue($oAccess->HasCall('UserRights::IsActionAllowed', 'consoleReads'));
 		$this->assertTrue($oAccess->HasCall(ExclusionPolicy::class.'::ExcludesClass', 'consoleReads'));
 
-		$this->assertTrue($oAccess->HasCallTo('ListColumns', 'directRow'), 'a 1-n row carries the portal\'s list of the class, not every attribute');
-		$this->assertTrue($oAccess->HasCallTo('ShownOf', 'directRow'), 'and within the view form of the object');
-		$this->assertTrue($oAccess->HasCallTo('ListColumns', 'indirectRow'));
+		// The columns are chosen in one place for the row that is read and for the write that keeps the others (R35-3).
+		foreach (['direct', 'indirect'] as $sKind) {
+			$this->assertTrue($oAccess->HasCallTo($sKind.'Columns', $sKind.'Row'));
+			$this->assertTrue($oAccess->HasCallTo($sKind.'Columns', 'ServedRowColumns'));
+		}
+		$this->assertTrue($oAccess->HasCallTo('ListColumns', 'directColumns'), 'a 1-n row carries the portal\'s list of the class, not every attribute');
+		$this->assertTrue($oAccess->HasCallTo('ShownOf', 'directColumns'), 'and within the view form of the object');
+		$this->assertTrue($oAccess->HasCallTo('ListColumns', 'indirectColumns'));
 		$this->assertTrue($oAccess->HasCall(ExclusionPolicy::class.'::ExcludesAttribute', 'indirectRow'));
 
 		$sColumn = $oAccess->Code('addColumn');
@@ -220,9 +225,11 @@ class LinkedRowsContractTest extends TestCase
 		$this->assertTrue($oAccess->HasCall('->AddObject', 'KeepHiddenLinks'));
 		$this->assertStringContainsString('if(!$aLink[\'shown\']&&!$aLink[\'link\']->IsNew())', $oAccess->Code('KeepHiddenLinks'));
 
-		// The console serves a set whole: nothing kept, every row.
+		// The console leaves out the children whose form hides that they are in the set, and keeps those (doc/adr/0004, Amendment 5).
 		$oBase = SourceCalls::OfClass(ObjectAccess::class);
-		$this->assertSame('', $oBase->Code('KeepHiddenLinks'));
+		$this->assertStringContainsString('if(!StoredValue::IsListed($oAttDef,$oLink)){$oNewSet->AddObject($oLink);}', $oBase->Code('KeepHiddenLinks'));
+		$this->assertTrue(SourceCalls::OfClass(StoredValue::class)->HasCall(StoredValue::class.'::IsListed', 'OfLinkSet'));
+		$this->assertTrue($oAccess->HasCall(StoredValue::class.'::IsListed', 'linksOf'));
 		$this->assertSame('returnnull;', $oBase->Code('LinkedRows'));
 	}
 
