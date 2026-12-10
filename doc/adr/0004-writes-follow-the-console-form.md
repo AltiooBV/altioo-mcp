@@ -5,7 +5,7 @@
 - Status: accepted
 - Amended: 2026-11-28, a write also gives and keeps what the form makes mandatory (Amendment 1); 2026-11-30, what a
   transition asks for and may say (Amendment 2); 2026-12-10, a field is served and matched only where the object's form shows
-  it (Amendment 3).
+  it (Amendment 3); 2026-12-10, a list of child objects never replaces one by a copy (Amendment 4).
 
 The write tools used to accept any attribute iTop calls writable (`IsWritable()`), as REST
 `core/update` does. Writable means only that the ORM will store a value. It does not mean that
@@ -250,3 +250,34 @@ Enforced by: `ConditionRoutesContractTest` (each route that matches a caller's c
 `ObjectSerializer::MayReadAttribute()` asks `FormHiding::HiddenOn()`; unit suite), `LinkedRowsContractTest` (the rows of a
 link set; unit suite) and `FormHidingTest` (integration suite,
 on the list of tests that may not skip).
+
+## Amendment 4 (2026-12-10): a list of child objects never replaces one by a copy of it
+
+- Decided by: Guy Couronne, 2026-12-10, on the live check of that day (R34-1 to R34-3) and the two refusals proposed for
+  it, with their cost: "Go, fix all three".
+
+**Context.** A link set is written as its complete list, and a row has no id. In an n-n set that does not matter: a row is a
+link, and iTop finds it again by the object it points at. In a 1-n set the rows are objects of their own, and iTop knows
+a stored one only by a row that matches it in every column. Some columns cannot be sent: a stopwatch, a case log, a
+computed status. So a request's `related_request_list`, sent back as it was read less what iTop refuses, detached the child
+and created a second request with the same reference and an empty log; a work order with a log went the same way, and a
+network interface whose comment was edited in its row was deleted and created again. The dry run and the answer showed one
+row like the one sent. Seen on iTop 3.2 and 3.3, and with the code of 2.1.0.
+
+The decision, for a 1-n set, on a dry run and a real write:
+
+- **Where the console only attaches and detaches** (`edit_mode` `add_remove`: the child requests, problems and changes of a
+  ticket, the customers of a delivery model), a row that would create an object is refused. The refusal and the schema's
+  `writeHint` say to set the key on the child (`parent_request_id`). A shorter list still detaches.
+- **Elsewhere, a list that would both remove and create is refused**, and the refusal names the tools that change, add and
+  remove the object itself. A list that only adds, or only removes, is written as before.
+
+When iTop refuses a row, the answer names every column of it that iTop does not take, so one correction is enough.
+
+The cost: one call no longer swaps a child for another, and a ticket's work orders cannot be added through its list once
+one of them has a log. `core_object_create` with the key to the ticket does it.
+
+Rejected, for now: an `id` in each row, read and written. It would let a list be edited in one call, but it is a new
+contract for every list, where the child's own tools already do the work.
+
+Enforced by: `LinkedRowsContractTest` (unit suite) and `ChildRowsTest` (integration suite, on the list of tests that may not skip).

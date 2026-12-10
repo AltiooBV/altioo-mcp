@@ -638,7 +638,12 @@ final class AttributeDescription
 
 			/** @psalm-suppress RedundantCondition iTop's attribute classes are not all in the stubs */
 			if (!$oAttDef instanceof AttributeLinkedSetIndirect) {
-				return "Send the complete list, as an array of {$sLinkClass} objects keyed by attribute code; one left out is removed.";
+				if (AttachOnlySet::Is($oAttDef)) {
+					return "Creates no {$sLinkClass}. ".AttachOnlySet::HowToAttach($oAttDef);
+				}
+
+				return "To add one, send the complete list, as an array of {$sLinkClass} objects keyed by attribute code; one left out is removed. "
+					."To change one, use core_object_update on that {$sLinkClass}: an edited row is refused.";
 			}
 
 			$sRemoteKey = $oAttDef->GetExtKeyToRemote();

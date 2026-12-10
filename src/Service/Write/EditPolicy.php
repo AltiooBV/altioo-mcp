@@ -46,7 +46,8 @@ use UserRights;
  *   state attribute, the lifecycle flags, stopwatches, the shape of a case
  *   log entry.
  * - RefusalForLinkSet(), once the value is a set: what it adds, changes and
- *   removes, against edit_when, edit_mode and the rights on the linked class.
+ *   removes, against edit_when, edit_mode and the rights on the linked class,
+ *   and whether it would replace a child by a copy of it ({@see ChildRows}).
  * - RefusalsForExternalKeys(), once every value is Set(): whether a key is
  *   among its allowed values, since a datamodel filter reads the object
  *   (:this->org_id) and the other values of the same call can move it.
@@ -141,6 +142,11 @@ final class EditPolicy
 		if (!in_array($oAttDef->GetEditWhen(), [LINKSET_EDITWHEN_ALWAYS, LINKSET_EDITWHEN_ON_HOST_EDITION], true)
 			|| $oAttDef->GetEditMode() === LINKSET_EDITMODE_NONE) {
 			return "Attribute '{$sAttCode}' is not edited from the {$sClass} it belongs to.".$sOther;
+		}
+		// Before the next rule, whose advice (the same rows, unchanged) a row iTop cannot match has no way to follow.
+		$sReplaces = ChildRows::RefusalToReplace($oAttDef, $aAdded, $aRemoved);
+		if ($sReplaces !== null) {
+			return $sReplaces;
 		}
 		if ($oAttDef->GetEditMode() === LINKSET_EDITMODE_ADDONLY && (!empty($aModified) || !empty($aRemoved))) {
 			return "Attribute '{$sAttCode}' only accepts additions: send the current items with the new ones, unchanged.".$sOther;

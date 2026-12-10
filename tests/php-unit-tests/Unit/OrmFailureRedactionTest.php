@@ -115,8 +115,8 @@ class OrmFailureRedactionTest extends TestCase
 			'the reference is handed out without naming anything that resolves it'
 		);
 		$this->assertTrue(
-			$oReport->HasStringContaining('core_object_search_by_class', 'auditLookup'),
-			'nothing tells the reader how to find the row the reference is on'
+			$oReport->HasStringContaining('core_object_search_by_oql', 'auditLookup') && $oReport->HasStringContaining('error_ref LIKE', 'auditLookup'),
+			'nothing tells the reader how to find the row the reference is on: it can hold several, so an equality finds none'
 		);
 		$this->assertTrue($oReport->HasCall(PortalMode::class.'::Current', 'auditLookup'));
 		$this->assertFalse($oReport->HasStringContaining('quote that reference', 'RejectedValue'));
