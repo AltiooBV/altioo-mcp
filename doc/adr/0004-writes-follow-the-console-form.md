@@ -199,8 +199,13 @@ iTop's lists do:
   the flag methods, which no query can express, each object a condition on its fields matched is asked after the query,
   and one where the field is hidden is dropped as if it had not matched.
 - Filtering by agent, team or closing date keeps working: it finds the objects where the details page shows that field.
-- **A sort** on such a field puts the objects that hide it last, in id order, as if they held no value; **a group**
-  counts them under an empty value.
+- **A hidden value reads as "none", as iTop stores it for that type**: `0` for a key, `''` for a text, `NULL` for a date, a
+  list of values or a field read through a key. So `agent_id = 0`, iTop's own way to ask for unassigned tickets, finds a
+  new request, whatever agent it holds (decided by Guy Couronne, 2026-12-10, after the re-review of that day found that
+  it missed them all, R32-3). Every object that hides the field reads the same, so the answer says nothing of the value.
+- **A sort** on such a field puts the objects that hide it last, in id order; **a group** counts them with the objects
+  that hold no value.
+- **A file** is a field like another: `core_object_get_document` answers one the object's form hides as one that is not there.
 - **A class whose PHP decides its flags** has a `GetAttributeFlags()` of its own, or a listener on
   `EVENT_DB_SET_ATTRIBUTES_FLAGS`, which iTop's own `GetAttributeFlags()` asks for more flags. Both are looked up on the
   running instance and both count when a parent class has them, so a datamodel's new one counts without a list. A condition, a join, a group or a find by name on it
@@ -222,9 +227,8 @@ Where it stops:
 - A condition the datamodel or an administrator wrote (a portal scope, a key's value-set filter) is not the caller's and
   is not rewritten, as for ADR 0023, Amendment 1.
 - History entries keep their earlier rule: the activity panel shows them whatever the flags.
-- For a class whose PHP decides its flags, a word of `core_object_find_by_name` is compared in PHP, case-insensitively, so
-  a match the database found through an accent alone is dropped; and an OQL condition is held to every field it reads,
-  so an `OR` whose other branch matched does not keep an object that hides one of them.
+- For a class whose PHP decides its flags, an OQL condition is held to every field it reads, so an `OR` whose other
+  branch matched does not keep an object that hides one of them, and a condition for "none" does not find it either.
 
 This endpoint is stricter than iTop's lists, exports and REST on purpose: the details page is the screen that decides what
 a user is meant to see of one object.

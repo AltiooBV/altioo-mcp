@@ -20,6 +20,7 @@ use Altioo\iTop\Extension\MCP\Service\Read\ObjectQuery;
 use Altioo\iTop\Extension\MCP\Service\Rights\ChangeLogReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionSearches;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
+use Altioo\iTop\Extension\MCP\Service\Rights\FormHiding;
 use AttributeBlob;
 use DBObject;
 use DBObjectSet;
@@ -91,7 +92,7 @@ final class DocumentFetch
 			$oObject = $oAccess->ShownAttachment($iId)
 				?? throw new MCPDocumentException("Object {$sClass}::{$iId} not found.");
 
-			return self::served($oObject->Get($sAttCode), $sClass, $iId, $sAttCode);
+			return self::served($oObject, $sClass, $iId, $sAttCode);
 		}
 
 		// Through a set, because a set is what applies object-level rights -
@@ -142,16 +143,18 @@ final class DocumentFetch
 			}
 		}
 
-		return self::served($oObject->Get($sAttCode), $sClass, $iId, $sAttCode);
+		return self::served($oObject, $sClass, $iId, $sAttCode);
 	}
 
 	/**
-	 * The document, once it is certain it may be read: present, and within the ceiling.
+	 * The document, once it is certain it may be read: shown by the object's own form, present, and within the ceiling.
 	 *
 	 * @throws MCPDocumentException
 	 */
-	private static function served(mixed $value, string $sClass, int $iId, string $sAttCode): ormDocument
+	private static function served(DBObject $oObject, string $sClass, int $iId, string $sAttCode): ormDocument
 	{
+		// A file the object's form hides is answered as one that is not there (doc/adr/0004, Amendment 3).
+		$value = FormHiding::HiddenOn($oObject, $sAttCode) ? null : $oObject->Get($sAttCode);
 		if (!$value instanceof ormDocument || $value->IsEmpty()) {
 			throw new MCPDocumentException("{$sClass}::{$iId} carries no document in '{$sAttCode}'.");
 		}

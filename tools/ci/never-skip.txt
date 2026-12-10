@@ -74,3 +74,8 @@ default * FormHidingTest::testAFindByNameDoesNotMatchTheHiddenAgentsName
 default * FormHidingTest::testTheOperatorSetsHowManyObjectsOneCallChecks
 default * FormHidingTest::testThePortalsSearchDoesNotLookInAHiddenColumn
 default * FormHidingTest::testAFieldAParentClassHidesByAListenerIsNotMatchedOnAChild
+default * FormHidingTest::testAHiddenKeyReadsAsNoneLikeAnEmptyOne
+default * FormHidingTest::testAHiddenTextReadsAsEmpty
+default * FormHidingTest::testAPersonIsFoundByNameWithoutTheAccents
+default * FormHidingTest::testAPageOfPeopleDoesNotLoadThemAllNorTheirPhotos
+default * FormHidingTest::testAFileTheFormHidesIsNotServed

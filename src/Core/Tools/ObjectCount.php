@@ -570,7 +570,7 @@ class ObjectCount extends AbstractObjectSearch implements PortalAware
 			return self::groupsOfEach($sClass, $aAll['objects'], $aGroupBy, $fLabelOfKey, $aLabels);
 		}
 
-		// A field some state hides is grouped as empty there (doc/adr/0004, Amendment 3). That is asked in the search and not
+		// A field some state hides is grouped there with the rows that hold none (doc/adr/0004, Amendment 3). That is asked in the search and not
 		// in the group: iTop takes no `id` in a group, and the states of a parent class's children are found by it. So each
 		// such field cuts the search in two, the rows with a value to show and the rows with none, which share no group.
 		$sAlias = $oSearch->GetClassAlias();
@@ -580,13 +580,21 @@ class ObjectCount extends AbstractObjectSearch implements PortalAware
 			if ($sShown === null) {
 				continue;
 			}
+			$mNone = FormHiding::EmptyValue($sClass, $sAttCode);
 			$aCut = [];
 			foreach ($aParts as $aPart) {
 				foreach ([0, 1] as $iEmpty) {
 					$oPart = $aPart['search']->DeepClone();
 					$oValue = new FunctionExpression('IF', [Expression::FromOQL($sShown), new FieldExpression($sAttCode, $sAlias), new ScalarExpression(null)]);
-					$oPart->AddConditionExpression(new BinaryExpression(new FunctionExpression('ISNULL', [$oValue]), '=', new ScalarExpression($iEmpty)));
-					$aCut[] = ['search' => $oPart, 'empty' => array_merge($aPart['empty'], $iEmpty === 1 ? [$sAttCode] : [])];
+					$oIsNone = $mNone === null
+						? new FunctionExpression('ISNULL', [$oValue])
+						: new FunctionExpression('IF', [
+							new BinaryExpression(new FunctionExpression('COALESCE', [$oValue, new ScalarExpression($mNone)]), '=', new ScalarExpression($mNone)),
+							new ScalarExpression(1),
+							new ScalarExpression(0),
+						]);
+					$oPart->AddConditionExpression(new BinaryExpression($oIsNone, '=', new ScalarExpression($iEmpty)));
+					$aCut[] = ['search' => $oPart, 'empty' => $aPart['empty'] + ($iEmpty === 1 ? [$sAttCode => $mNone] : [])];
 				}
 			}
 			$aParts = $aCut;
@@ -594,7 +602,9 @@ class ObjectCount extends AbstractObjectSearch implements PortalAware
 
 		$aRows = [];
 		foreach ($aParts as $aPart) {
-			$aRows = array_merge($aRows, self::rowsOf($aPart['search'], $sAlias, array_values(array_diff($aGroupBy, $aPart['empty']))));
+			foreach (self::rowsOf($aPart['search'], $sAlias, array_values(array_diff($aGroupBy, array_keys($aPart['empty'])))) as $aRow) {
+				$aRows[] = ['values' => $aRow['values'] + $aPart['empty'], 'count' => $aRow['count']];
+			}
 		}
 		usort($aRows, static fn (array $a, array $b): int => $b['count'] <=> $a['count']);
 
@@ -665,7 +675,9 @@ class ObjectCount extends AbstractObjectSearch implements PortalAware
 		foreach ($aObjects as $oObject) {
 			$aShown = [];
 			foreach ($aGroupBy as $sAttCode) {
-				$aShown[$sAttCode] = FormHiding::HiddenOn($oObject, $sAttCode) ? null : $oObject->Get($sAttCode);
+				// One group for the objects that hide the field and those that hold none.
+				$mValue = FormHiding::HiddenOn($oObject, $sAttCode) ? null : $oObject->Get($sAttCode);
+				$aShown[$sAttCode] = $mValue === null || MetaModel::GetAttributeDef($sClass, $sAttCode)->IsNull($mValue) ? FormHiding::EmptyValue($sClass, $sAttCode) : $mValue;
 			}
 			$sKey = serialize($aShown);
 			$aCounted[$sKey] ??= ['value' => $aShown, 'count' => 0];

@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Altioo\iTop\Extension\MCP\Service\Rights;
 
+use AttributeBlob;
 use AttributeExternalField;
 use Altioo\iTop\Extension\MCP\Helper\Settings;
 use DBObject;
@@ -183,8 +184,8 @@ final class FormHiding
 
 	/**
 	 * Rewrites a search so that no condition reads a field where the lifecycle hides it: each such field in a condition
-	 * reads as empty there (`IF(<shown>, field, NULL)`), a full-text match ignores it, a join over such a key does not
-	 * join, and the same in every union branch and sub-query.
+	 * reads there as a field of its type that holds nothing ({@see EmptyValue()}), a full-text match ignores it, a join over
+	 * such a key does not join, and the same in every union branch and sub-query.
 	 *
 	 * @return array{php: array<string, array<int, string>>, nested: bool, too_many?: string} The attributes, by alias, that
 	 *         a condition reads on a class whose PHP decides what it hides, for the caller to ask of each object (none for a
@@ -251,6 +252,30 @@ final class FormHiding
 		$oSearch->ResetCondition();
 		$oSearch->AddConditionExpression($oOwn);
 		$oSearch->AddConditionExpression($oAdded);
+	}
+
+	/**
+	 * Has a set that is walked object by object leave out the files its rows hold (a person's photo): asking flags needs
+	 * none, and a thousand rows would bring a thousand of them. iTop reads one from the database when it is asked for.
+	 * Before the first fetch.
+	 */
+	public static function SkipFiles(\DBObjectSet $oSet, DBSearch|DBObjectSearch $oSearch): void
+	{
+		$bFiles = false;
+		$aLoad = [];
+		foreach ($oSearch->GetSelectedClasses() as $sAlias => $sClass) {
+			$aLoad[$sAlias] = [];
+			foreach (MetaModel::ListAttributeDefs($sClass) as $sAttCode => $oAttDef) {
+				if ($oAttDef instanceof AttributeBlob) {
+					$bFiles = true;
+				} else {
+					$aLoad[$sAlias][] = (string)$sAttCode;
+				}
+			}
+		}
+		if ($bFiles) {
+			$oSet->OptimizeColumnLoad($aLoad);
+		}
 	}
 
 	/** Said when a class whose PHP decides what it hides matched more objects than one call checks. */
@@ -337,6 +362,7 @@ final class FormHiding
 		$oWalked = $oBranch->DeepClone();
 		$oWalked->SetSelectedClasses(array_values(array_unique(array_merge([$sAlias], array_map('strval', array_keys($aRead))))));
 		$oSet = new \DBObjectSet($oWalked);
+		self::SkipFiles($oSet, $oWalked);
 		$iLeft -= $oSet->Count();
 		if ($iLeft < 0) {
 			return false;
@@ -395,6 +421,7 @@ final class FormHiding
 			return $oExpression;
 		}
 		$oSet = new \DBObjectSet($oInner);
+		self::SkipFiles($oSet, $oInner);
 		if ($oSet->Count() > self::MostChecked()) {
 			$aFound['too_many'] = $oInner->GetClass();
 
@@ -435,7 +462,7 @@ final class FormHiding
 
 			return $sCondition === null
 				? $oExpression
-				: new FunctionExpression('IF', [Expression::FromOQL($sCondition), $oExpression, new ScalarExpression(null)]);
+				: new FunctionExpression('IF', [Expression::FromOQL($sCondition), $oExpression, new ScalarExpression(self::EmptyValue($aAliases[(string)$oExpression->GetParent() ?: $aAliases['']], (string)$oExpression->GetName()))]);
 		}
 
 		// Any other node: the same node with each expression it holds rewritten.
@@ -473,6 +500,29 @@ final class FormHiding
 		}
 
 		return self::StateCondition($sClass, $sAlias, $sAttCode);
+	}
+
+	/**
+	 * What a hidden field reads as: what iTop stores for that type when there is nothing, 0 for a key, '' for a text, NULL for
+	 * a date or a list of values, so that "no agent" (`agent_id = 0`) finds a request whose form hides its agent (R32-3). The same for every object that
+	 * hides the field, so it tells nothing of what is stored. NULL for a field read through a key, which is what iTop
+	 * reads when the key is empty, and for a type whose empty value is an object.
+	 */
+	public static function EmptyValue(string $sClass, string $sAttCode): int|string|null
+	{
+		$oAttDef = MetaModel::GetAttributeDef($sClass, $sAttCode);
+		if ($oAttDef instanceof AttributeExternalField) {
+			return null;
+		}
+		$mEmpty = $oAttDef->GetNullValue();
+		if (!is_int($mEmpty) && !is_string($mEmpty)) {
+			return null;
+		}
+		// An enum's empty value is '' in PHP and NULL in its column, so the column's is asked; the first is the field itself.
+		/** @var int|string|false|null $mStored */
+		$mStored = current($oAttDef->GetSQLValues($mEmpty));
+
+		return is_int($mStored) || is_string($mStored) ? $mStored : null;
 	}
 
 	/** @return array<string, bool|array<int, string>> */

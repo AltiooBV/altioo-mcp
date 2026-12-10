@@ -38,7 +38,7 @@ entry itself, not left to be inferred from it.
 
 *For clients and gateways*
 
-- **A field the object's own form hides is no longer served or matched on that object** ([entry](#u-form-hidden); [ADR 0004, Amendment 3](doc/adr/0004-writes-follow-the-console-form.md)): a request's agent while it is new, say. A filter, an OQL condition, a join, a sort, a group or a find by name reads it as empty there; a hidden value sorts last. A class whose PHP decides what it hides is asked object by object, and a call that would ask more than `mcp_max_objects_checked` objects (5,000 unless set) is refused and asks for a narrower filter.
+- **A field the object's own form hides is no longer served or matched on that object** ([entry](#u-form-hidden); [ADR 0004, Amendment 3](doc/adr/0004-writes-follow-the-console-form.md)): a request's agent while it is new, say. A filter, an OQL condition, a join, a sort, a group or a find by name reads it as "none" there, so `agent_id = 0` finds a new request; a hidden value sorts last. A class whose PHP decides what it hides is asked object by object, and a call that would ask more than `mcp_max_objects_checked` objects (5,000 unless set) is refused and asks for a narrower filter.
 - **`core_my_open_tickets` lists the tickets you are the caller of; tickets assigned to you no longer appear** ([entry](#u-my-tickets)).
 - **The deletion plan lists the files that go with what it deletes** ([entry](#u-delete-attachments); [ADR 0026, Amendment 3](doc/adr/0026-whoever-may-edit-the-host-may-remove-its-attachment.md)). `core_object_delete` and `core_object_bulk_delete` answer a new list, `deletionPlan.attachments`, on a dry run and a real call: for each object they delete that takes its attachments with it, the count and, where the account may read them, each file's id and name. A deletion that would remove files while `Attachment` is excluded is refused.
 - **A refused write's audit row names its target, and `core_my_activity` shows it** ([entry](#u-refused-audit)): each row of a refused write carries `attempted` (class and ids, narrowed as `read` is) beside the `reason` it already gave.
@@ -401,8 +401,9 @@ entry itself, not left to be inferred from it.
   `GetAttributeFlags()` hides, while this endpoint served it on a read and matched it in a filter, a join, a sort, a group
   and a find by name: a new request's agent, a closed one's hidden fields. Each read now leaves out what the object's form
   hides (`FormHiding::HiddenOn()`, asked in `ObjectSerializer::MayReadAttribute()`), and each route that matches a caller's
-  condition calls `FormHiding::Guard()` in its own source: a hidden value reads as empty there, inside a sub-query or a join
-  too, and sorts last. A class whose PHP decides its flags, by its own method or a listener, its own or a
+  condition calls `FormHiding::Guard()` in its own source: a hidden value reads as "none" there (`0` for a key, so
+  `agent_id = 0` finds a new request), inside a sub-query or a join
+  too, and sorts last. `core_object_get_document` answers a hidden file as one that is not there. A class whose PHP decides its flags, by its own method or a listener, its own or a
   parent's, is asked object by object (stock `Oauth2Client` hides `authorization_state` so), at most 5,000 per call
   unless the operator sets `mcp_max_objects_checked` (a new setting), above which the call is refused. `core_portal_list`'s search and a portal count by group follow the same
   rule. History entries are not changed. For packs: `FormHiding`

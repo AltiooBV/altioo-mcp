@@ -87,7 +87,8 @@ Settings agent skills read here.
   names an excluded or portal-hidden attribute ([0004](doc/adr/0004-writes-follow-the-console-form.md), Amendment 1). A transition into a
   state that makes an excluded attribute mandatory is refused for every object, and portal mode asks only for what its transition form
   lets the user set: `ExclusionPolicy::RefusalToTransition()` and `ObjectAccess::MandatoryForStimulus()` (0004, Amendment 2). A field the object's own form hides
-  (its state's flags, or its class's PHP) is absent from that object, and a filter, sort, group or find by name matches it only where shown;
+  (its state's flags, or its class's PHP) is absent from that object, and a filter, sort, group or find by name matches it only where shown
+  (elsewhere it reads as iTop's own "none", `0` for a key, so `agent_id = 0` finds a new request);
   stricter than iTop's lists and REST on purpose; a route that matches a caller's condition calls `FormHiding::Guard()` in its own
   source, and a read asks `FormHiding::HiddenOn()` (0004, Amendment 3).
   Also: write nothing but iTop's own line into `CMDBChange.userinfo` — no `(MCP: …)` suffix, or the
