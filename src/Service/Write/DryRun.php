@@ -234,10 +234,16 @@ final class DryRun
 		}
 
 		if ($bOk) {
+			// iTop checks the rows of a link set only as it writes them, after the object (R35-1).
+			$aRowIssues = RowChecks::Issues($oObject);
+			if ($aRowIssues !== []) {
+				throw ToolRefusal::Because("{$sWhat} cannot be written as described: ".implode(' ', $aRowIssues));
+			}
+
 			return;
 		}
 
-		$aIssues = self::withoutQuotedFiles(get_class($oObject), array_map('strval', (array)$aIssues));
+		$aIssues = self::WithoutQuotedFiles(get_class($oObject), array_map('strval', (array)$aIssues));
 
 		// A validation message names the field it is about, which for an excluded one is a leak: those
 		// are not repeated, and the call says only that it cannot be written as described.
@@ -272,8 +278,10 @@ final class DryRun
 	 * @param array<int|string, string> $aIssues
 	 *
 	 * @return array<int|string, string>
+	 *
+	 * @internal Public for {@see RowChecks}; not part of the surface a pack may call.
 	 */
-	private static function withoutQuotedFiles(string $sClass, array $aIssues): array
+	public static function WithoutQuotedFiles(string $sClass, array $aIssues): array
 	{
 		$sOpening = 'Wrong format [';
 		foreach ($aIssues as $iIssue => $sIssue) {

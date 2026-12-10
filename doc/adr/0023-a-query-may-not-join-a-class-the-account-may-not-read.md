@@ -53,3 +53,20 @@ names is still absent (ADR 0012).
 
 Enforced by: `ObjectAllowedValuesTest` (a foreign `org_id` refused before it binds; a filter over an excluded class gives no list; a filter that joins
 a class the account may not read is still computed).
+
+## Amendment 2 — a key inside a list's row is an id, and a criteria object is a search (2026-12-10)
+
+- Decided by: Guy Couronne, 2026-12-10 ("fix all"), on the independent review of that day (R35-11, R35-4) and the live check that found the same (R36-1).
+
+This record covered an OQL string given as an external key's value, and only where the key is an attribute of the object written. The same string in a
+key of a list's row (`contacts_list: [{"contact_id": "SELECT Person … JOIN UserLocal …"}]`) went to iTop unchecked in console mode, and so did a
+criteria object, at any depth. A dry run was accepted when it matched one object and refused otherwise.
+
+- **A key in a row takes an id**, in console mode as portal mode already did. A caller finds the object first.
+- **A key of the object itself still takes a query or a criteria object.** The criteria are held to what `core_object_search_by_class` holds its filters
+  to: the class readable, no attribute that is excluded or that may not be searched. A key among them is held to this same rule.
+- **iTop does not run the search again.** Its own lookup has none of these rules, so the write is given the id that was found.
+
+Rejected: checking a query in a row as one on the object is checked. It keeps a form nobody documented, for a set whose rows read as ids.
+
+Enforced by: `ConditionRoutesContractTest` (unit suite) and `LinkRowGuardTest` (integration suite, on the list of tests that may not skip).

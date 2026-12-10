@@ -572,6 +572,10 @@ final class WriteOutcome
 	 * written, and the reasonable next move on an error is to try again. That
 	 * is a second object.
 	 *
+	 * The key alone does not say so: iTop gives the object its key, writes the rows of its link sets and, when one of
+	 * them fails, rolls everything back and leaves the key on the object. That was answered as a success, with the id of
+	 * an object that does not exist (R35-1b). So the row is looked for, and only one that is known to be absent is none.
+	 *
 	 * Guarded, because it runs while an exception is already being reported:
 	 * an object left in a state where even reading its key throws must not
 	 * replace the failure being described with one from the describing.
@@ -585,7 +589,9 @@ final class WriteOutcome
 		}
 
 		try {
-			return ObjectId::Normalise($oObject->GetKey());
+			$iId = ObjectId::Normalise($oObject->GetKey());
+
+			return $iId === null || self::IsGone(get_class($oObject), $iId) ? null : $iId;
 		} catch (Throwable $e) {
 			return null;
 		}

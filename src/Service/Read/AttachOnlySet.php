@@ -26,6 +26,13 @@ final class AttachOnlySet
 		return !$oAttDef->IsIndirect() && $oAttDef->GetEditMode() === LINKSET_EDITMODE_ADDREMOVE;
 	}
 
+	/** Whether the set is written from the object it belongs to at all. */
+	public static function IsWritten(AttributeLinkedSet $oAttDef): bool
+	{
+		return in_array($oAttDef->GetEditWhen(), [LINKSET_EDITWHEN_ALWAYS, LINKSET_EDITWHEN_ON_HOST_EDITION], true)
+			&& $oAttDef->GetEditMode() !== LINKSET_EDITMODE_NONE;
+	}
+
 	/** The key is not named to a portal user, whose form may hide it, nor when the operator excluded it. */
 	public static function HowToAttach(AttributeLinkedSet $oAttDef): string
 	{

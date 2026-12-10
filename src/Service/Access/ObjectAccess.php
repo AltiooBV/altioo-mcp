@@ -15,6 +15,7 @@ use Altioo\iTop\Extension\MCP\Helper\PortalMode;
 use Altioo\iTop\Extension\MCP\Service\Read\ObjectHistory;
 use Altioo\iTop\Extension\MCP\Service\Read\ObjectQuery;
 use Altioo\iTop\Extension\MCP\Service\Read\ObjectGrades;
+use Altioo\iTop\Extension\MCP\Service\Read\StoredValue;
 use DBObject;
 use DBObjectSearch;
 use DBObjectSet;
@@ -184,7 +185,7 @@ class ObjectAccess
 	/**
 	 * Completes the complete list of links a caller sends with the links this
 	 * mode keeps for them, which the caller was never shown and so could not
-	 * send. Nothing on the console, which shows a set whole.
+	 * send. On the console, the children whose own form hides that they are in it.
 	 *
 	 * Called with the set a write is about to replace the current one with,
 	 * before anything is judged or Set(): what the caller is then held to is
@@ -194,6 +195,32 @@ class ObjectAccess
 	 */
 	public function KeepHiddenLinks(DBObject $oObject, string $sAttCode, DBObjectSet $oNewSet): void
 	{
+		$oAttDef = MetaModel::GetAttributeDef(get_class($oObject), $sAttCode);
+		$oSet = $oObject->Get($sAttCode);
+		if (!$oAttDef->IsLinkSet() || !$oSet instanceof \ormLinkSet) {
+			return;
+		}
+		$oSet->Rewind();
+		while ($oLink = $oSet->Fetch()) {
+			if (!StoredValue::IsListed($oAttDef, $oLink)) {
+				$oNewSet->AddObject($oLink);
+			}
+		}
+		$oSet->Rewind();
+	}
+
+	/**
+	 * The columns of each row of a link set that this mode's rows have, by the key of the stored link, with no entry for a
+	 * link the caller is not shown; null when the attribute rights and the form alone decide, as on the console.
+	 * A list sent back keeps what is stored in the others ({@see Service\Write\UnservedColumns}).
+	 *
+	 * @return array<int, array<int, string>>|null
+	 *
+	 * @since 2.2.0
+	 */
+	public function ServedRowColumns(DBObject $oObject, string $sAttCode): ?array
+	{
+		return null;
 	}
 
 	/**

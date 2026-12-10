@@ -5,7 +5,8 @@
 - Status: accepted
 - Amended: 2026-11-28, a write also gives and keeps what the form makes mandatory (Amendment 1); 2026-11-30, what a
   transition asks for and may say (Amendment 2); 2026-12-10, a field is served and matched only where the object's form shows
-  it (Amendment 3); 2026-12-10, a list of child objects never replaces one by a copy (Amendment 4).
+  it (Amendment 3); 2026-12-10, a list of child objects never replaces one by a copy (Amendment 4); 2026-12-10, a write
+  does not tell what a read hides (Amendment 5).
 
 The write tools used to accept any attribute iTop calls writable (`IsWritable()`), as REST
 `core/update` does. Writable means only that the ORM will store a value. It does not mean that
@@ -208,8 +209,8 @@ iTop's lists do:
 - **A file** is a field like another: `core_object_get_document` answers one the object's form hides as one that is not there.
 - **A row of a link set** is the linked object: it leaves out what a read of that object leaves out, so a person's
   `tickets_list` does not give a new request's agent (live check of 2026-12-10, R33-1; fixed rather than recorded as an
-  exception, Guy Couronne, the same day). A set written back keeps the stored value of a column the read left out and the
-  caller did not send: iTop copies every column of the row it is sent, and would empty it (`UnservedColumns`).
+  exception, Guy Couronne, the same day). A set written back keeps the stored value of a column the read left out (one the
+  caller sends is refused: Amendment 5): iTop copies every column of the row it is sent, and would empty it (`UnservedColumns`).
 - **A class whose PHP decides its flags** has a `GetAttributeFlags()` of its own, or a listener on
   `EVENT_DB_SET_ATTRIBUTES_FLAGS`, which iTop's own `GetAttributeFlags()` asks for more flags. Both are looked up on the
   running instance and both count when a parent class has them, so a datamodel's new one counts without a list. A condition, a join, a group or a find by name on it
@@ -257,7 +258,7 @@ on the list of tests that may not skip).
   it, with their cost: "Go, fix all three".
 
 **Context.** A link set is written as its complete list, and a row has no id. In an n-n set that does not matter: a row is a
-link, and iTop finds it again by the object it points at. In a 1-n set the rows are objects of their own, and iTop knows
+link, and iTop finds it again by the object it points at (unless the set allows several links to one object: Amendment 5). In a 1-n set the rows are objects of their own, and iTop knows
 a stored one only by a row that matches it in every column. Some columns cannot be sent: a stopwatch, a case log, a
 computed status. So a request's `related_request_list`, sent back as it was read less what iTop refuses, detached the child
 and created a second request with the same reference and an empty log; a work order with a log went the same way, and a
@@ -281,3 +282,34 @@ Rejected, for now: an `id` in each row, read and written. It would let a list be
 contract for every list, where the child's own tools already do the work.
 
 Enforced by: `LinkedRowsContractTest` (unit suite) and `ChildRowsTest` (integration suite, on the list of tests that may not skip).
+
+## Amendment 5 (2026-12-10): a write does not tell, or empty, what a read leaves out
+
+- Decided by: Guy Couronne, 2026-12-10, on the independent review of that day (R35-1 to R35-11) and the remedies proposed
+  for it: "fix all".
+
+**Context.** Amendment 3 holds reads and searches to the object's form. A write told the same values, on a dry run: a
+list's row with the right hidden value was the stored row, and with a wrong one a new row, which is refused; a key given as
+a query or a criteria object found its target by a hidden field. And a list sent back still emptied columns the caller had
+not seen, where the portal's table has fewer columns than the link, or where iTop knows a link only by its whole row.
+
+The decision, in both modes, on a dry run and a real write:
+
+- **A row that sends a column its stored object does not show is refused, whatever the value**, before the rows are compared.
+  A row that stands for no stored object is not held to this.
+- **What a row does not show** is also what the portal's table does not have (`ObjectAccess::ServedRowColumns()`). It is
+  kept, so adding a contact leaves the role and "do not notify" of the others as they were.
+- **A set that allows several links to one object** (a device's network connections) is refused when it would delete a link
+  with a column not shown and create another to the same object. The link itself is changed with `core_object_update`.
+- **A key given as a query or a criteria object is a search**: it is guarded as every other one, a hidden value reads as
+  "none" there, and iTop is given the id found, never the search
+  ([0023](0023-a-query-may-not-join-a-class-the-account-may-not-read.md), Amendment 2).
+- **A 1-n list is a condition on the child's key.** An object whose form hides that key is not in the list, as a search on
+  the key does not find it, and a list written back leaves it where it is. On stock iTop: a team's `tickets_list` does not
+  hold the new requests.
+- **The values of each row added or changed are checked before the write**, as iTop checks them when it writes the row, and the refusal
+  names the list, the row and the column. A rule of the row's own class is still asked only by the write, since it may
+  read an object that a create has not stored yet.
+
+Enforced by: `ConditionRoutesContractTest` (unit suite), `LinkRowGuardTest`, `RolledBackCreateTest` and `PortalLinkRowsTest`
+(integration suite, on the list of tests that may not skip).

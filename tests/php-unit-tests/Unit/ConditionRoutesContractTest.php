@@ -16,6 +16,7 @@ use Altioo\iTop\Extension\MCP\Core\Tools\PortalList;
 use Altioo\iTop\Extension\MCP\Service\Read\NameSuggestion;
 use Altioo\iTop\Extension\MCP\Service\Read\ObjectSerializer;
 use Altioo\iTop\Extension\MCP\Service\Read\SearchableModelReflection;
+use Altioo\iTop\Extension\MCP\Service\Write\ExternalKeyPolicy;
 use Altioo\iTop\Extension\MCP\Test\Support\SourceCalls;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectSearchByOQL;
 use Altioo\iTop\Extension\MCP\Service\Rights\FormHiding;
@@ -60,6 +61,7 @@ class ConditionRoutesContractTest extends TestCase
 			'the OQL checker, every OQL route'  => [SearchableModelReflection::class, 'masked'],
 			'the suggestion of a name'          => [NameSuggestion::class, 'NearAttributes'],
 			'find by name, the full-text match' => [ObjectFindByName::class, 'matchesIn'],
+			'a key given as a criteria object'  => [ExternalKeyPolicy::class, 'refusalForCriteria'],
 		];
 	}
 
@@ -92,7 +94,6 @@ class ConditionRoutesContractTest extends TestCase
 		'Service/Rights/WriteCap.php'                => 'link rows of the objects a write touched, by key',
 		'Service/Write/DeletionCascade.php'          => 'the attachments of a deleted object, by item_class and item_id, and of those, by id (ADR 0026, Amendment 3)',
 		'Service/Write/EditPolicy.php'               => 'a key\'s value by id',
-		'Service/Write/ExternalKeyPolicy.php'        => 'a key value given as OQL, checked as a query (ADR 0023)',
 	];
 
 	/**
@@ -120,6 +121,7 @@ class ConditionRoutesContractTest extends TestCase
 			'search by OQL'              => [ObjectSearchByOQL::class, 'execute'],
 			'count, console'             => [ObjectCount::class, 'inConsole'],
 			'find by name'               => [ObjectFindByName::class, 'matchesIn'],
+			'a key as a query, criteria' => [ExternalKeyPolicy::class, 'theOne'],
 		];
 	}
 
@@ -131,6 +133,20 @@ class ConditionRoutesContractTest extends TestCase
 	public function testEachRouteReadsAFieldOnlyWhereTheObjectsFormShowsIt(string $sClass, string $sMethod): void
 	{
 		$this->assertTrue(SourceCalls::OfFile(self::src().'/'.self::relative($sClass))->HasCall(FormHiding::class.'::Guard', $sMethod), "{$sClass}::{$sMethod}() matches a field where the object's form hides it");
+	}
+
+	/**
+	 * iTop's own lookup of a key runs a query or a criteria object with none of these rules, so it is given the id the
+	 * policy found, and a key in a row of a list is an id from the start (review 2026-12-10, R35-11 and R35-4).
+	 */
+	public function testITopIsNeverHandedTheCallersSearchForAKey(): void
+	{
+		$sValidated = SourceCalls::OfFile(self::src().'/Service/Write/WriteValues.php')->Code('Validated');
+		$this->assertStringContainsString('ExternalKeyPolicy::RefusalFor($sClass,$sAttCode,$value,$iFound)', $sValidated);
+		$this->assertStringContainsString('RestValue::FromDecodedJson($iFound??$value)', $sValidated);
+
+		$oPolicy = SourceCalls::OfFile(self::src().'/'.self::relative(ExternalKeyPolicy::class));
+		$this->assertStringContainsString('if($oAttDef->IsLinkSet()&&is_array($value)){returnself::refusalInRows(', $oPolicy->Code('RefusalFor'), 'the rows of a list are asked in both modes');
 	}
 
 	public function testThePortalsSearchLooksOnlyInWhatTheObjectsFormShows(): void

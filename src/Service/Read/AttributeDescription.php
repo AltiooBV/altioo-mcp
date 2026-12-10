@@ -636,14 +636,28 @@ final class AttributeDescription
 				return $sGeneral;
 			}
 
+			$bWritten = AttachOnlySet::IsWritten($oAttDef);
 			/** @psalm-suppress RedundantCondition iTop's attribute classes are not all in the stubs */
 			if (!$oAttDef instanceof AttributeLinkedSetIndirect) {
-				if (AttachOnlySet::Is($oAttDef)) {
+				// What the write would refuse is not advised (R35-7): a set not edited from here, and one of an
+				// abstract class, of which no row can be made.
+				if (!$bWritten) {
+					return 'Not written from this object. '.AttachOnlySet::HowToAttach($oAttDef);
+				}
+				if (AttachOnlySet::Is($oAttDef) || MetaModel::IsAbstract($sLinkClass)) {
 					return "Creates no {$sLinkClass}. ".AttachOnlySet::HowToAttach($oAttDef);
+				}
+				if ($oAttDef->GetEditMode() === LINKSET_EDITMODE_ADDONLY) {
+					return "Only accepts additions: send the complete list, as an array of {$sLinkClass} objects keyed by attribute code, with the current ones unchanged. "
+						."To change one, use core_object_update on that {$sLinkClass}.";
 				}
 
 				return "To add one, send the complete list, as an array of {$sLinkClass} objects keyed by attribute code; one left out is removed. "
 					."To change one, use core_object_update on that {$sLinkClass}: an edited row is refused.";
+			}
+
+			if (!$bWritten) {
+				return "Not written from this object: each link is a {$sLinkClass}, written with core_object_create and core_object_update.";
 			}
 
 			$sRemoteKey = $oAttDef->GetExtKeyToRemote();

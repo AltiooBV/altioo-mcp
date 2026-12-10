@@ -10,15 +10,20 @@ namespace Altioo\iTop\Extension\MCP\Service\Write;
 
 use Altioo\iTop\Extension\MCP\Helper\ClassRefusal;
 use Altioo\iTop\Extension\MCP\Helper\ErrorReport;
+use Altioo\iTop\Extension\MCP\Helper\FilterDate;
 use Altioo\iTop\Extension\MCP\Helper\PortalMode;
 use Altioo\iTop\Extension\MCP\Service\Access\ObjectAccess;
+use Altioo\iTop\Extension\MCP\Service\Read\AttributeDescription;
 use Altioo\iTop\Extension\MCP\Service\Read\ObjectQuery;
+use Altioo\iTop\Extension\MCP\Service\Read\ObjectSerializer;
+use Altioo\iTop\Extension\MCP\Service\Read\ShownSet;
 use Altioo\iTop\Extension\MCP\Service\Rights\ChangeLogReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionSearches;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
+use Altioo\iTop\Extension\MCP\Service\Rights\FormHiding;
 
 use DBObjectSearch;
-use DBObjectSet;
+use DBSearch;
 use MetaModel;
 use Throwable;
 use UserRights;
@@ -63,17 +68,23 @@ final class ExternalKeyPolicy
 	 * object; a string that is none of them is named as such here, before the
 	 * ORM turns it into an exception this module may not repeat.
 	 *
-	 * An array is search criteria and stays the ORM's business: it has its own
-	 * shape and its own failures, and guessing at them here would be inventing
-	 * refusals rather than replacing one.
+	 * A query and a criteria object are searches the caller wrote, so they are held to what every search is: the
+	 * classes the account may read (doc/adr/0023), what the operator excluded (doc/adr/0012), what is masked, and what
+	 * an object's form hides (doc/adr/0004, Amendment 5). iTop's own lookup knows none of that, so it is not run: the
+	 * one object found here is handed back in $iFound, and the caller converts that id instead of the value.
 	 *
-	 * @param mixed $value As the caller sent it.
+	 * @param mixed    $value  As the caller sent it.
+	 * @param int|null $iFound Set to the id a query or a criteria object found; null for any other value.
 	 *
 	 * @return string|null The refusal, or null when there is nothing to object to.
 	 * @since 2.0.0
 	 */
-	public static function RefusalFor(string $sClass, string $sAttCode, mixed $value): ?string
+	public static function RefusalFor(string $sClass, string $sAttCode, mixed $value, ?int &$iFound = null): ?string
 	{
+		$iFound = null;
+		if ($value instanceof \stdClass) {
+			$value = get_object_vars($value);
+		}
 		$sExcluded = self::RefusalForExcludedKeys($sClass, $sAttCode, $value);
 		if ($sExcluded !== null) {
 			return $sExcluded;
@@ -81,14 +92,14 @@ final class ExternalKeyPolicy
 
 		$bNumeric = is_int($value) || (is_string($value) && ctype_digit($value));
 
-		if (!$bNumeric && !is_string($value) && !(is_array($value) && PortalMode::Current() !== null)) {
+		if (!$bNumeric && !is_string($value) && !is_array($value)) {
 			return null;
 		}
 
 		try {
 			$oAttDef = MetaModel::GetAttributeDef($sClass, $sAttCode);
-			if ($oAttDef->IsLinkSet() && is_array($value) && PortalMode::Current() !== null) {
-				return self::refusalInPortalLinks($oAttDef->GetLinkedClass(), $sAttCode, $value);
+			if ($oAttDef->IsLinkSet() && is_array($value)) {
+				return self::refusalInRows($oAttDef->GetLinkedClass(), $sAttCode, $value);
 			}
 			if (!$oAttDef->IsExternalKey()) {
 				return null;
@@ -112,8 +123,11 @@ final class ExternalKeyPolicy
 					: sprintf("'%s' points at a %s the portal does not show you.", $sAttCode, $sTarget);
 			}
 
+			if (is_array($value)) {
+				return self::refusalForCriteria($sTarget, $sAttCode, $value, $iFound);
+			}
 			if (!$bNumeric) {
-				return self::RefusalForExternalKeyQuery($sTarget, $sAttCode, (string) $value);
+				return self::RefusalForExternalKeyQuery($sTarget, $sAttCode, (string) $value, $iFound);
 			}
 
 			if ((int) $value === 0 && $oAttDef->IsNullAllowed()) {
@@ -141,6 +155,13 @@ final class ExternalKeyPolicy
 				return sprintf("'%s' could not be checked against what the portal shows, so it was not accepted.", $sAttCode);
 			}
 
+			// Nor may the ORM run a search that could not be checked.
+			if (!$bNumeric) {
+				ErrorReport::Log("Could not check the search given for '{$sAttCode}': ".$e->getMessage());
+
+				return sprintf("The value of '%s' could not be checked, so it was not accepted. Give the id of the object instead.", $sAttCode);
+			}
+
 			// A question about the datamodel must not become the refusal. The
 			// ORM still gets its say, which is where this started.
 			return null;
@@ -148,27 +169,33 @@ final class ExternalKeyPolicy
 	}
 
 	/**
-	 * The same rule for a link set's items, which RestUtils::MakeValue() turns
-	 * into objects through the same search. An item's own external keys take an
-	 * id the portal shows, as the portal's pickers would have offered, and
-	 * nothing else. A code the link class lacks is left to the ORM, which stops
-	 * at it before searching for anything after it.
+	 * The same rule for a link set's items, which RestUtils::MakeValue() turns into objects through the same search, at
+	 * any depth. An item's own external keys take an id and nothing else, in both modes: a query or a criteria object
+	 * there ran unchecked and told, on a dry run, whether it matched (R35-11). In portal mode it is an id the portal
+	 * shows, as its pickers would have offered; on the console iTop looks the id up under the account's rights. A code the
+	 * link class lacks is left to the ORM, which stops at it before searching for anything after it.
 	 *
 	 * @param array<mixed> $aItems As the caller sent them.
 	 */
-	private static function refusalInPortalLinks(string $sLinkClass, string $sAttCode, array $aItems): ?string
+	private static function refusalInRows(string $sLinkClass, string $sAttCode, array $aItems): ?string
 	{
+		$bPortal = PortalMode::Current() !== null;
 		foreach ($aItems as $aItem) {
+			if ($aItem instanceof \stdClass) {
+				$aItem = get_object_vars($aItem);
+			}
 			if (!is_array($aItem)) {
 				continue;
 			}
-			foreach ($aItem as $sItemAttCode => $mValue) {
-				if (!MetaModel::IsValidAttCode($sLinkClass, (string) $sItemAttCode)) {
+			foreach ($aItem as $mItemAttCode => $mValue) {
+				$sItemAttCode = (string)$mItemAttCode;
+				if (!MetaModel::IsValidAttCode($sLinkClass, $sItemAttCode)) {
 					continue;
 				}
-				$oItemDef = MetaModel::GetAttributeDef($sLinkClass, (string) $sItemAttCode);
+				$oItemDef = MetaModel::GetAttributeDef($sLinkClass, $sItemAttCode);
 				if ($oItemDef->IsLinkSet() && is_array($mValue)) {
-					$sNested = self::refusalInPortalLinks($oItemDef->GetLinkedClass(), $sAttCode, $mValue);
+					$sNested = self::RefusalForExcludedKeys($sLinkClass, $sItemAttCode, $mValue)
+						?? self::refusalInRows($oItemDef->GetLinkedClass(), $sAttCode, $mValue);
 					if ($sNested !== null) {
 						return $sNested;
 					}
@@ -179,9 +206,17 @@ final class ExternalKeyPolicy
 				}
 				$sTarget = $oItemDef->GetTargetClass();
 				if (!is_int($mValue) && !(is_string($mValue) && ctype_digit($mValue))) {
-					return sprintf("Give the items of '%s' the id of a %s, taken from a list the portal shows.", $sAttCode, $sTarget);
+					return $bPortal
+						? sprintf("Give the items of '%s' the id of a %s, taken from a list the portal shows.", $sAttCode, $sTarget)
+						: sprintf(
+							"In the items of '%s', '%s' takes the id of a %s, not a query or a criteria object. "
+							."core_object_find_by_name finds an object by name, core_object_search_by_class by attribute.",
+							$sAttCode,
+							$sItemAttCode,
+							$sTarget
+						);
 				}
-				if ((int) $mValue !== 0 && ObjectAccess::Current()->Readable($sTarget, (int) $mValue) === null) {
+				if ($bPortal && (int) $mValue !== 0 && ObjectAccess::Current()->Readable($sTarget, (int) $mValue) === null) {
 					return sprintf("'%s' links a %s the portal does not show you.", $sAttCode, $sTarget);
 				}
 			}
@@ -191,27 +226,9 @@ final class ExternalKeyPolicy
 	}
 
 	/**
-	 * The string form of an external key, which iTop reads as OQL.
-	 *
-	 * Three things can be wrong with it and all three are the caller's to fix,
-	 * so all three are said rather than referred to a log: it is not OQL at
-	 * all, it selects a class that is not the one this key points at, or it
-	 * matches no object - or several, where the key needs exactly one.
-	 *
-	 * The count is asked here even though MakeValue() will ask it again. One
-	 * extra query on a call that was going to make it anyway buys a message
-	 * the caller can act on, and the alternative is the dead end this exists
-	 * to remove. Rights and silo apply exactly as they do to the ORM's own
-	 * attempt, so "no object" here means the same thing it would mean there.
-	 *
-	 * The caller's own string is quoted back; iTop's exception never is. That
-	 * is the line RejectedValue() draws, and it is drawn for the reason given
-	 * there - a MySQLException on this path carries the SQL it issued.
-	 */
-	/**
-	 * A criteria object or the items of a link set naming an attribute the
-	 * operator excluded (doc/adr/0012): searched on, or set, it would be an
-	 * oracle for the value or a way to write it. Refused as an unknown attribute.
+	 * The items of a link set naming an attribute the operator excluded
+	 * (doc/adr/0012): set, it would be an oracle for the value or a way to
+	 * write it. Refused as an unknown attribute.
 	 */
 	private static function RefusalForExcludedKeys(string $sClass, string $sAttCode, mixed $value): ?string
 	{
@@ -221,18 +238,13 @@ final class ExternalKeyPolicy
 
 		try {
 			$oAttDef = MetaModel::GetAttributeDef($sClass, $sAttCode);
-			if ($oAttDef->IsExternalKey()) {
-				$sOn = $oAttDef->GetTargetClass();
-				$aRows = [$value];
-			} elseif ($oAttDef->IsLinkSet()) {
-				$sOn = $oAttDef->GetLinkedClass();
-				$aRows = array_filter($value, 'is_array');
-			} else {
+			if (!$oAttDef->IsLinkSet()) {
 				return null;
 			}
+			$sOn = $oAttDef->GetLinkedClass();
 
-			foreach ($aRows as $aRow) {
-				foreach (array_keys($aRow) as $sKey) {
+			foreach ($value as $mRow) {
+				foreach (array_keys($mRow instanceof \stdClass ? get_object_vars($mRow) : (is_array($mRow) ? $mRow : [])) as $sKey) {
 					// An unknown name is refused in the same words as an excluded one: the two must not be told apart.
 					if (is_string($sKey) && (!MetaModel::IsValidAttCode($sOn, $sKey) || ExclusionPolicy::ExcludesAttribute($sOn, $sKey))) {
 						return "Unknown attribute '{$sKey}' on class '{$sOn}'.";
@@ -246,15 +258,23 @@ final class ExternalKeyPolicy
 		return null;
 	}
 
-	private static function RefusalForExternalKeyQuery(string $sTarget, string $sAttCode, string $sValue): ?string
+	/**
+	 * The string form of an external key, which iTop reads as OQL.
+	 *
+	 * Three things can be wrong with it and all three are the caller's to fix,
+	 * so all three are said rather than referred to a log: it is not OQL at
+	 * all, it selects a class that is not the one this key points at, or it
+	 * matches no object - or several, where the key needs exactly one.
+	 *
+	 * The search is run here and its one object handed back, so that iTop never runs the caller's string itself.
+	 *
+	 * The caller's own string is quoted back; iTop's exception never is. That
+	 * is the line RejectedValue() draws, and it is drawn for the reason given
+	 * there - a MySQLException on this path carries the SQL it issued.
+	 */
+	private static function RefusalForExternalKeyQuery(string $sTarget, string $sAttCode, string $sValue, ?int &$iFound): ?string
 	{
-		$sHow = sprintf(
-			"Give '%s' the id of a %s, an OQL query selecting exactly one (\"SELECT %s WHERE ...\"), or a criteria object. "
-			."core_object_find_by_name finds an object by name, core_object_search_by_class by attribute.",
-			$sAttCode,
-			$sTarget,
-			$sTarget
-		);
+		$sHow = self::how($sTarget, $sAttCode);
 
 		// Held to what this channel serves, as a query is anywhere else (doc/adr/0012), and BEFORE iTop parses it
 		// against the real datamodel: that parse says "unknown filter code" for a name that does not exist and
@@ -298,20 +318,100 @@ final class ExternalKeyPolicy
 			);
 		}
 
-		try {
-			$iCount = (new DBObjectSet(ExclusionSearches::Narrowed($oSearch, $sSelected)))->Count();
-		} catch (Throwable $e) {
-			// The query parses and names the right class; whatever running it
-			// hit is the ORM's to report, on its own attempt.
+		return self::theOne($oSearch, $sSelected, $sTarget, 'query', $sHow, $iFound);
+	}
+
+	/**
+	 * The criteria form of an external key: attribute => value, each to be equal, as core_object_search_by_class filters.
+	 * A key among them is held to this same policy, so a nested query is checked too.
+	 *
+	 * @param array<array-key, mixed> $aCriteria As the caller sent it.
+	 */
+	private static function refusalForCriteria(string $sTarget, string $sAttCode, array $aCriteria, ?int &$iFound): ?string
+	{
+		$sHow = self::how($sTarget, $sAttCode);
+		if (array_is_list($aCriteria)) {
+			return "'{$sAttCode}' takes one object, not a list. ".$sHow;
+		}
+
+		$sClass = $sTarget;
+		if (isset($aCriteria['finalclass'])) {
+			$sClass = is_string($aCriteria['finalclass']) ? $aCriteria['finalclass'] : '';
+			if (!ExclusionPolicy::Serves($sClass) || !MetaModel::IsParentClass($sTarget, $sClass)) {
+				return ClassRefusal::Unreadable($sClass).' '.$sHow;
+			}
+		}
+		unset($aCriteria['finalclass']);
+		if (ExclusionPolicy::ExcludesClass($sClass) || ChangeLogReservation::IsReserved($sClass)
+			|| !UserRights::IsActionAllowed($sClass, UR_ACTION_READ)
+			|| !UserRights::IsActionAllowed($sClass, UR_ACTION_BULK_READ)) {
+			return ClassRefusal::Unreadable($sClass).' '.$sHow;
+		}
+
+		$oSearch = new DBObjectSearch($sClass);
+		foreach ($aCriteria as $mCode => $mValue) {
+			$sCode = (string)$mCode;
+			if (!MetaModel::IsValidAttCode($sClass, $sCode)
+				|| ExclusionPolicy::ExcludesAttribute($sClass, $sCode)
+				|| ObjectSerializer::IsUnsearchable(MetaModel::GetAttributeDef($sClass, $sCode), $sClass)) {
+				return "Unknown attribute '{$sCode}' on class '{$sClass}'.";
+			}
+			$oAttDef = MetaModel::GetAttributeDef($sClass, $sCode);
+			if ($oAttDef->IsExternalKey()) {
+				$iNested = null;
+				$sNested = self::RefusalFor($sClass, $sCode, $mValue, $iNested);
+				if ($sNested !== null) {
+					return $sNested;
+				}
+				$mValue = $iNested ?? $mValue;
+			}
+			if (is_array($mValue) || is_object($mValue)) {
+				return "Attribute '{$sCode}' on class '{$sClass}' takes one value to match. ".$sHow;
+			}
+			$sRefusal = AttributeDescription::FilterRefusal($oAttDef, $sCode, $mValue) ?? FilterDate::Refusal($oAttDef, $sCode, $mValue);
+			if ($sRefusal !== null) {
+				return $sRefusal;
+			}
+			try {
+				$oSearch->AddCondition($sCode, FilterDate::ForFilter($oAttDef, AttributeDescription::ForFilter($oAttDef, $mValue)), '=');
+			} catch (\CoreException) {
+				return "Attribute '{$sCode}' on class '{$sClass}' cannot be used to find an object. ".$sHow;
+			}
+		}
+
+		return self::theOne($oSearch, $sClass, $sTarget, 'criteria object', $sHow, $iFound);
+	}
+
+	/**
+	 * Runs the caller's search as every other one is run, and gives the object it matches when there is exactly one. A
+	 * field an object's form hides reads as empty there (doc/adr/0004, Amendments 3 and 5).
+	 */
+	private static function theOne(DBSearch|DBObjectSearch $oSearch, string $sClass, string $sTarget, string $sWhat, string $sHow, ?int &$iFound): ?string
+	{
+		$oSearch = ExclusionSearches::Narrowed($oSearch, $sClass);
+		$aPage = ShownSet::Page($oSearch, [], 1, 0, FormHiding::Guard($oSearch));
+		if ($aPage['refusal'] !== null) {
+			return $aPage['refusal'];
+		}
+		if ($aPage['total'] === 1 && isset($aPage['objects'][0])) {
+			$iFound = (int)$aPage['objects'][0]->GetKey();
+
 			return null;
 		}
 
-		if ($iCount === 1) {
-			return null;
-		}
+		return $aPage['total'] === 0
+			? sprintf("That %s matches no %s you may read. %s", $sWhat, $sTarget, $sHow)
+			: sprintf("That %s matches %d objects and an external key needs exactly one. %s", $sWhat, $aPage['total'], $sHow);
+	}
 
-		return $iCount === 0
-			? sprintf("That query matches no %s you may read. %s", $sTarget, $sHow)
-			: sprintf("That query matches %d objects and an external key needs exactly one. %s", $iCount, $sHow);
+	private static function how(string $sTarget, string $sAttCode): string
+	{
+		return sprintf(
+			"Give '%s' the id of a %s, an OQL query selecting exactly one (\"SELECT %s WHERE ...\"), or a criteria object. "
+			."core_object_find_by_name finds an object by name, core_object_search_by_class by attribute.",
+			$sAttCode,
+			$sTarget,
+			$sTarget
+		);
 	}
 }

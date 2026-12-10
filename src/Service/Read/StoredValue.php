@@ -8,10 +8,12 @@ declare(strict_types=1);
 
 namespace Altioo\iTop\Extension\MCP\Service\Read;
 
+use Altioo\iTop\Extension\MCP\Service\Rights\FormHiding;
 use AttributeDateTime;
 use AttributeDefinition;
 use AttributeLinkedSet;
 use AttributeSubItem;
+use DBObject;
 use MetaModel;
 use ormLinkSet;
 
@@ -132,7 +134,7 @@ final class StoredValue
 	 * AttributeLinkedSet::GetForJSON(), with each column through Of(): iTop's loop converts the
 	 * columns with GetForJSON(), so a date on a link row came out in the display format too.
 	 *
-	 * Every row of the set, each with the columns a read of that object would serve
+	 * Every row of the set that IsListed(), each with the columns a read of that object would serve
 	 * (ObjectSerializer::MayReadAttribute(); doc/adr/0004, Amendment 3). Called by
 	 * ObjectSerializer::Value() alone, after LinkedRows::Of() has said the datamodel's rows are the
 	 * ones shown (LinkedRowsContractTest).
@@ -148,6 +150,9 @@ final class StoredValue
 
 		$value->Rewind();
 		while ($oLink = $value->Fetch()) {
+			if (!self::IsListed($oAttDef, $oLink)) {
+				continue;
+			}
 			$sLinkClass = get_class($oLink);
 			$aRow = [];
 			$oInstanceSet = null;
@@ -170,5 +175,15 @@ final class StoredValue
 		}
 
 		return $aRows;
+	}
+
+	/**
+	 * Whether a set says the object is in it. A 1-n set is a condition on the child's key to the host, and a key the
+	 * child's own form hides is matched by no condition (doc/adr/0004, Amendments 3 and 5): a team's tickets are not those
+	 * whose form does not show their team yet. A row the call itself adds is the caller's own.
+	 */
+	public static function IsListed(AttributeLinkedSet $oAttDef, DBObject $oLink): bool
+	{
+		return $oAttDef->IsIndirect() || $oLink->IsNew() || !FormHiding::HiddenOn($oLink, $oAttDef->GetExtKeyToMe());
 	}
 }

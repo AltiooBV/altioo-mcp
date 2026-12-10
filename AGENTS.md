@@ -93,6 +93,8 @@ Settings agent skills read here.
   source, and a read asks `FormHiding::HiddenOn()`, for each row of a link set too, whose unserved columns a write keeps (`UnservedColumns`) (0004, Amendment 3).
   A 1-n list never replaces a stored child by a copy: a row has no id, so one that does not match in every column is a new object, refused by
   `ChildRows::RefusalToReplace()` (0004, Amendment 4).
+  Also: a write tells nothing a read hides: a list's row that sends a column its stored object does not show is refused whatever the value, what the row
+  does not show is kept (`UnservedColumns`, `ObjectAccess::ServedRowColumns()`), and a 1-n list leaves out a child whose form hides its key (0004, Amendment 5).
   Also: write nothing but iTop's own line into `CMDBChange.userinfo` — no `(MCP: …)` suffix, or the
   anonymizer misses the entry ([0009](doc/adr/0009-the-change-line-is-the-users-plain-name.md)).
   Also: the files iTop removes with a deleted object (outside its plan) are `deletionPlan.attachments`, never `deleted`, asked before the write
@@ -141,6 +143,7 @@ Settings agent skills read here.
   Also: an OQL query may not join or sub-query a class the account may not read: every class the parsed query names is asked like the
   selected one, on every route that takes OQL, in the words of a direct read; each tool asks `UserRights` in its own source
   ([0023](doc/adr/0023-a-query-may-not-join-a-class-the-account-may-not-read.md)).
+  A key in a list's row takes an id only, and a key's query or criteria object is a search: iTop is handed the id `ExternalKeyPolicy::RefusalFor()` found, never the search (0023, Amendment 2).
   Also: a key's value-set filter, which an administrator wrote, is not caller OQL: `core_object_allowed_values` computes it as iTop does (joins not
   asked, exclusions absent, `values` checked like a write); [0023](doc/adr/0023-a-query-may-not-join-a-class-the-account-may-not-read.md), Amendment 1.
   Also: an `MCP-advisory` credential is not served a pack's write-graded tools (absent, answered as unknown); core tools rehearse
