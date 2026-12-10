@@ -33,7 +33,7 @@ that answered "which agents?". A model could only guess an id and be refused, or
   and empty, or holds a value its filter does not allow, ends with `'agent_id' accepts: 3 (Name), ...` and names the tool for the rest. It is
   computed by the same code with the same checks, and is **empty whenever the tool would not answer for that field**, so a refusal reads the same
   whatever an excluded or unreadable field points at. At most three lists per request (a bulk call refuses a row at a time), then a plain sentence.
-  Names are untrusted text and land in the audit row's `refusal_text`, which has the standing of the parameters.
+  Names are untrusted text and land in the audit row's `refusal_text`, which has the standing of the parameters. A refusal has no `untrusted_text` field, so one that lists a name ends with `UntrustedMarker::UNTRUSTED_NAMES_NOTICE` (review 2026-12-09, R30-HA-1; decided by Guy Couronne, 2026-12-09, "Add all three"), once and only when a name is listed.
 - **The checks stay where ADR 0014 puts them.** The tool asks `AllowedValues::Refusal()` in its own source, and so does every list in a refusal;
   that one shared helper carries checks, so it is taught to the contract tests by name and a test pins its body
   (`AllowedValuesContractTest`).
