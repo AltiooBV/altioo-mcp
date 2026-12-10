@@ -132,8 +132,10 @@ final class StoredValue
 	 * AttributeLinkedSet::GetForJSON(), with each column through Of(): iTop's loop converts the
 	 * columns with GetForJSON(), so a date on a link row came out in the display format too.
 	 *
-	 * Every row of the set. Called by ObjectSerializer::Value() alone, after LinkedRows::Of() has
-	 * said the datamodel's rows are the ones shown (LinkedRowsContractTest).
+	 * Every row of the set, each with the columns a read of that object would serve
+	 * (ObjectSerializer::MayReadAttribute(); doc/adr/0004, Amendment 3). Called by
+	 * ObjectSerializer::Value() alone, after LinkedRows::Of() has said the datamodel's rows are the
+	 * ones shown (LinkedRowsContractTest).
 	 *
 	 * @return array<int, array<string, mixed>>
 	 */
@@ -148,6 +150,7 @@ final class StoredValue
 		while ($oLink = $value->Fetch()) {
 			$sLinkClass = get_class($oLink);
 			$aRow = [];
+			$oInstanceSet = null;
 			foreach (MetaModel::ListAttributeDefs($sLinkClass) as $sCode => $oLinkAttDef) {
 				// The same columns iTop's loop keeps.
 				if ($sCode === 'finalclass' && $sLinkClass === $oAttDef->GetLinkedClass()) {
@@ -155,6 +158,10 @@ final class StoredValue
 				}
 				if ($sCode === $oAttDef->GetExtKeyToMe() || $oLinkAttDef->IsExternalField()
 					|| !$oLinkAttDef->IsBasedOnDBColumns() || !$oLinkAttDef->IsScalar()) {
+					continue;
+				}
+				// The class is always said: the exclusions and the masking that follow are asked of it.
+				if ($sCode !== 'finalclass' && !ObjectSerializer::MayReadAttribute($oLink, $sLinkClass, $sCode, $oInstanceSet)) {
 					continue;
 				}
 				$aRow[$sCode] = self::Of($oLinkAttDef, $oLink->Get($sCode));

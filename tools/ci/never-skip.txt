@@ -79,3 +79,6 @@ default * FormHidingTest::testAHiddenTextReadsAsEmpty
 default * FormHidingTest::testAPersonIsFoundByNameWithoutTheAccents
 default * FormHidingTest::testAPageOfPeopleDoesNotLoadThemAllNorTheirPhotos
 default * FormHidingTest::testAFileTheFormHidesIsNotServed
+default * FormHidingTest::testARowOfALinkSetLeavesOutWhatTheLinkedObjectsFormHides
+default * FormHidingTest::testASetWrittenBackKeepsTheColumnsTheReadLeftOut
+default * FormHidingTest::testASetWrittenBackKeepsAnExcludedColumn

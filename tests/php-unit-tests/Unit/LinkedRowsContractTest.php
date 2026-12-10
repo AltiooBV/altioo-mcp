@@ -21,6 +21,7 @@ use Altioo\iTop\Extension\MCP\Service\Read\ValueCeilings;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Server\RequestScope;
 use Altioo\iTop\Extension\MCP\Service\Write\EditPolicy;
+use Altioo\iTop\Extension\MCP\Service\Write\UnservedColumns;
 use Altioo\iTop\Extension\MCP\Service\Write\WriteOutcome;
 use Altioo\iTop\Extension\MCP\Service\Write\WriteValues;
 use Altioo\iTop\Extension\MCP\Test\Support\SourceCalls;
@@ -110,6 +111,30 @@ class LinkedRowsContractTest extends TestCase
 		}
 		unset($aSide);
 		$this->assertSame($aAllowed, $aFound, 'a link set is rendered somewhere new: rows rendered there are not the portal\'s rows');
+	}
+
+	/**
+	 * A row is the linked object, so each of its columns is asked what a read of that object asks (doc/adr/0004,
+	 * Amendment 3; R33-1), before its value is read. Its class is served whatever the form says: the exclusions and the
+	 * masking that follow are asked of it.
+	 */
+	public function testEachColumnOfARowIsAskedAsOnAReadOfTheLinkedObject(): void
+	{
+		$oSource = SourceCalls::OfClass(StoredValue::class);
+		$this->assertTrue($oSource->HasCall(ObjectSerializer::class.'::MayReadAttribute', 'OfLinkSet'), 'a row serves what the linked object\'s form hides');
+		$sCode = $oSource->Code('OfLinkSet');
+		$this->assertStringContainsString("if(\$sCode!=='finalclass'&&!ObjectSerializer::MayReadAttribute(\$oLink,\$sLinkClass,\$sCode,\$oInstanceSet)){continue;}", $sCode);
+		$this->assertLessThan(strpos($sCode, '$oLink->Get('), strpos($sCode, 'MayReadAttribute'), 'asked before the value is read');
+	}
+
+	/** What a read left out of a row is kept when the set is written back, before what the write changes is judged. */
+	public function testAWriteKeepsTheColumnsAReadLeavesOut(): void
+	{
+		$this->assertTrue(SourceCalls::OfClass(WriteValues::class)->CallsInOrder([UnservedColumns::class.'::Keep', EditPolicy::class.'::RefusalForLinkSet'], 'Validated'));
+		$oSource = SourceCalls::OfClass(UnservedColumns::class);
+		foreach ([ExclusionPolicy::class.'::ExcludesAttribute', ObjectSerializer::class.'::MayReadAttribute'] as $sCall) {
+			$this->assertTrue($oSource->HasCall($sCall, 'unservedOn'), $sCall);
+		}
 	}
 
 	public function testThePortalWithNothingToAskServesNoRow(): void

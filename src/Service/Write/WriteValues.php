@@ -143,6 +143,8 @@ final class WriteValues
 				// keeps the rest (the portal's own form submits a delta, never a rewrite).
 				// Before the comparison below, which would read a hidden row as removed.
 				if ($aValidatedValues[$sAttCode] instanceof DBObjectSet && MetaModel::GetAttributeDef($sClass, $sAttCode)->IsLinkSet()) {
+					// So do the columns a read leaves out of a row they were shown.
+					UnservedColumns::Keep($oObject, $sAttCode, $aValidatedValues[$sAttCode], $value);
 					ObjectAccess::Current()->KeepHiddenLinks($oObject, $sAttCode, $aValidatedValues[$sAttCode]);
 				}
 				// What the set would add, change and remove, judged before
