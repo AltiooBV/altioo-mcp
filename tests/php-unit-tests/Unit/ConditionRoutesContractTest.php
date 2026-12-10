@@ -42,9 +42,9 @@ class ConditionRoutesContractTest extends TestCase
 	/**
 	 * What builds a condition, a sort, a full-text match or a query from text. A sort is `SetOrderBy(` or the order argument
 	 * of `new DBObjectSet($search, $aOrderBy)` (anything but an empty array), and OQL is `FromOQL(` or `FromOQL_AllData(`
-	 * (R31-AR-1).
+	 * (R31-AR-1). A union is a query too, and the match ignores case, as PHP's method and class names do (R30-AR-2).
 	 */
-	private const BUILDS = '/->AddCondition(?:Expression|_FullText[A-Za-z]*|_PointingTo|_ReferencedBy|Advanced)?\(|::FromOQL(?:_AllData)?\(|->SetOrderBy\(|new \\\\?DBObjectSet\([^,;()]*(?:\([^()]*\))?[^,;()]*,\s*+(?!\[\s*\])|new \\\\?DBObjectSearch\(|->Intersect\(/';
+	private const BUILDS = '/->AddCondition(?:Expression|_FullText[A-Za-z]*|_PointingTo|_ReferencedBy|Advanced)?\(|::FromOQL(?:_AllData)?\(|->SetOrderBy\(|new \\\\?DBObjectSet\([^,;()]*(?:\([^()]*\))?[^,;()]*,\s*+(?!\[\s*\])|new \\\\?DB(?:Object|Union)Search\(|->Intersect\(/i';
 
 	/**
 	 * The routes where a caller names the attribute, and the method that asks IsUnsearchable() for it.
@@ -169,6 +169,9 @@ class ConditionRoutesContractTest extends TestCase
 			'the same, qualified and with a call'     => ['$o = new \\DBObjectSet(ExclusionSearches::Narrowed($oSearch, $c), self::order($a, $c));', true],
 			'a literal order'                         => ['new DBObjectSet($oSearch, [\'date\' => false], $aArgs);', true],
 			'OQL with all data'                       => ['$o = DBObjectSearch::FromOQL_AllData($sOql);', true],
+			'a union of searches'                     => ['$o = new \\DBUnionSearch([$oOne, $oOther]);', true],
+			'a method in another case'                => ['$oSearch->addcondition(\'name\', $sName);', true],
+			'a plain array call'                      => ['$a = array_intersect($aOne, $aOther);', false],
 			'OQL'                                     => ['$o = DBObjectSearch::FromOQL($sOql);', true],
 			'a set of one query, no order'            => ['$o = new DBObjectSet($oSearch);', false],
 			'a set with an empty order'               => ['$o = new DBObjectSet($oSearch, [], $aArgs);', false],
