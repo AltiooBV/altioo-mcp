@@ -4,7 +4,8 @@
 - Decided by: Guy Couronne
 - Status: accepted
 - Amended: 2026-11-28, a write also gives and keeps what the form makes mandatory (Amendment 1); 2026-11-30, what a
-  transition asks for and may say (Amendment 2).
+  transition asks for and may say (Amendment 2); 2026-12-10, a field is served and matched only where the object's form shows
+  it (Amendment 3).
 
 The write tools used to accept any attribute iTop calls writable (`IsWritable()`), as REST
 `core/update` does. Writable means only that the ORM will store a value. It does not mean that
@@ -166,3 +167,76 @@ the rule above applied to them and no decision of it reversed):
 Enforced by: `TransitionMandatoryContractTest` (unit suite), `TransitionExclusionTest`, `TransitionOwnFlagsTest` and
 `PortalWriteTest` (integration suite, on the list of tests that may not skip, `tools/ci/never-skip.txt`).
 
+## Amendment 3 (2026-12-10): a field is served and matched only where the object's form shows it
+
+- Decided by: Guy Couronne, 2026-12-10, after the re-review of 2026-12-09 asked where per-object hiding applies. Asked
+  whether console mode follows the details page or iTop's lists, exports and REST: "Like the details page". Asked how a
+  filter treats a hidden value: "Match only where shown".
+- Asked whether a class whose PHP decides its flags is checked object by object, at a cost: "Check each, with a cap",
+  and "you don't know if someone adds a new field with hidden flag, so best to check it for each object".
+- Kept here because it extends this record's rule from what a write may change to what a read may show: the form decides both.
+
+**Context.** iTop hides a field on one object and shows it on another: the lifecycle's flags per state, or a class that
+overrides `GetAttributeFlags()` / `GetInitialStateAttributeFlags()` in PHP. It is common on a stock install: on iTop 3.2.3-3
+a `UserRequest` hides `agent_id` and `team_id` while `new`, and `solution`, `resolution_code`, `resolution_date` and
+`close_date` until it is resolved; `Change` and `Problem` do the same. The console's details form honours it. iTop's lists,
+bulk exports and REST do not (`OPT_ATT_HIDDEN` is read by the details form and its widgets, the activity panel, `DBObject`
+and `MetaModel` only, on 3.2.3-3 and 3.3.0-1), so the same user reads such a field in a list column. Writes already follow
+the form, per object (this record, Amendments 1 and 2); portal mode already serves a field only where the portal's view
+form for that object shows it (`PortalAccess::ShownOf()`).
+
+**The decision.** In both modes, this endpoint holds a field to the object's own form, as the details page does, not as
+iTop's lists do:
+
+- **A read** serves an attribute of an object only where that object's flags (`GetAttributeFlags()`, in its current
+  state, with whatever its class's PHP decides) do not hide it. A hidden one is absent from that object, as an excluded one
+  is (ADR 0012), on every route that serves an object's values: the reads, the searches, a write's `after`. Not decided:
+  history entries, which the details page's activity panel shows for a field however its flags stand (it asks them only to
+  choose its case-log tabs).
+- **A filter, a sort, a count's group and `core_object_find_by_name` match a value only where it is shown.** For a field
+  the lifecycle hides in some states, the condition also requires one of the states where it is shown, added to the query
+  itself, so a hidden value never matches, never orders a row and never makes a group. For a class whose PHP overrides
+  the flag methods, which no query can express, each object a condition on its fields matched is asked after the query,
+  and one where the field is hidden is dropped as if it had not matched.
+- Filtering by agent, team or closing date keeps working: it finds the objects where the details page shows that field.
+- **A sort** on such a field puts the objects that hide it last, in id order, as if they held no value; **a group**
+  counts them under an empty value.
+- **A class whose PHP decides its flags** has a `GetAttributeFlags()` of its own, or a listener on
+  `EVENT_DB_SET_ATTRIBUTES_FLAGS`, which iTop's own `GetAttributeFlags()` asks for more flags. Both are looked up on the
+  running instance and both count when a parent class has them, so a datamodel's new one counts without a list. A condition, a join, a group or a find by name on it
+  asks each object matched, at most 5,000 per call; above that the call is refused and asks for a narrower filter. The
+  cap is the operator's setting `mcp_max_objects_checked`, since what a server and database can afford differs from one
+  instance to the next (Guy Couronne, 2026-12-10). A sub-query on such a class is replaced by the ids of its objects that pass. A sort on it walks
+  the objects in order only as far as the page needs. On stock iTop
+  `Oauth2Client` hides `authorization_state` and its two tokens this way, on every client class below it. `Person`'s
+  override only makes fields read only, so it costs a check per object and drops nothing; it runs a query per person only
+  in demo mode.
+
+- **In portal mode** `core_portal_list` leaves a hidden column out of the row and does not look for the caller's words in
+  it, and a count by group reads it as empty. Which columns are searched stays as decided for
+  [0030](0030-a-keys-label-is-served-only-where-its-target-is-readable.md), Amendment 1.
+
+Where it stops:
+
+- A condition the datamodel or an administrator wrote (a portal scope, a key's value-set filter) is not the caller's and
+  is not rewritten, as for ADR 0023, Amendment 1.
+- History entries keep their earlier rule: the activity panel shows them whatever the flags.
+- For a class whose PHP decides its flags, a word of `core_object_find_by_name` is compared in PHP, case-insensitively, so
+  a match the database found through an accent alone is dropped; and an OQL condition is held to every field it reads,
+  so an `OR` whose other branch matched does not keep an object that hides one of them.
+
+This endpoint is stricter than iTop's lists, exports and REST on purpose: the details page is the screen that decides what
+a user is meant to see of one object.
+
+Rejected: following iTop's lists, exports and REST (no per-object check on console reads). Parity with every other route,
+and no code; but the agent would show what the object's own page hides.
+
+Rejected: refusing to filter, sort, count or find on any field hidden in some state. Simple, but on a stock `UserRequest`
+it ends "the tickets of this agent" and "closed since".
+
+Rejected: per object on reads only, filters left class-level. A value hidden on one object could still be read one prefix
+at a time by filtering on it, as R30-RT-2 showed for masked values.
+
+Enforced by: `ConditionRoutesContractTest` (each route that matches a caller's condition calls `FormHiding::Guard()`, and
+`ObjectSerializer::MayReadAttribute()` asks `FormHiding::HiddenOn()`; unit suite) and `FormHidingTest` (integration suite,
+on the list of tests that may not skip).

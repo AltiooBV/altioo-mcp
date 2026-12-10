@@ -12,10 +12,13 @@ use Altioo\iTop\Extension\MCP\Api\AbstractObjectSearch;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectCount;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectFindByName;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectSearchByClass;
+use Altioo\iTop\Extension\MCP\Core\Tools\PortalList;
 use Altioo\iTop\Extension\MCP\Service\Read\NameSuggestion;
 use Altioo\iTop\Extension\MCP\Service\Read\ObjectSerializer;
 use Altioo\iTop\Extension\MCP\Service\Read\SearchableModelReflection;
 use Altioo\iTop\Extension\MCP\Test\Support\SourceCalls;
+use Altioo\iTop\Extension\MCP\Core\Tools\ObjectSearchByOQL;
+use Altioo\iTop\Extension\MCP\Service\Rights\FormHiding;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -39,9 +42,9 @@ class ConditionRoutesContractTest extends TestCase
 	/**
 	 * What builds a condition, a sort, a full-text match or a query from text. A sort is `SetOrderBy(` or the order argument
 	 * of `new DBObjectSet($search, $aOrderBy)` (anything but an empty array), and OQL is `FromOQL(` or `FromOQL_AllData(`
-	 * (R31-AR-1).
+	 * (R31-AR-1). A union is a query too, and the match ignores case, as PHP's method and class names do (R30-AR-2).
 	 */
-	private const BUILDS = '/->AddCondition(?:Expression|_FullText[A-Za-z]*|_PointingTo|_ReferencedBy|Advanced)?\(|::FromOQL(?:_AllData)?\(|->SetOrderBy\(|new \\\\?DBObjectSet\([^,;()]*(?:\([^()]*\))?[^,;()]*,\s*+(?!\[\s*\])|new \\\\?DBObjectSearch\(|->Intersect\(/';
+	private const BUILDS = '/->AddCondition(?:Expression|_FullText[A-Za-z]*|_PointingTo|_ReferencedBy|Advanced)?\(|::FromOQL(?:_AllData)?\(|->SetOrderBy\(|new \\\\?DBObjectSet\([^,;()]*(?:\([^()]*\))?[^,;()]*,\s*+(?!\[\s*\])|new \\\\?DB(?:Object|Union)Search\(|->Intersect\(/i';
 
 	/**
 	 * The routes where a caller names the attribute, and the method that asks IsUnsearchable() for it.
@@ -80,8 +83,10 @@ class ConditionRoutesContractTest extends TestCase
 		'Service/Read/DatamodelReader.php'           => 'parses a datamodel condition back to OQL, runs nothing',
 		'Service/Read/ObjectHistory.php'             => 'the change log of one object, by class, key and attribute',
 		'Service/Read/ObjectQuery.php'               => 'objects by id',
+		'Service/Read/ShownSet.php'                  => 'adds the states that show a sorted field, from the datamodel, to a search a route already checked',
 		'Service/Rights/DetectionRuleTampering.php'  => 'reads the class of an audit rule, runs nothing',
 		'Service/Rights/ExclusionSearches.php'       => 'narrows a search by excluded classes; its full-text helper leaves out what the caller withholds ($fWithheld)',
+		'Service/Rights/FormHiding.php'              => 'adds the states that show a field, from the datamodel, to a search a route already checked',
 		'Service/Rights/ExclusionSettings.php'       => 'the account\'s profiles, by user and name',
 		'Service/Rights/RecipientQueries.php'        => 'reads the class of a recipient query, runs nothing',
 		'Service/Rights/WriteCap.php'                => 'link rows of the objects a write touched, by key',
@@ -100,6 +105,42 @@ class ConditionRoutesContractTest extends TestCase
 
 		$this->assertTrue($oSource->HasCall(ObjectSerializer::class.'::IsUnsearchable', $sMethod), "{$sClass}::{$sMethod}() lets a withheld value be searched on");
 		$this->assertFalse($oSource->HasCall(ObjectSerializer::class.'::IsSensitive', $sMethod), "{$sClass}::{$sMethod}() asks only whether a value is masked");
+	}
+
+	/**
+	 * The routes where a caller's condition, join, sort or group reaches a field, and the method that guards it where the
+	 * object's form hides that field (doc/adr/0004, Amendment 3).
+	 *
+	 * @return array<string, array{0: class-string, 1: string}>
+	 */
+	public static function guards(): array
+	{
+		return [
+			'search by class'            => [ObjectSearchByClass::class, 'execute'],
+			'search by OQL'              => [ObjectSearchByOQL::class, 'execute'],
+			'count, console'             => [ObjectCount::class, 'inConsole'],
+			'find by name'               => [ObjectFindByName::class, 'matchesIn'],
+		];
+	}
+
+	/**
+	 * @param class-string $sClass
+	 *
+	 * @dataProvider guards
+	 */
+	public function testEachRouteReadsAFieldOnlyWhereTheObjectsFormShowsIt(string $sClass, string $sMethod): void
+	{
+		$this->assertTrue(SourceCalls::OfFile(self::src().'/'.self::relative($sClass))->HasCall(FormHiding::class.'::Guard', $sMethod), "{$sClass}::{$sMethod}() matches a field where the object's form hides it");
+	}
+
+	public function testThePortalsSearchLooksOnlyInWhatTheObjectsFormShows(): void
+	{
+		$this->assertTrue(SourceCalls::OfFile(self::src().'/'.self::relative(PortalList::class))->HasCall(FormHiding::class.'::GuardAdded', 'addSearch'));
+	}
+
+	public function testAReadLeavesOutWhatTheObjectsFormHides(): void
+	{
+		$this->assertTrue(SourceCalls::OfFile(self::src().'/'.self::relative(ObjectSerializer::class))->HasCall(FormHiding::class.'::HiddenOn', 'MayReadAttribute'));
 	}
 
 	public function testEveryFileThatBuildsAConditionIsARouteThatAsksOrSaysWhyItNeedNot(): void
@@ -128,6 +169,9 @@ class ConditionRoutesContractTest extends TestCase
 			'the same, qualified and with a call'     => ['$o = new \\DBObjectSet(ExclusionSearches::Narrowed($oSearch, $c), self::order($a, $c));', true],
 			'a literal order'                         => ['new DBObjectSet($oSearch, [\'date\' => false], $aArgs);', true],
 			'OQL with all data'                       => ['$o = DBObjectSearch::FromOQL_AllData($sOql);', true],
+			'a union of searches'                     => ['$o = new \\DBUnionSearch([$oOne, $oOther]);', true],
+			'a method in another case'                => ['$oSearch->addcondition(\'name\', $sName);', true],
+			'a plain array call'                      => ['$a = array_intersect($aOne, $aOther);', false],
 			'OQL'                                     => ['$o = DBObjectSearch::FromOQL($sOql);', true],
 			'a set of one query, no order'            => ['$o = new DBObjectSet($oSearch);', false],
 			'a set with an empty order'               => ['$o = new DBObjectSet($oSearch, [], $aArgs);', false],

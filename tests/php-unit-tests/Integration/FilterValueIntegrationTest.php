@@ -35,6 +35,7 @@ require_once __DIR__.'/../bootstrap.php';
 class FilterValueIntegrationTest extends ItopDataTestCaseAlias
 {
 	private int $iOrg;
+	private int $iRequest;
 
 	protected function setUp(): void
 	{
@@ -44,7 +45,7 @@ class FilterValueIntegrationTest extends ItopDataTestCaseAlias
 		}
 		$this->exclude([]);
 		$this->iOrg = (int)$this->CreateOrganization('FilterValue '.bin2hex(random_bytes(4)))->GetKey();
-		$this->CreateUserRequest(1, ['org_id' => $this->iOrg, 'caller_id' => $this->CreatePerson(1, $this->iOrg)->GetKey()]);
+		$this->iRequest = (int)$this->CreateUserRequest(1, ['org_id' => $this->iOrg, 'caller_id' => $this->CreatePerson(1, $this->iOrg)->GetKey()])->GetKey();
 	}
 
 	protected function tearDown(): void
@@ -55,6 +56,8 @@ class FilterValueIntegrationTest extends ItopDataTestCaseAlias
 
 	public function testAStopwatchFlagTakesYesAndNoForOneAndZero(): void
 	{
+		// Assigned, where the form shows the SLA flags: a new request hides them (doc/adr/0004, Amendment 3).
+		\CMDBSource::Query('UPDATE '.MetaModel::DBGetTable('UserRequest')." SET status = 'assigned' WHERE id = ".$this->iRequest);
 		$this->assertSame(1, $this->oql("sla_tto_passed = 0"), 'the premise: one request, not passed');
 		$this->assertSame(1, $this->oql("sla_tto_passed = 'yes'"), 'the premise: the database reads yes as 0');
 

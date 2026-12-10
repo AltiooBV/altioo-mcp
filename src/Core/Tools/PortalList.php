@@ -16,6 +16,8 @@ use Altioo\iTop\Extension\MCP\Service\Portal\PortalRows;
 use Altioo\iTop\Extension\MCP\Service\Read\UntrustedMarker;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionSearches;
+use Altioo\iTop\Extension\MCP\Service\Rights\FormHiding;
+use Altioo\iTop\Extension\MCP\Service\Read\ShownSet;
 use DBObjectSet;
 use DBSearch;
 use Mcp\Server\Exception\ToolCallException;
@@ -147,15 +149,18 @@ class PortalList extends AbstractPortalTool
 				return ToolOutput::Json(self::answer($list, $tab, $parent_id, $sClass, 0, $limit, $offset, []));
 			}
 
-			self::addSearch($oQuery, $sClass, $aList['columns'], $search);
+			$fKeep = self::addSearch($oQuery, $sClass, $aList['columns'], $search);
 
-			$oSet = new DBObjectSet($oQuery, self::order($aList, $sClass), [], null, $limit, $offset);
+			$aPage = ShownSet::Page($oQuery, self::order($aList, $sClass), $limit, $offset, ['php' => [], 'nested' => false], $fKeep);
+			if ($aPage['refusal'] !== null) {
+				throw ToolRefusal::Because($aPage['refusal']);
+			}
 			$aRows = [];
-			while ($oObject = $oSet->Fetch()) {
+			foreach ($aPage['objects'] as $oObject) {
 				$aRows[] = self::serialized($oObject, $aList['columns']);
 			}
 
-			return ToolOutput::Json(UntrustedMarker::MarkRows(self::answer($list, $tab, $parent_id, $sClass, $oSet->Count(), $limit, $offset, $aRows), $aRows, $sClass)
+			return ToolOutput::Json(UntrustedMarker::MarkRows(self::answer($list, $tab, $parent_id, $sClass, $aPage['total'], $limit, $offset, $aRows), $aRows, $sClass)
 				+ self::tabsOf($oPolicy, $aList, $sClass));
 		} catch (ToolCallException $oException) {
 			throw $oException;
@@ -207,13 +212,17 @@ class PortalList extends AbstractPortalTool
 	 * required, a quoted phrase matched whole, over the columns the list
 	 * shows - an external key through the name of what it points at.
 	 *
+	 * A column the object's form hides is not looked in on that object (doc/adr/0004, Amendment 3).
+	 *
 	 * @param array<int, string> $aColumns
+	 *
+	 * @return (\Closure(\DBObject): bool)|null What is still to be asked of each object, on a class whose PHP decides what it hides.
 	 */
-	private static function addSearch(DBSearch $oQuery, string $sClass, array $aColumns, string $sSearch): void
+	private static function addSearch(DBSearch $oQuery, string $sClass, array $aColumns, string $sSearch): ?\Closure
 	{
 		$sSearch = trim($sSearch);
 		if ($sSearch === '') {
-			return;
+			return null;
 		}
 
 		$aAttCodes = [];
@@ -240,9 +249,15 @@ class PortalList extends AbstractPortalTool
 		if (count($aNeedles) > self::MAX_SEARCH_WORDS) {
 			throw ToolRefusal::Because(sprintf('A search takes at most %d words; narrow it, or quote a phrase to match it whole.', self::MAX_SEARCH_WORDS));
 		}
-		foreach ($aNeedles as $sNeedle) {
-			$oQuery->AddCondition_FullTextOnAttributes($aAttCodes, $sNeedle);
-		}
+		FormHiding::GuardAdded($oQuery, static function (DBSearch|\DBObjectSearch $oSearch) use ($aAttCodes, $aNeedles): void {
+			foreach ($aNeedles as $sNeedle) {
+				$oSearch->AddCondition_FullTextOnAttributes($aAttCodes, $sNeedle);
+			}
+		});
+
+		return FormHiding::DecidedInPhp($sClass)
+			? static fn (\DBObject $oObject): bool => ShownSet::ShowsWords($oObject, $aAttCodes, $aNeedles)
+			: null;
 	}
 
 	/**

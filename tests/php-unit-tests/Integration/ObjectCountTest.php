@@ -293,6 +293,8 @@ class ObjectCountTest extends ItopDataTestCaseAlias
 		} catch (\Throwable $e) {
 			$this->markTestSkipped('This datamodel does not let a request in A have an agent from B: '.$e->getMessage());
 		}
+		// Assigned, where the form shows the agent and the SLA flags: a new request hides them (doc/adr/0004, Amendment 3).
+		\CMDBSource::Query('UPDATE '.MetaModel::DBGetTable('UserRequest')." SET status = 'assigned' WHERE id = ".$iRequest);
 
 		$aAdmin = $this->runCount(['class' => 'UserRequest', 'filters' => ['title' => 'Count agent '.$this->sSuffix], 'group_by' => ['agent_id']]);
 		$this->assertNotNull($aAdmin['groups'][0]['label']['agent_id'], 'an administrator reads the agent');

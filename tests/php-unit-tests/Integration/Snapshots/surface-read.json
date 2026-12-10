@@ -416,7 +416,7 @@
                         "name"
                     ]
                 },
-                "description": "Free-text search, as the console's global search: the words (AND; double-quote a phrase) are matched against every searchable attribute of every class the user may read. Start here when you know what something is called but not its class. class narrows to a class and its subclasses, which is faster. The limit is filled class by class, not by relevance, so a common word can fill it from the first classes: check truncated.",
+                "description": "Free-text search, as the console's global search: the words (AND; double-quote a phrase) are matched against every searchable attribute of every class the user may read, except values that are masked, unreadable to the user or hidden on the object's form. Start here when you know what something is called but not its class. class narrows to a class and its subclasses, which is faster. The limit is filled class by class, not by relevance, so a common word can fill it from the first classes: check truncated.",
                 "annotations": {
                     "title": "Find Objects by Name",
                     "readOnlyHint": true,

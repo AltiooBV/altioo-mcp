@@ -324,6 +324,23 @@ final class Settings extends SettingNames
 	}
 
 	/**
+	 * The most objects one call may check one by one against their form, as configured (doc/adr/0004, Amendment 3).
+	 *
+	 * @since 2.2.0
+	 */
+	public static function MaxObjectsChecked(): int
+	{
+		$iMost = utils::GetConfig()->GetModuleSetting(MCPModule::MODULE_NAME, self::MODULE_SETTING_MAX_OBJECTS_CHECKED, self::DEFAULT_MAX_OBJECTS_CHECKED);
+		if (!is_int($iMost) || $iMost < 1) {
+			ErrorReport::Log("Itop configuration parameter '".self::MODULE_SETTING_MAX_OBJECTS_CHECKED."' should be a positive integer");
+
+			return self::DEFAULT_MAX_OBJECTS_CHECKED;
+		}
+
+		return $iMost;
+	}
+
+	/**
 	 * Elements per listing page, as configured.
 	 *
 	 * @since 1.3.0

@@ -287,7 +287,7 @@ final class ObjectHistory
 			$aEntry = self::describe($oOp);
 			$sOn = $aEntry['attribute'];
 			if ($sOn !== null && (($fShows !== null && !$fShows($sOn))
-				|| !ObjectSerializer::MayReadAttribute($oObject, $sClass, $sOn, $oInstanceSet))) {
+				|| !ObjectSerializer::MayReadAttribute($oObject, $sClass, $sOn, $oInstanceSet, false))) {
 				continue;
 			}
 

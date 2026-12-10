@@ -61,3 +61,14 @@ default * KeyTargetNameTest::testAFieldOfAnUnreadableTargetIsUnknownToEveryFilte
 # core_object_find_by_name matches nothing a read withholds: a masked value, a key's label whose target is unreadable (review 2026-12-09, R30-RT-2).
 default * MaskedAttributeSearchTest::testAFindByNameDoesNotMatchAMaskedValue
 default * KeyTargetNameTest::testAFindByNameDoesNotMatchAFieldOfAnUnreadableTarget
+
+# A field the object's own form hides is absent from it and never matched, sorted or grouped there (ADR 0004, Amendment 3).
+default * FormHidingTest::testAReadLeavesOutTheFieldWhereTheFormHidesIt
+default * FormHidingTest::testAFilterMatchesOnlyWhereTheFieldIsShown
+default * FormHidingTest::testAnOqlConditionAndAJoinMatchOnlyWhereTheFieldIsShown
+default * FormHidingTest::testACountAndAGroupReadTheHiddenValueAsEmpty
+default * FormHidingTest::testASortPutsWhereTheFieldIsHiddenLast
+default * FormHidingTest::testAFindByNameDoesNotMatchTheHiddenAgentsName
+default * FormHidingTest::testTheOperatorSetsHowManyObjectsOneCallChecks
+default * FormHidingTest::testThePortalsSearchDoesNotLookInAHiddenColumn
+default * FormHidingTest::testAFieldAParentClassHidesByAListenerIsNotMatchedOnAChild

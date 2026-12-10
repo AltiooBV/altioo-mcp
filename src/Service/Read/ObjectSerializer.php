@@ -14,6 +14,7 @@ use Altioo\iTop\Extension\MCP\Service\Audit\ReadSummary;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessGrantFamilies;
 use Altioo\iTop\Extension\MCP\Service\Rights\ChangeLogReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
+use Altioo\iTop\Extension\MCP\Service\Rights\FormHiding;
 use AttributeBlob;
 use AttributeCaseLog;
 use AttributeCustomFields;
@@ -266,9 +267,15 @@ final class ObjectSerializer
 	 * actually answers DEPENDS, which keeps the query off the common path.
 	 *
 	 * @param DBObjectSet|null $oInstanceSet Reused across attributes of one object; created here on first need.
+	 * @param bool             $bAsItsForm   Whether a field the object's form hides is unread (doc/adr/0004, Amendment 3); false only
+	 *                                       for history entries, which that amendment leaves undecided. @since 2.2.0
 	 */
-	public static function MayReadAttribute(DBObject $oObject, string $sClass, string $sAttCode, ?DBObjectSet &$oInstanceSet): bool
+	public static function MayReadAttribute(DBObject $oObject, string $sClass, string $sAttCode, ?DBObjectSet &$oInstanceSet, bool $bAsItsForm = true): bool
 	{
+		// What the object's own form hides, by its state or its class's PHP, is absent from it (doc/adr/0004, Amendment 3).
+		if ($bAsItsForm && FormHiding::HiddenOn($oObject, $sAttCode)) {
+			return false;
+		}
 		if (self::NamesUnreadableTarget($oObject, $sClass, $sAttCode)) {
 			return false;
 		}

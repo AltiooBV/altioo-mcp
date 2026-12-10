@@ -26,6 +26,7 @@ use Altioo\iTop\Extension\MCP\Service\Read\TargetReadable;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessGrantFamilies;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessPolicy;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
+use Altioo\iTop\Extension\MCP\Service\Rights\FormHiding;
 use Altioo\iTop\Extension\MCP\Service\Rights\ServedAccess;
 use Altioo\iTop\Extension\MCP\Service\Rights\TokenScopes;
 use Altioo\iTop\Extension\MCP\Service\Rights\WriteCap;
@@ -141,5 +142,6 @@ final class RequestScope
 
 		ExclusionPolicy::Forget();
 		AccessGrantFamilies::Forget();
+		FormHiding::Forget();
 	}
 }

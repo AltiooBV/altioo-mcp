@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Altioo\iTop\Extension\MCP\Test\Unit;
 
+use Altioo\iTop\Extension\MCP\Service\Audit\WriteSummary;
 use Altioo\iTop\Extension\MCP\Service\Read\TargetReadable;
 use PHPUnit\Framework\TestCase;
 
@@ -22,6 +23,7 @@ class TargetReadableMemoTest extends TestCase
 	protected function tearDown(): void
 	{
 		TargetReadable::Forget();
+		WriteSummary::Forget();
 		parent::tearDown();
 	}
 
@@ -63,6 +65,21 @@ class TargetReadableMemoTest extends TestCase
 		TargetReadable::Forget();
 		TargetReadable::Found(7, null, 'Person', 12, $fAsk);
 		$this->assertSame(6, $oCount->n, 'the next request asks again');
+	}
+
+	/** A write can move the target out of what the account reads, so a later row of a bulk update asks again. */
+	public function testAWriteTheRequestRecordsDropsWhatWasRemembered(): void
+	{
+		[$fBefore] = self::counting(true);
+		[$fAfter, $oCount] = self::counting(false);
+
+		$this->assertTrue(TargetReadable::Found(7, null, 'Person', 12, $fBefore));
+		$this->assertTrue(TargetReadable::Found(7, null, 'Person', 12, $fAfter), 'the premise: remembered until a write');
+
+		WriteSummary::Note('Person', 12, WriteSummary::UPDATED);
+		$this->assertFalse(TargetReadable::Found(7, null, 'Person', 12, $fAfter), 'the person was moved');
+		$this->assertFalse(TargetReadable::Found(7, null, 'Person', 12, $fAfter));
+		$this->assertSame(1, $oCount->n, 'and remembered again from there');
 	}
 
 	public function testANoIsRememberedToo(): void

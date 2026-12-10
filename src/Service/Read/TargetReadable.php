@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Altioo\iTop\Extension\MCP\Service\Read;
 
 use Altioo\iTop\Extension\MCP\Helper\PortalMode;
+use Altioo\iTop\Extension\MCP\Service\Audit\WriteSummary;
 
 /**
  * Whether the object an external key points at is one this request may read,
@@ -33,6 +34,9 @@ final class TargetReadable
 	/** @var array<string, bool> What the query for a target answered, by account, mode, class and id, for the request (R30-RT-1). */
 	private static array $aFound = [];
 
+	/** How many writes the request had recorded when {@see $aFound} was filled. */
+	private static int $iWritesSeen = 0;
+
 	/**
 	 * @param \Closure(string, int): bool $fReadable Target class and id, to whether the portal shows the object.
 	 *
@@ -52,6 +56,7 @@ final class TargetReadable
 	{
 		self::$fReadable = null;
 		self::$aFound = [];
+		self::$iWritesSeen = 0;
 	}
 
 	/**
@@ -59,7 +64,8 @@ final class TargetReadable
 	 * labels of one key, or many rows sharing a target, were one query each (review 2026-12-09, R30-RT-1).
 	 *
 	 * The account and the portal are part of the key, so what one was told is never what another is, and the memo is cleared with the
-	 * rest of the request's state ({@see Forget()}) and so never crosses requests.
+	 * rest of the request's state ({@see Forget()}) and so never crosses requests. It is dropped as soon as the request records a
+	 * write, which can move a target out of what the account reads: the next row of a bulk update asks again.
 	 *
 	 * @param int|string  $mAccount The account the request runs as.
 	 * @param string|null $sPortal  The portal served, null on the console.
@@ -69,6 +75,11 @@ final class TargetReadable
 	 */
 	public static function Found(int|string $mAccount, ?string $sPortal, string $sTarget, int $iId, \Closure $fAsk): bool
 	{
+		$iWrites = count(WriteSummary::Operations());
+		if ($iWrites !== self::$iWritesSeen) {
+			self::$aFound = [];
+			self::$iWritesSeen = $iWrites;
+		}
 		$sKey = $mAccount."\0".($sPortal ?? '')."\0".$sTarget."\0".$iId;
 
 		return self::$aFound[$sKey] ??= $fAsk();
