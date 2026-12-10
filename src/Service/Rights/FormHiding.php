@@ -18,8 +18,10 @@ use FunctionExpression;
 use MetaModel;
 use ReflectionMethod;
 use ReflectionObject;
+use ReflectionProperty;
 use ScalarExpression;
 use BinaryExpression;
+use Combodo\iTop\Service\Events\EventService;
 use Throwable;
 
 /**
@@ -40,7 +42,6 @@ use Throwable;
  */
 final class FormHiding
 {
-	/** The most objects one call checks one by one, for a class whose PHP decides what it hides. */
 	/** The most objects one call asks one by one: `mcp_max_objects_checked`, 5,000 unless the operator sets it. */
 	public static function MostChecked(): int
 	{
@@ -49,6 +50,9 @@ final class FormHiding
 
 	/** Where `GetAttributeFlags()` is iTop's own: a class that declares it anywhere else decides in PHP. */
 	private const ITOP_OWN = ['DBObject', 'CMDBObject', 'cmdbAbstractObject'];
+
+	/** The event iTop's own `GetAttributeFlags()` fires for more flags (EVENT_DB_SET_ATTRIBUTES_FLAGS). */
+	private const FLAGS_EVENT = 'EVENT_DB_SET_ATTRIBUTES_FLAGS';
 
 	/** @var array<string, array<string, bool|array<int, string>>> By class and attribute: per concrete class, true (always shown), false (never) or the states that show it. */
 	private static array $aShown = [];
@@ -79,16 +83,16 @@ final class FormHiding
 		}
 	}
 
-	/** Whether the class, or a concrete class below it, decides its flags in PHP, which no query can express. */
+	/**
+	 * Whether the class, or a concrete class below it, decides its flags in PHP, which no query can express: it has a
+	 * `GetAttributeFlags()` of its own, or a listener that iTop's own one asks for more flags. Either may come from a
+	 * parent class, as `Oauth2Client`'s listener does for every client below it.
+	 */
 	public static function DecidedInPhp(string $sClass): bool
 	{
 		if (!isset(self::$aPhp[$sClass])) {
 			try {
-				$aDeclaring = array_map(
-					static fn (string $sLeaf): string => (new ReflectionMethod($sLeaf, 'GetAttributeFlags'))->getDeclaringClass()->getName(),
-					self::concrete($sClass)
-				);
-				$bPhp = array_diff($aDeclaring, self::ITOP_OWN) !== [];
+				$bPhp = array_filter(self::concrete($sClass), self::leafDecidesInPhp(...)) !== [];
 			} catch (Throwable $e) {
 				$bPhp = true;
 			}
@@ -96,6 +100,24 @@ final class FormHiding
 		}
 
 		return self::$aPhp[$sClass];
+	}
+
+	private static function leafDecidesInPhp(string $sLeaf): bool
+	{
+		$aDeclaring = [(new ReflectionMethod($sLeaf, 'GetAttributeFlags'))->getDeclaringClass()->getName()];
+		if (array_diff($aDeclaring, self::ITOP_OWN) !== []) {
+			return true;
+		}
+		// Registered for the class or a parent of it, from outside.
+		if (EventService::GetListeners(self::FLAGS_EVENT, MetaModel::EnumParentClasses($sLeaf, ENUM_PARENT_CLASSES_ALL, false)) !== []) {
+			return true;
+		}
+		// Registered by the class or a parent of it: each object holds its own list, which iTop gives no method to read.
+		$oListeners = new ReflectionProperty(DBObject::class, 'aEventListeners');
+		$oListeners->setAccessible(true);
+		$aListeners = (array)$oListeners->getValue(MetaModel::NewObject($sLeaf));
+
+		return ($aListeners[self::FLAGS_EVENT] ?? []) !== [];
 	}
 
 	/** Whether some state of some object of the class hides the attribute. */

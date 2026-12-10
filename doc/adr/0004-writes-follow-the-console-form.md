@@ -201,14 +201,16 @@ iTop's lists do:
 - Filtering by agent, team or closing date keeps working: it finds the objects where the details page shows that field.
 - **A sort** on such a field puts the objects that hide it last, in id order, as if they held no value; **a group**
   counts them under an empty value.
-- **A class whose PHP decides its flags** (its own `GetAttributeFlags()`) is found by asking where that method is
-  declared, so a datamodel's new override counts without a list. A condition, a join, a group or a find by name on it
+- **A class whose PHP decides its flags** has a `GetAttributeFlags()` of its own, or a listener on
+  `EVENT_DB_SET_ATTRIBUTES_FLAGS`, which iTop's own `GetAttributeFlags()` asks for more flags. Both are looked up on the
+  running instance and both count when a parent class has them, so a datamodel's new one counts without a list. A condition, a join, a group or a find by name on it
   asks each object matched, at most 5,000 per call; above that the call is refused and asks for a narrower filter. The
   cap is the operator's setting `mcp_max_objects_checked`, since what a server and database can afford differs from one
   instance to the next (Guy Couronne, 2026-12-10). A sub-query on such a class is replaced by the ids of its objects that pass. A sort on it walks
-  the objects in order only as far as the page needs. On stock iTop such overrides (`Person`, `UserLocal`, `OAuthClient`,
-  a few administration classes) make fields read only and hide none, so this costs a check per object and drops nothing
-  there; `Person`'s runs a query per person only in demo mode.
+  the objects in order only as far as the page needs. On stock iTop
+  `Oauth2Client` hides `authorization_state` and its two tokens this way, on every client class below it. `Person`'s
+  override only makes fields read only, so it costs a check per object and drops nothing; it runs a query per person only
+  in demo mode.
 
 - **In portal mode** `core_portal_list` leaves a hidden column out of the row and does not look for the caller's words in
   it, and a count by group reads it as empty. Which columns are searched stays as decided for

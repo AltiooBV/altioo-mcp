@@ -180,6 +180,39 @@ class FormHidingTest extends ItopDataTestCaseAlias
 		$this->assertSame(1, array_sum(array_column($aGroups['groups'], 'count')));
 	}
 
+	/**
+	 * Stock iTop's OAuth 2 clients: the parent class hides `authorization_state` through a listener that iTop's own
+	 * GetAttributeFlags() asks, no class overrides that method, and every client below inherits it.
+	 */
+	public function testAFieldAParentClassHidesByAListenerIsNotMatchedOnAChild(): void
+	{
+		if (!MetaModel::IsValidClass('GitHubOauth2Client')) {
+			$this->markTestSkipped('Needs combodo-oauth2-client.');
+		}
+		$sState = 'state-'.$this->sSuffix;
+		$iClient = (int)$this->createObject('GitHubOauth2Client', [
+			'name' => 'Client '.$this->sSuffix, 'provider' => 'GitHub', 'client_id' => 'id', 'client_secret' => 'not-a-secret', 'authorization_state' => $sState,
+		])->GetKey();
+		$this->assertSame($sState, (string)MetaModel::GetObject('GitHubOauth2Client', $iClient)->Get('authorization_state'), 'the premise: the client holds it');
+
+		foreach (['GitHubOauth2Client', 'Oauth2Client'] as $sClass) {
+			$this->assertTrue(FormHiding::DecidedInPhp($sClass), $sClass);
+
+			$aByName = ToolOutput::Decode(ObjectSearchByClass::execute($sClass, ['name' => 'Client '.$this->sSuffix], 10, 0, '', 'asc', 'id, name, authorization_state'));
+			$this->assertSame([$iClient], self::ids($aByName), "{$sClass}: found by a field it shows");
+			$this->assertArrayNotHasKey('authorization_state', $aByName['objects'][0], "{$sClass}: the hidden field is not served");
+
+			$this->assertSame([], self::ids(ToolOutput::Decode(ObjectSearchByClass::execute($sClass, ['authorization_state' => $sState], 10))), "{$sClass}: a filter");
+			$this->assertSame([], self::ids(ToolOutput::Decode(ObjectSearchByOQL::execute("SELECT {$sClass} WHERE authorization_state LIKE 'state-%'", 10))), "{$sClass}: OQL, by its first letters");
+			$this->assertSame(0, ToolOutput::Decode(ObjectCount::execute($sClass, ['authorization_state' => $sState]))['total'], "{$sClass}: a count");
+
+			$aGroups = ToolOutput::Decode(ObjectCount::execute($sClass, ['name' => 'Client '.$this->sSuffix], '', ['authorization_state']));
+			$this->assertSame([null], array_map(static fn (array $aGroup): mixed => $aGroup['value']['authorization_state'], $aGroups['groups']), "{$sClass}: a group reads it as empty");
+		}
+		$this->assertSame([], self::ids(ToolOutput::Decode(ObjectFindByName::execute($sState, 'GitHubOauth2Client', 10))), 'a find by name');
+		$this->assertSame([$iClient], self::ids(ToolOutput::Decode(ObjectFindByName::execute('"Client '.$this->sSuffix.'"', 'GitHubOauth2Client', 10))), 'found by its name');
+	}
+
 	public function testTheOperatorSetsHowManyObjectsOneCallChecks(): void
 	{
 		if (!FormHiding::DecidedInPhp('Person')) {

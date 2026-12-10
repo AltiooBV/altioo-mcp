@@ -400,7 +400,8 @@ entry itself, not left to be inferred from it.
   and a find by name: a new request's agent, a closed one's hidden fields. Each read now leaves out what the object's form
   hides (`FormHiding::HiddenOn()`, asked in `ObjectSerializer::MayReadAttribute()`), and each route that matches a caller's
   condition calls `FormHiding::Guard()` in its own source: a hidden value reads as empty there, inside a sub-query or a join
-  too, and sorts last. A class whose PHP decides its flags is asked object by object, at most 5,000 per call
+  too, and sorts last. A class whose PHP decides its flags, by its own method or a listener, its own or a
+  parent's, is asked object by object (stock `Oauth2Client` hides `authorization_state` so), at most 5,000 per call
   unless the operator sets `mcp_max_objects_checked` (a new setting), above which the call is refused. `core_portal_list`'s search and a portal count by group follow the same
   rule. History entries are not changed. For packs: `FormHiding`
   and `ShownSet` are on the public surface, `ObjectSerializer::MayReadAttribute()` takes an optional `$bAsItsForm`
