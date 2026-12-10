@@ -206,6 +206,10 @@ iTop's lists do:
 - **A sort** on such a field puts the objects that hide it last, in id order; **a group** counts them with the objects
   that hold no value.
 - **A file** is a field like another: `core_object_get_document` answers one the object's form hides as one that is not there.
+- **A row of a link set** is the linked object: it leaves out what a read of that object leaves out, so a person's
+  `tickets_list` does not give a new request's agent (live check of 2026-12-10, R33-1; fixed rather than recorded as an
+  exception, Guy Couronne, the same day). A set written back keeps the stored value of a column the read left out and the
+  caller did not send: iTop copies every column of the row it is sent, and would empty it (`UnservedColumns`).
 - **A class whose PHP decides its flags** has a `GetAttributeFlags()` of its own, or a listener on
   `EVENT_DB_SET_ATTRIBUTES_FLAGS`, which iTop's own `GetAttributeFlags()` asks for more flags. Both are looked up on the
   running instance and both count when a parent class has them, so a datamodel's new one counts without a list. A condition, a join, a group or a find by name on it
@@ -243,5 +247,6 @@ Rejected: per object on reads only, filters left class-level. A value hidden on 
 at a time by filtering on it, as R30-RT-2 showed for masked values.
 
 Enforced by: `ConditionRoutesContractTest` (each route that matches a caller's condition calls `FormHiding::Guard()`, and
-`ObjectSerializer::MayReadAttribute()` asks `FormHiding::HiddenOn()`; unit suite) and `FormHidingTest` (integration suite,
+`ObjectSerializer::MayReadAttribute()` asks `FormHiding::HiddenOn()`; unit suite), `LinkedRowsContractTest` (the rows of a
+link set; unit suite) and `FormHidingTest` (integration suite,
 on the list of tests that may not skip).

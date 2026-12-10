@@ -16,8 +16,11 @@ use Altioo\iTop\Extension\MCP\Core\Tools\ObjectGet;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectGetDocument;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectSearchByClass;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectSearchByOQL;
+use Altioo\iTop\Extension\MCP\Core\Tools\ObjectUpdate;
 use Altioo\iTop\Extension\MCP\Core\Tools\PortalList;
 use Altioo\iTop\Extension\MCP\Helper\Settings;
+use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
+use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionSettings;
 use Altioo\iTop\Extension\MCP\Service\Rights\FormHiding;
 use Altioo\iTop\Extension\MCP\Service\Server\RequestScope;
 use Altioo\iTop\Extension\MCP\Test\Support\ItopDataTestCaseAlias;
@@ -92,6 +95,89 @@ class FormHidingTest extends ItopDataTestCaseAlias
 		$aAssigned = ToolOutput::Decode(ObjectGet::execute('UserRequest', $this->iAssigned, 'id, status, agent_id, agent_id_friendlyname'));
 		$aAssigned = $aAssigned['object'] ?? $aAssigned;
 		$this->assertEquals($this->iAgent, $aAssigned['agent_id'] ?? null, 'an assigned one does');
+	}
+
+	/**
+	 * A row of a link set is the linked object: it leaves out what a read of that object leaves out (live check of
+	 * 2026-12-10, R33-1). The caller's `tickets_list` served a new request's agent.
+	 */
+	public function testARowOfALinkSetLeavesOutWhatTheLinkedObjectsFormHides(): void
+	{
+		$iCaller = (int)MetaModel::GetObject('UserRequest', $this->iNew)->Get('caller_id');
+		$aAnswers = [
+			'a read'   => ToolOutput::Decode(ObjectGet::execute('Person', $iCaller, 'id, tickets_list'))['object'],
+			'a search' => ToolOutput::Decode(ObjectSearchByOQL::execute("SELECT Person WHERE id = {$iCaller}", 5, 0, '', 'asc', 'id, tickets_list'))['objects'][0],
+		];
+		foreach ($aAnswers as $sRoute => $aPerson) {
+			$aByStatus = array_column($aPerson['tickets_list'], null, 'status');
+			$this->assertEqualsCanonicalizing(['new', 'assigned'], array_keys($aByStatus), "{$sRoute}: both requests are listed");
+			$this->assertSame('UserRequest', $aByStatus['new']['finalclass'] ?? null, "{$sRoute}: a row says its class");
+			$this->assertArrayNotHasKey('agent_id', $aByStatus['new'], "{$sRoute}: a new request does not show its agent");
+			$this->assertEquals($this->iAgent, $aByStatus['assigned']['agent_id'] ?? null, "{$sRoute}: an assigned one does");
+
+			$oNew = MetaModel::GetObject('UserRequest', $this->iNew);
+			$aHidden = array_filter(array_keys($aByStatus['new']), static fn (string $sCode): bool => FormHiding::HiddenOn($oNew, $sCode));
+			$this->assertSame([], array_values($aHidden), "{$sRoute}: no other hidden column either");
+		}
+	}
+
+	/**
+	 * A caller sends a set back as it was served, so a column the read left out is not one they emptied: iTop copies
+	 * every column of the row it is sent onto the link it finds, and the stored value would go without a word.
+	 */
+	public function testASetWrittenBackKeepsTheColumnsTheReadLeftOut(): void
+	{
+		$oLink = $this->createObject('lnkContactToTicket', ['ticket_id' => $this->iAssigned, 'contact_id' => $this->iAgent, 'role' => 'Kept '.$this->sSuffix]);
+		$iLink = (int)$oLink->GetKey();
+		$fRole = static fn (): string => (string)MetaModel::GetObject('lnkContactToTicket', $iLink)->Get('role');
+
+		$sListener = EventService::RegisterListener('EVENT_DB_SET_ATTRIBUTES_FLAGS', static function ($oEvent): void {
+			$oEvent->Get('object')->AddAttributeFlags('role', OPT_ATT_HIDDEN);
+		}, 'lnkContactToTicket');
+		FormHiding::Forget();
+		try {
+			$aRows = ToolOutput::Decode(ObjectGet::execute('UserRequest', $this->iAssigned, 'id, contacts_list'))['object']['contacts_list'];
+			$this->assertCount(1, $aRows);
+			$this->assertArrayNotHasKey('role', $aRows[0], 'the link\'s form hides its role');
+
+			// With one more contact, so that the set is written.
+			$iOther = (int)MetaModel::GetObject('UserRequest', $this->iAssigned)->Get('caller_id');
+			$aFields = ['contacts_list' => [...$aRows, ['contact_id' => $iOther]]];
+			foreach ([true, false] as $bSimulate) {
+				$sOut = (string)json_encode(ToolOutput::Decode(ObjectUpdate::execute('UserRequest', $this->iAssigned, $aFields, $bSimulate)));
+				$this->assertStringNotContainsString('Kept '.$this->sSuffix, $sOut, 'what is kept is not reported');
+				$this->assertSame('Kept '.$this->sSuffix, $fRole(), $bSimulate ? 'a rehearsal' : 'a write');
+			}
+			$this->assertSame(2, MetaModel::GetObject('UserRequest', $this->iAssigned)->Get('contacts_list')->Count(), 'the other contact was added');
+		} finally {
+			EventService::UnRegisterListener($sListener);
+			FormHiding::Forget();
+		}
+
+		// Shown again, the column is the caller's to empty.
+		ObjectUpdate::execute('UserRequest', $this->iAssigned, ['contacts_list' => [['contact_id' => $this->iAgent, 'role' => '']]], false);
+		$this->assertSame('', $fRole());
+	}
+
+	/** The same for a column the operator excluded, which no read serves either. */
+	public function testASetWrittenBackKeepsAnExcludedColumn(): void
+	{
+		$iLink = (int)$this->createObject('lnkContactToTicket', ['ticket_id' => $this->iAssigned, 'contact_id' => $this->iAgent, 'role' => 'Kept '.$this->sSuffix])->GetKey();
+		$oConfig = MetaModel::GetConfig();
+		$aBefore = $oConfig->GetModuleSetting(MCPModule::MODULE_NAME, ExclusionSettings::SETTING_ATTRIBUTES, []);
+		$oConfig->SetModuleSetting(MCPModule::MODULE_NAME, ExclusionSettings::SETTING_ATTRIBUTES, ['lnkContactToTicket' => ['role']]);
+		ExclusionPolicy::Forget();
+		try {
+			$aRows = ToolOutput::Decode(ObjectGet::execute('UserRequest', $this->iAssigned, 'id, contacts_list'))['object']['contacts_list'];
+			$this->assertArrayNotHasKey('role', $aRows[0], 'the premise: excluded');
+			$iOther = (int)MetaModel::GetObject('UserRequest', $this->iAssigned)->Get('caller_id');
+			ObjectUpdate::execute('UserRequest', $this->iAssigned, ['contacts_list' => [['contact_id' => $iOther], ...$aRows]], false);
+		} finally {
+			$oConfig->SetModuleSetting(MCPModule::MODULE_NAME, ExclusionSettings::SETTING_ATTRIBUTES, $aBefore);
+			ExclusionPolicy::Forget();
+		}
+		$this->assertSame('Kept '.$this->sSuffix, (string)MetaModel::GetObject('lnkContactToTicket', $iLink)->Get('role'));
+		$this->assertSame(2, MetaModel::GetObject('UserRequest', $this->iAssigned)->Get('contacts_list')->Count());
 	}
 
 	public function testAFilterMatchesOnlyWhereTheFieldIsShown(): void
