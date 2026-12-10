@@ -331,7 +331,13 @@ final class ObjectSerializer
 			// The class right, then the object through the query a read by id runs, which is
 			// where iTop's silo applies: the same two questions as a count's label.
 			return !UserRights::IsActionAllowed($sTarget, UR_ACTION_READ)
-				|| (new DBObjectSet(ObjectQuery::ById($sTarget, $iTarget)))->Fetch() === null;
+				|| !TargetReadable::Found(
+					(int)UserRights::GetUserId(),
+					PortalMode::Current(),
+					$sTarget,
+					$iTarget,
+					static fn (): bool => (new DBObjectSet(ObjectQuery::ById($sTarget, $iTarget)))->Fetch() !== null
+				);
 		} catch (Throwable $e) {
 			// Fails closed: a name that cannot be shown to be readable is not shown.
 			return true;

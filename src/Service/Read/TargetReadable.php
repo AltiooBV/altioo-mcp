@@ -30,6 +30,9 @@ final class TargetReadable
 	/** @var (\Closure(string, int): bool)|null */
 	private static ?\Closure $fReadable = null;
 
+	/** @var array<string, bool> What the query for a target answered, by account, mode, class and id, for the request (R30-RT-1). */
+	private static array $aFound = [];
+
 	/**
 	 * @param \Closure(string, int): bool $fReadable Target class and id, to whether the portal shows the object.
 	 *
@@ -48,6 +51,27 @@ final class TargetReadable
 	public static function Forget(): void
 	{
 		self::$fReadable = null;
+		self::$aFound = [];
+	}
+
+	/**
+	 * Whether the query a read by id runs returns the target, asked once per request for each account, mode, class and id: two
+	 * labels of one key, or many rows sharing a target, were one query each (review 2026-12-09, R30-RT-1).
+	 *
+	 * The account and the portal are part of the key, so what one was told is never what another is, and the memo is cleared with the
+	 * rest of the request's state ({@see Forget()}) and so never crosses requests.
+	 *
+	 * @param int|string  $mAccount The account the request runs as.
+	 * @param string|null $sPortal  The portal served, null on the console.
+	 * @param \Closure(): bool $fAsk Runs the query; called at most once for a given key.
+	 *
+	 * @internal Request state, cleared by Service\Server\RequestScope; a pack never calls it.
+	 */
+	public static function Found(int|string $mAccount, ?string $sPortal, string $sTarget, int $iId, \Closure $fAsk): bool
+	{
+		$sKey = $mAccount."\0".($sPortal ?? '')."\0".$sTarget."\0".$iId;
+
+		return self::$aFound[$sKey] ??= $fAsk();
 	}
 
 	/** Null when the mode asks the class right instead (the console). */
