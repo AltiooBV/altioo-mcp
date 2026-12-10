@@ -167,6 +167,11 @@ calls them. Read the tags rather than this table: the tags are what a test enfor
   `ObjectSerializer` leaves it out. A tool that runs a search it built from the caller's input calls
   `FormHiding::Guard($oSearch)` once its conditions are in, and reads its page with
   `ShownSet::Page($oSearch, $aOrderBy, $iLimit, $iOffset, $aGuarded)`, throwing the `refusal` it may return.
+- **The objects a key accepts.** A tool that lists them with `AllowedValues::Choices()` first asks `AllowedValues::Refusal($sClass, $sAttCode)`,
+  then, with the object in hand, `AllowedValues::HiddenRefusal($oObject, $sAttCode, $sStimulus)`, and throws what either returns: `Choices()`
+  asks neither, and the list can tell a field the object's form hides, as the agents of a new request tell its team
+  ([ADR 0027](adr/0027-the-objects-a-key-accepts-are-a-tool-and-a-refusal-says-them.md); ADR 0004, Amendment 5).
+  `AllowedValues::ChoicesFor()`, the sentence for a refusal, asks both itself.
 - **Access-granting classes and the change log.** A write asks `AccessGrants::RefusalFor()` and
   `ChangeLogReservation::IsReserved()`, as every core write does.
 - **Attachments.** A write tool that takes a class from the caller refuses `AttachmentReservation::IsReserved($sClass)`,

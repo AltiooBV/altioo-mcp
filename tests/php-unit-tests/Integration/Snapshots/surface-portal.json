@@ -285,7 +285,7 @@
                         "changes": {
                             "type": "object",
                             "additionalProperties": true,
-                            "description": "Attribute code => the value this write set, or would set. The attributes the transition set, including the ones the lifecycle filled in by itself. Empty when the write touched nothing. Read before the write, because the write clears it - so an attribute the write itself fills is empty here rather than wrong: a ticket answers \"\" for ref and friendlyname, which are assigned as the row is inserted. What the object ended up with is in `after`."
+                            "description": "Attribute code => the value this write set, or would set. The attributes the transition set, including the ones the lifecycle filled in by itself. A field the object's form hides is left out. Empty when the write touched nothing. Read before the write, because the write clears it - so an attribute the write itself fills is empty here rather than wrong: a ticket answers \"\" for ref and friendlyname, which are assigned as the row is inserted. What the object ended up with is in `after`."
                         },
                         "overridden": {
                             "type": "object",
@@ -565,7 +565,7 @@
                         "changes": {
                             "type": "object",
                             "additionalProperties": true,
-                            "description": "Attribute code => the value this write set, or would set. Every attribute the new object is given, the ones the portal's rules preset included. Empty when the write touched nothing. Read before the write, because the write clears it - so an attribute the write itself fills is empty here rather than wrong: a ticket answers \"\" for ref and friendlyname, which are assigned as the row is inserted. What the object ended up with is in `after`."
+                            "description": "Attribute code => the value this write set, or would set. Every attribute the new object is given, the ones the portal's rules preset included. A field the object's form hides is left out. Empty when the write touched nothing. Read before the write, because the write clears it - so an attribute the write itself fills is empty here rather than wrong: a ticket answers \"\" for ref and friendlyname, which are assigned as the row is inserted. What the object ended up with is in `after`."
                         },
                         "overridden": {
                             "type": "object",
@@ -763,7 +763,7 @@
                         "changes": {
                             "type": "object",
                             "additionalProperties": true,
-                            "description": "Attribute code => the value this write set, or would set. Only the attributes this update actually modifies. Empty when the write touched nothing. Read before the write, because the write clears it - so an attribute the write itself fills is empty here rather than wrong: a ticket answers \"\" for ref and friendlyname, which are assigned as the row is inserted. What the object ended up with is in `after`."
+                            "description": "Attribute code => the value this write set, or would set. Only the attributes this update actually modifies. A field the object's form hides is left out. Empty when the write touched nothing. Read before the write, because the write clears it - so an attribute the write itself fills is empty here rather than wrong: a ticket answers \"\" for ref and friendlyname, which are assigned as the row is inserted. What the object ended up with is in `after`."
                         },
                         "overridden": {
                             "type": "object",

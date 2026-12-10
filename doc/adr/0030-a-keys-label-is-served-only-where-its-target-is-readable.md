@@ -53,5 +53,5 @@ Enforced by: `KeyTargetNameTest` (integration), `TargetReadableContractTest` (un
   still applies to it.
 
 Enforced by: `KeyTargetNameTest::testAFieldOfAnUnreadableTargetIsUnknownToEveryFilterSortAndGroup` (integration), and
-`CustomFieldsContractTest::filterSides` (unit), which holds that every way of naming an attribute in a condition asks
+`ConditionRoutesContractTest::testEveryWayOfNamingAnAttributeInAConditionAsksWhetherItMayBeSearched` (unit), which holds that every way of naming an attribute in a condition asks
 `IsUnsearchable()`.

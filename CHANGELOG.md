@@ -414,6 +414,9 @@ entry itself, not left to be inferred from it.
 - <a id="u-target-memo"></a>**A key's label cost one query per field per object** (review 2026-12-09, R30-RT-1; same decision). The check that a key's target is readable before its label is served ([ADR 0030](doc/adr/0030-a-keys-label-is-served-only-where-its-target-is-readable.md)) ran one query per external field per object, so a search naming three key labels at `limit` 1000 could run 3000 extra queries. The answer for a target is now asked once per request, for one account in one mode (`TargetReadable::Found()`, cleared by `RequestScope::Close()` with the rest of the request, and dropped when the request records a write, which can move a target out of reach), so two labels of one key, or rows sharing a target, share it. What is served is unchanged. Not security.
 - <a id="u-pack-checks-doc"></a>**`doc/extending.md` omitted two checks a pack asks in its own source** (review 2026-12-09, R30-PA-1; `IsUnsearchable()` was added earlier). It now names `ExclusionPolicy::RefusalToSetKey()`/`RefusalToSetKeys()` for a tool that writes keys ([ADR 0012](doc/adr/0012-this-channel-can-exclude-classes-and-attributes.md), Amendment 6) and `ExclusionPolicy::RefusalToTransition()` with `ObjectAccess::MandatoryForStimulus()` for a tool that applies a stimulus ([ADR 0004](doc/adr/0004-writes-follow-the-console-form.md), Amendment 2). Documentation only.
 
+- **`doc/security-summary.md` said portal mode serves nothing of a tool pack.** It serves an element written for it that the operator lists in
+  `mcp_portal_extensions` (empty by default), as SECURITY.md says. Two links to SECURITY.md in the same page led nowhere. Both were in 2.1.0.
+
 ### Security
 
 - <a id="u-hidden-in-writes"></a>**A write told what an object's form hides** (review 2026-12-10, R35-2, R35-4 and R35-8; [ADR 0004, Amendment 5](doc/adr/0004-writes-follow-the-console-form.md)).
