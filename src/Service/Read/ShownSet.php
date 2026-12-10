@@ -9,10 +9,13 @@ declare(strict_types=1);
 namespace Altioo\iTop\Extension\MCP\Service\Read;
 
 use Altioo\iTop\Extension\MCP\Service\Rights\FormHiding;
+use CMDBSource;
 use DBObject;
+use DBObjectSearch;
 use DBObjectSet;
 use DBSearch;
 use Expression;
+use MetaModel;
 
 /**
  * One page of a search where a hidden value neither matches nor orders (doc/adr/0004, Amendment 3).
@@ -27,6 +30,12 @@ use Expression;
  */
 final class ShownSet
 {
+	/** Ids asked first when a page is looked for; doubled each time, so that a far page costs few queries. */
+	private const CHUNK = 200;
+
+	/** Objects held in memory at a time while they are asked. */
+	private const LOADED = 200;
+
 	/**
 	 * @param array<string, bool>                                                            $aOrderBy As DBObjectSet takes it.
 	 * @param array{php: array<string, array<int, string>>, nested: bool, too_many?: string} $aGuarded What FormHiding::Guard() returned for this search.
@@ -34,7 +43,7 @@ final class ShownSet
 	 *
 	 * @return array{objects: array<int, DBObject>, total: int, refusal: string|null}
 	 */
-	public static function Page(DBSearch|\DBObjectSearch $oSearch, array $aOrderBy, int $iLimit, int $iOffset, array $aGuarded, ?\Closure $fKeep = null): array
+	public static function Page(DBSearch|DBObjectSearch $oSearch, array $aOrderBy, int $iLimit, int $iOffset, array $aGuarded, ?\Closure $fKeep = null): array
 	{
 		if ($aGuarded['nested']) {
 			return self::refused(FormHiding::NestedRefusal());
@@ -94,7 +103,7 @@ final class ShownSet
 	 *
 	 * @return array{objects: array<int, DBObject>, total: int, refusal: string|null}
 	 */
-	public static function All(DBSearch|\DBObjectSearch $oSearch, array $aGuarded): array
+	public static function All(DBSearch|DBObjectSearch $oSearch, array $aGuarded): array
 	{
 		if ($aGuarded['nested']) {
 			return self::refused(FormHiding::NestedRefusal());
@@ -107,33 +116,39 @@ final class ShownSet
 	}
 
 	/**
-	 * Whether every word is in the fields the object's form shows, for a class whose PHP decides what it hides. Compared
-	 * case-insensitively; a word the database matched through an accent alone is not found here, which drops the object.
+	 * Whether every word is in the fields the object's form shows, for an object the database matched on a class whose PHP
+	 * decides what it hides. An object that hides none of them keeps that match. For one that does, the database is asked
+	 * again over the fields it shows, so that case and accents count as they did the first time.
 	 *
-	 * @param array<int, string> $aCodes
-	 * @param array<int, string> $aNeedles
+	 * @param array<int, string> $aCodes   The fields the words were looked for in.
+	 * @param array<int, string> $aNeedles The words as that search was given them, escaped or not.
 	 */
 	public static function ShowsWords(DBObject $oObject, array $aCodes, array $aNeedles): bool
 	{
-		$aShown = [];
-		foreach ($aCodes as $sCode) {
-			if (!FormHiding::HiddenOn($oObject, $sCode)) {
-				$aShown[] = (string)$oObject->Get($sCode);
-			}
+		$aShown = array_values(array_filter($aCodes, static fn (string $sCode): bool => !FormHiding::HiddenOn($oObject, $sCode)));
+		if (count($aShown) === count($aCodes)) {
+			return true;
 		}
-		$sShown = implode(' ', $aShown);
-		foreach ($aNeedles as $sNeedle) {
-			if (mb_stripos($sShown, trim($sNeedle, '"')) === false) {
-				return false;
-			}
+		if ($aShown === []) {
+			return false;
 		}
 
-		return true;
+		$oSearch = new DBObjectSearch(get_class($oObject));
+		$oSearch->AllowAllData(); // the caller was already given this object
+		$oSearch->SetArchiveMode(true);
+		$oSearch->SetShowObsoleteData(true);
+		$oSearch->AddCondition('id', (int)$oObject->GetKey(), '=');
+		foreach ($aNeedles as $sNeedle) {
+			$oSearch->AddCondition_FullTextOnAttributes($aShown, $sNeedle);
+		}
+
+		return (new DBObjectSet($oSearch))->Count() > 0;
 	}
 
 	/**
 	 * Each object asked: those a condition matched on a field they hide are dropped, those that hide a sorted field go
-	 * last by id. Without a condition to check, the walk stops once the page is known and the total is the database's.
+	 * last by id. Without a condition to check, the objects are read a chunk at a time, the walk stops once the page is
+	 * known and the total is the database's. Only the objects of the page are kept, and no file is read with them.
 	 *
 	 * @param array<string, bool>               $aOrderBy
 	 * @param array<string, array<int, string>> $aRead    By alias, the fields a condition read.
@@ -142,7 +157,7 @@ final class ShownSet
 	 *
 	 * @return array{objects: array<int, DBObject>, total: int, refusal: string|null}
 	 */
-	private static function objectByObject(DBSearch|\DBObjectSearch $oSearch, array $aOrderBy, int $iLimit, int $iOffset, array $aRead, array $aSorted, ?\Closure $fKeep): array
+	private static function objectByObject(DBSearch|DBObjectSearch $oSearch, array $aOrderBy, int $iLimit, int $iOffset, array $aRead, array $aSorted, ?\Closure $fKeep): array
 	{
 		$sClass = $oSearch->GetClass();
 		$sAlias = $oSearch->GetClassAlias();
@@ -159,8 +174,7 @@ final class ShownSet
 			}
 			$oWalked->SetSelectedClasses(array_keys($aSelected));
 		}
-		$oSet = new DBObjectSet($oWalked, $aOrderBy);
-		$iMatched = $oSet->Count();
+		$iMatched = (new DBObjectSet($oWalked))->Count();
 		if ($bFiltered && $iMatched > FormHiding::MostChecked()) {
 			return self::refused(FormHiding::TooMany($sClass));
 		}
@@ -168,13 +182,13 @@ final class ShownSet
 		$aShown = [];
 		$aLast = [];
 		$iWanted = $iOffset + $iLimit;
-		while ($aRow = $oSet->FetchAssoc()) {
+		foreach (self::rows($oWalked, $aOrderBy + ['id' => true], $iMatched, $bFiltered ? $iMatched : self::CHUNK) as $aRow) {
 			$oObject = $aRow[$sAlias] ?? null;
 			if (!$oObject instanceof DBObject) {
 				continue;
 			}
 			$iKey = (int)$oObject->GetKey();
-			if (isset($aShown[$iKey]) || isset($aLast[$iKey])) {
+			if (array_key_exists($iKey, $aShown) || isset($aLast[$iKey])) {
 				continue; // another row of a join, for an object already placed
 			}
 			if (!self::rowShows($aRow, $aRead) || ($fKeep !== null && !$fKeep($oObject))) {
@@ -188,9 +202,10 @@ final class ShownSet
 				}
 			}
 			if ($bLast) {
-				$aLast[$iKey] = $oObject;
+				$aLast[$iKey] = $iKey;
 			} else {
-				$aShown[$iKey] = $oObject;
+				// Its place is known: an object before or after the page is counted, not kept.
+				$aShown[$iKey] = count($aShown) >= $iOffset && count($aShown) < $iWanted ? $oObject : null;
 			}
 			if (!$bFiltered && count($aShown) >= $iWanted) {
 				break;
@@ -200,7 +215,82 @@ final class ShownSet
 		$aOrder = array_merge(array_values($aShown), array_values($aLast));
 		$iTotal = $bFiltered ? count($aOrder) : $iMatched;
 
-		return ['objects' => array_slice($aOrder, $iOffset, $iLimit), 'total' => $iTotal, 'refusal' => null];
+		// One that goes last is known by its id only until the page is.
+		$aPlaced = array_slice($aOrder, $iOffset, $iLimit);
+		$aAgain = self::byId($sClass, array_filter($aPlaced, 'is_int'));
+		$aPage = [];
+		foreach ($aPlaced as $mPlaced) {
+			$oPlaced = is_int($mPlaced) ? $aAgain[$mPlaced] ?? null : $mPlaced;
+			if ($oPlaced instanceof DBObject) {
+				$aPage[] = $oPlaced;
+			}
+		}
+
+		return ['objects' => $aPage, 'total' => $iTotal, 'refusal' => null];
+	}
+
+	/**
+	 * The rows of a search in order. Their ids are asked first, then the objects, {@see LOADED} at a time and without the
+	 * files they hold: iTop 3.2 cannot sort by id a set that loads chosen columns only. The order must end on the id, or two
+	 * chunks could repeat one object and miss another.
+	 *
+	 * @param array<string, bool> $aOrderBy
+	 * @param int                 $iChunk   Ids asked by the first query; each next one asks for twice as many.
+	 *
+	 * @return \Generator<int, array<string, DBObject|null>>
+	 */
+	private static function rows(DBSearch|DBObjectSearch $oSearch, array $aOrderBy, int $iMatched, int $iChunk): \Generator
+	{
+		$aClasses = $oSearch->GetSelectedClasses();
+		$aNoColumn = array_fill_keys(array_keys($aClasses), []);
+		// Told apart from an attribute to load: the id is always selected, and iTop would look it up as an attribute.
+		$aNoColumn[$oSearch->GetClassAlias()]['id'] = MetaModel::GetAttributeDef($oSearch->GetClass(), 'friendlyname');
+
+		for ($iFrom = 0; $iFrom < $iMatched; $iFrom += $iChunk, $iChunk *= 2) {
+			$oResult = CMDBSource::Query($oSearch->MakeSelectQuery($aOrderBy, [], $aNoColumn, null, $iChunk, $iFrom));
+			$aIds = [];
+			while ($aRow = $oResult->fetch_assoc()) {
+				$aIds[] = array_map(static fn (string $sAlias): int => (int)($aRow[$sAlias.'id'] ?? 0), array_combine(array_keys($aClasses), array_keys($aClasses)));
+			}
+			$oResult->free();
+			foreach (array_chunk($aIds, self::LOADED) as $aSome) {
+				$aLoaded = [];
+				foreach ($aClasses as $sAlias => $sClass) {
+					$aLoaded[$sAlias] = self::byId($sClass, array_column($aSome, $sAlias));
+				}
+				foreach ($aSome as $aRowIds) {
+					yield array_combine(array_keys($aRowIds), array_map(static fn (string $sAlias, int $iId): ?DBObject => $aLoaded[$sAlias][$iId] ?? null, array_keys($aRowIds), $aRowIds));
+				}
+			}
+		}
+	}
+
+	/**
+	 * Objects a search already gave this account, by id, without the files they hold.
+	 *
+	 * @param array<int, int> $aIds
+	 *
+	 * @return array<int, DBObject>
+	 */
+	private static function byId(string $sClass, array $aIds): array
+	{
+		$aIds = array_values(array_unique(array_filter($aIds)));
+		if ($aIds === []) {
+			return [];
+		}
+		$oSearch = new DBObjectSearch($sClass);
+		$oSearch->AllowAllData(); // the rights, silos and archived or obsolete objects were decided by that search
+		$oSearch->SetArchiveMode(true);
+		$oSearch->SetShowObsoleteData(true);
+		$oSearch->AddCondition('id', $aIds, 'IN');
+		$oSet = new DBObjectSet($oSearch);
+		FormHiding::SkipFiles($oSet, $oSearch);
+		$aObjects = [];
+		while ($oObject = $oSet->Fetch()) {
+			$aObjects[(int)$oObject->GetKey()] = $oObject;
+		}
+
+		return $aObjects;
 	}
 
 	/**

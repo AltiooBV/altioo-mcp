@@ -13,6 +13,7 @@ use Altioo\iTop\Extension\MCP\Api\ToolOutput;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectCount;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectFindByName;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectGet;
+use Altioo\iTop\Extension\MCP\Core\Tools\ObjectGetDocument;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectSearchByClass;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectSearchByOQL;
 use Altioo\iTop\Extension\MCP\Core\Tools\PortalList;
@@ -20,6 +21,7 @@ use Altioo\iTop\Extension\MCP\Helper\Settings;
 use Altioo\iTop\Extension\MCP\Service\Rights\FormHiding;
 use Altioo\iTop\Extension\MCP\Service\Server\RequestScope;
 use Altioo\iTop\Extension\MCP\Test\Support\ItopDataTestCaseAlias;
+use Combodo\iTop\Service\Events\EventService;
 use Mcp\Server\Exception\ToolCallException;
 use MetaModel;
 
@@ -99,6 +101,33 @@ class FormHidingTest extends ItopDataTestCaseAlias
 		$this->assertSame(1, $aOut['total']);
 	}
 
+	/**
+	 * "Unassigned" is `agent_id = 0` in iTop, and a new request, which hides its agent, is what the question is about
+	 * (review 2026-12-10, R32-3). Both requests hold an agent: the one that hides it reads as having none.
+	 */
+	public function testAHiddenKeyReadsAsNoneLikeAnEmptyOne(): void
+	{
+		$sMine = "title = 'Hidden {$this->sSuffix}'";
+		$aFilter = ToolOutput::Decode(ObjectSearchByClass::execute('UserRequest', ['agent_id' => 0, 'title' => 'Hidden '.$this->sSuffix], 10));
+		$this->assertSame([$this->iNew], self::ids($aFilter), 'a filter on no agent');
+		foreach (['UserRequest', 'Ticket'] as $sClass) {
+			$this->assertSame([$this->iNew], self::ids(ToolOutput::Decode(ObjectSearchByOQL::execute("SELECT {$sClass} WHERE {$sMine} AND agent_id = 0", 10))), "{$sClass}: OQL");
+			$this->assertSame([$this->iNew], self::ids(ToolOutput::Decode(ObjectSearchByOQL::execute("SELECT {$sClass} WHERE {$sMine} AND agent_id != {$this->iAgent}", 10))), "{$sClass}: not this agent");
+			$this->assertSame(1, ToolOutput::Decode(ObjectCount::execute('', [], "SELECT {$sClass} WHERE {$sMine} AND agent_id = 0"))['total'], "{$sClass}: a count");
+		}
+	}
+
+	/** A text the state hides reads as the empty text, whatever is stored. */
+	public function testAHiddenTextReadsAsEmpty(): void
+	{
+		if (!FormHiding::MayBeHiddenByState('UserRequest', 'solution')) {
+			$this->markTestSkipped('No state hides the solution on this datamodel.');
+		}
+		\CMDBSource::Query('UPDATE '.MetaModel::DBGetTable('UserRequest')." SET solution = 'Kept {$this->sSuffix}' WHERE id = {$this->iNew}");
+		$this->assertSame(0, ToolOutput::Decode(ObjectCount::execute('', [], "SELECT UserRequest WHERE id = {$this->iNew} AND solution LIKE 'Kept%'"))['total']);
+		$this->assertSame(1, ToolOutput::Decode(ObjectCount::execute('', [], "SELECT UserRequest WHERE id = {$this->iNew} AND solution = ''"))['total']);
+	}
+
 	public function testAnOqlConditionAndAJoinMatchOnlyWhereTheFieldIsShown(): void
 	{
 		$aWhere = ToolOutput::Decode(ObjectSearchByOQL::execute("SELECT UserRequest WHERE agent_id = {$this->iAgent} AND title = 'Hidden {$this->sSuffix}'", 10));
@@ -125,7 +154,74 @@ class FormHidingTest extends ItopDataTestCaseAlias
 			$aByAgent[(string)json_encode($aGroup['value']['agent_id'])] = $aGroup['count'];
 		}
 		ksort($aByAgent);
-		$this->assertSame([(string)$this->iAgent => 1, 'null' => 1], $aByAgent, 'the new request is grouped as having no agent');
+		$this->assertEquals(['0' => 1, (string)$this->iAgent => 1], $aByAgent, 'the new request is grouped as having no agent');
+	}
+
+	/** @return array<string, int> The count of each group, by its values as JSON. */
+	private static function groups(array $aOut): array
+	{
+		$aCounts = [];
+		foreach ($aOut['groups'] as $aGroup) {
+			$sKey = (string)json_encode(array_values($aGroup['value']));
+			self::assertArrayNotHasKey($sKey, $aCounts, 'one group per value');
+			$aCounts[$sKey] = $aGroup['count'];
+		}
+		ksort($aCounts);
+
+		return $aCounts;
+	}
+
+	/**
+	 * Live review 2026-12-10, R32-1: the state that hides a ticket's agent is declared below Ticket, and a count of Ticket
+	 * by agent failed.
+	 */
+	public function testAParentClassIsGroupedByAFieldTheStatesOfItsChildrenHide(): void
+	{
+		$iOrg = (int)MetaModel::GetObject('UserRequest', $this->iNew)->Get('org_id');
+		// Two more, which show their agent and have none stored, as 0 and as NULL: in the same group as the one that hides it.
+		foreach (['0', 'NULL'] as $sNone) {
+			\CMDBSource::Query('UPDATE '.MetaModel::DBGetTable('Ticket')." SET agent_id = {$sNone} WHERE id = ".$this->request($iOrg, (int)MetaModel::GetObject('UserRequest', $this->iNew)->Get('caller_id'), 'assigned'));
+		}
+
+		foreach (['Ticket', 'UserRequest'] as $sClass) {
+			$aFilter = ['title' => 'Hidden '.$this->sSuffix];
+			$aOut = ToolOutput::Decode(ObjectCount::execute($sClass, $aFilter, '', ['agent_id']));
+			$this->assertSame(4, $aOut['total'], $sClass);
+			$this->assertSame(['[0]' => 3, "[{$this->iAgent}]" => 1], self::groups($aOut), $sClass);
+			$this->assertSame([3, 1], array_column($aOut['groups'], 'count'), "{$sClass}: largest first");
+
+			$aOut = ToolOutput::Decode(ObjectCount::execute($sClass, $aFilter, '', ['org_id', 'agent_id']));
+			$this->assertSame(["[{$iOrg},0]" => 3, "[{$iOrg},{$this->iAgent}]" => 1], self::groups($aOut), "{$sClass}: beside a field no state hides");
+
+			$aOut = ToolOutput::Decode(ObjectCount::execute($sClass, $aFilter, '', ['agent_id', 'close_date']));
+			$this->assertSame(['[0,null]' => 3, "[{$this->iAgent},null]" => 1], self::groups($aOut), "{$sClass}: two fields a state hides");
+		}
+	}
+
+	/** Live review 2026-12-10, R32-2: no union was answered, so none had been held to the form through the tools. */
+	public function testAUnionMatchesSortsAndGroupsOnlyWhereTheFieldIsShown(): void
+	{
+		$sTitle = "title = 'Hidden {$this->sSuffix}'";
+		$aHeld = [
+			'the same class'     => "SELECT UserRequest AS a WHERE a.{$sTitle} AND a.agent_id = {$this->iAgent} UNION SELECT UserRequest AS b WHERE b.{$sTitle} AND b.agent_id = {$this->iAgent}",
+			'two kinds of ticket' => "SELECT Change AS a WHERE a.{$sTitle} UNION SELECT UserRequest AS b WHERE b.{$sTitle} AND b.agent_id = {$this->iAgent}",
+			'a join in a branch' => "SELECT UserRequest AS a WHERE a.id = 0 UNION SELECT UserRequest AS b JOIN Person AS p ON b.agent_id = p.id WHERE b.{$sTitle} AND p.name = '{$this->sAgentName}'",
+		];
+		foreach ($aHeld as $sWhat => $sOql) {
+			$aOut = ToolOutput::Decode(ObjectSearchByOQL::execute($sOql, 10));
+			$this->assertSame([$this->iAssigned], self::ids($aOut), $sWhat);
+			$this->assertSame(1, $aOut['total'], $sWhat);
+			$this->assertSame(1, ToolOutput::Decode(ObjectCount::execute('', [], $sOql))['total'], $sWhat);
+		}
+
+		// Both requests, under another alias in the second branch, and one of them in both branches.
+		$sBoth = "SELECT Change AS a WHERE a.{$sTitle} UNION SELECT UserRequest AS b WHERE b.{$sTitle} UNION SELECT UserRequest AS c WHERE c.id = {$this->iNew}";
+		foreach (['asc', 'desc'] as $sDirection) {
+			$aOut = ToolOutput::Decode(ObjectSearchByOQL::execute($sBoth, 10, 0, 'agent_id', $sDirection));
+			$this->assertSame([$this->iAssigned, $this->iNew], array_map(static fn (array $aRow): int => (int)$aRow['id'], $aOut['objects']), $sDirection);
+			$this->assertSame(2, $aOut['total']);
+		}
+		$this->assertSame(['[0]' => 1, "[{$this->iAgent}]" => 1], self::groups(ToolOutput::Decode(ObjectCount::execute('', [], $sBoth, ['agent_id']))));
 	}
 
 	public function testASortPutsWhereTheFieldIsHiddenLast(): void
@@ -180,6 +276,82 @@ class FormHidingTest extends ItopDataTestCaseAlias
 		$this->assertSame(1, array_sum(array_column($aGroups['groups'], 'count')));
 	}
 
+	/** The database finds Hélène for "Helene", and the check of each person kept only what PHP compared (R32-4). */
+	public function testAPersonIsFoundByNameWithoutTheAccents(): void
+	{
+		$iOrg = (int)MetaModel::GetObject('Person', $this->iAgent)->Get('org_id');
+		$iPerson = (int)$this->createObject('Person', ['name' => 'Lefèvre'.$this->sSuffix, 'first_name' => 'Hélène', 'org_id' => $iOrg])->GetKey();
+		foreach (['Lefèvre', 'Lefevre', 'lefevre'] as $sTyped) {
+			$this->assertSame([$iPerson], self::ids(ToolOutput::Decode(ObjectFindByName::execute('helene '.$sTyped.$this->sSuffix, 'Person', 10))), $sTyped);
+		}
+	}
+
+	/**
+	 * A list of people is sorted even when no sort is asked, and Person decides its flags in PHP: the page was cut out of
+	 * the whole table, photos included (R32-6).
+	 */
+	public function testAPageOfPeopleDoesNotLoadThemAllNorTheirPhotos(): void
+	{
+		if (!FormHiding::DecidedInPhp('Person')) {
+			$this->markTestSkipped('Person decides no flag in PHP on this iTop.');
+		}
+		$iTop = 1 + (int)\CMDBSource::QueryToScalar('SELECT MAX(id) FROM `'.MetaModel::DBGetTable('Contact').'`');
+		foreach (['Contact', 'Person'] as $sOrigin) {
+			$sTable = MetaModel::DBGetTable($sOrigin);
+			$aColumns = array_diff(array_column(\CMDBSource::QueryToArray("SHOW COLUMNS FROM `{$sTable}`"), 'Field'), ['id']);
+			$sInto = '`'.implode('`, `', $aColumns).'`';
+			$sFrom = str_replace('`picture_data`', "REPEAT('x', 100000)", $sInto);
+			for ($i = 0; $i < 450; $i++) {
+				\CMDBSource::Query("INSERT INTO `{$sTable}` (`id`, {$sInto}) SELECT ".($iTop + $i).", {$sFrom} FROM `{$sTable}` WHERE `id` = {$this->iAgent}");
+			}
+		}
+
+		$oAll = new \DBObjectSet(\DBObjectSearch::FromOQL('SELECT Person'), ['name' => true, 'id' => true]);
+		$aAll = [];
+		while ($oPerson = $oAll->Fetch()) {
+			$aAll[] = (int)$oPerson->GetKey();
+		}
+		unset($oAll, $oPerson);
+		// The first page, one past the first chunk, and the last one.
+		foreach ([0, 230, count($aAll) - 3] as $iOffset) {
+			gc_collect_cycles();
+			memory_reset_peak_usage();
+			$iBefore = memory_get_usage();
+			$aOut = ToolOutput::Decode(ObjectSearchByClass::execute('Person', [], 5, $iOffset, 'name', 'asc', 'id, name'));
+			$this->assertLessThan(20 * 1048576, memory_get_peak_usage() - $iBefore, "offset {$iOffset}: 450 photos of 100 kB are 43 MB");
+			$this->assertSame(array_slice($aAll, $iOffset, 5), array_map(static fn (array $aRow): int => (int)$aRow['id'], $aOut['objects']), "offset {$iOffset}");
+			$this->assertSame(count($aAll), $aOut['total']);
+		}
+	}
+
+	/** A file is a field of its object: the document tool does not serve one the object's form hides (R32-5). */
+	public function testAFileTheFormHidesIsNotServed(): void
+	{
+		if (!MetaModel::IsValidClass('DocumentFile')) {
+			$this->markTestSkipped('Needs DocumentFile.');
+		}
+		$iOrg = (int)MetaModel::GetObject('Person', $this->iAgent)->Get('org_id');
+		$iDocument = (int)$this->createObject('DocumentFile', [
+			'name' => 'File '.$this->sSuffix, 'org_id' => $iOrg, 'file' => new \ormDocument('Kept '.$this->sSuffix, 'text/plain', 'kept.txt'),
+		])->GetKey();
+		$this->assertStringContainsString('Kept '.$this->sSuffix, (string)json_encode(ObjectGetDocument::execute('DocumentFile', $iDocument, 'file')), 'the premise: served where shown');
+
+		// iTop's own way to add flags to a class: a listener on the event its GetAttributeFlags() fires.
+		$sListener = EventService::RegisterListener('EVENT_DB_SET_ATTRIBUTES_FLAGS', static function ($oEvent): void {
+			$oEvent->Get('object')->AddAttributeFlags('file', OPT_ATT_HIDDEN);
+		}, 'DocumentFile');
+		FormHiding::Forget();
+		try {
+			ObjectGetDocument::execute('DocumentFile', $iDocument, 'file');
+			$this->fail('the form hides the file');
+		} catch (ToolCallException $e) {
+			$this->assertStringContainsString('carries no document', $e->getMessage(), 'answered as an empty one is');
+		} finally {
+			EventService::UnRegisterListener($sListener);
+			FormHiding::Forget();
+		}
+	}
+
 	/**
 	 * Stock iTop's OAuth 2 clients: the parent class hides `authorization_state` through a listener that iTop's own
 	 * GetAttributeFlags() asks, no class overrides that method, and every client below inherits it.
@@ -207,7 +379,15 @@ class FormHidingTest extends ItopDataTestCaseAlias
 			$this->assertSame(0, ToolOutput::Decode(ObjectCount::execute($sClass, ['authorization_state' => $sState]))['total'], "{$sClass}: a count");
 
 			$aGroups = ToolOutput::Decode(ObjectCount::execute($sClass, ['name' => 'Client '.$this->sSuffix], '', ['authorization_state']));
-			$this->assertSame([null], array_map(static fn (array $aGroup): mixed => $aGroup['value']['authorization_state'], $aGroups['groups']), "{$sClass}: a group reads it as empty");
+			$this->assertSame([''], array_map(static fn (array $aGroup): mixed => $aGroup['value']['authorization_state'], $aGroups['groups']), "{$sClass}: a group reads it as empty");
+		}
+
+		// A union returns its rows under the first branch's alias: the second branch's condition is held all the same.
+		$sUnion = "SELECT GitHubOauth2Client AS a WHERE a.id = 0 UNION SELECT GitHubOauth2Client AS b WHERE b.%s";
+		foreach (["authorization_state LIKE 'state-%'" => [], "name = 'Client {$this->sSuffix}'" => [$iClient]] as $sCondition => $aFound) {
+			$sOql = sprintf($sUnion, $sCondition);
+			$this->assertSame($aFound, self::ids(ToolOutput::Decode(ObjectSearchByOQL::execute($sOql, 10))), $sOql);
+			$this->assertSame(count($aFound), ToolOutput::Decode(ObjectCount::execute('', [], $sOql))['total'], $sOql);
 		}
 		$this->assertSame([], self::ids(ToolOutput::Decode(ObjectFindByName::execute($sState, 'GitHubOauth2Client', 10))), 'a find by name');
 		$this->assertSame([$iClient], self::ids(ToolOutput::Decode(ObjectFindByName::execute('"Client '.$this->sSuffix.'"', 'GitHubOauth2Client', 10))), 'found by its name');
@@ -226,6 +406,16 @@ class FormHidingTest extends ItopDataTestCaseAlias
 		} catch (ToolCallException $e) {
 			$this->assertStringContainsString('mcp_max_objects_checked', $e->getMessage());
 		}
+
+		$iOther = (int)$this->CreatePerson(3, $iOrg)->GetKey();
+		$sUnion = "SELECT Person AS a WHERE a.name != '' AND a.id = {$this->iAgent} UNION SELECT Person AS b WHERE b.name != '' AND b.id = {$iOther}";
+		try {
+			ObjectSearchByOQL::execute($sUnion, 10);
+			$this->fail('one person in each branch, one may be checked in the call');
+		} catch (ToolCallException $e) {
+			$this->assertStringContainsString('mcp_max_objects_checked', $e->getMessage());
+		}
+		MetaModel::GetObject('Person', $iOther)->DBDelete();
 
 		MetaModel::GetConfig()->SetModuleSetting(MCPModule::MODULE_NAME, Settings::MODULE_SETTING_MAX_OBJECTS_CHECKED, 2);
 		$aOut = ToolOutput::Decode(ObjectSearchByClass::execute('Person', ['org_id' => $iOrg], 10));

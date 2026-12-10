@@ -83,7 +83,7 @@ class ConditionRoutesContractTest extends TestCase
 		'Service/Read/DatamodelReader.php'           => 'parses a datamodel condition back to OQL, runs nothing',
 		'Service/Read/ObjectHistory.php'             => 'the change log of one object, by class, key and attribute',
 		'Service/Read/ObjectQuery.php'               => 'objects by id',
-		'Service/Read/ShownSet.php'                  => 'adds the states that show a sorted field, from the datamodel, to a search a route already checked',
+		'Service/Read/ShownSet.php'                  => 'adds the states that show a sorted field, from the datamodel, to a search a route already checked, and asks one object again for the words it matched, over the fields it shows',
 		'Service/Rights/DetectionRuleTampering.php'  => 'reads the class of an audit rule, runs nothing',
 		'Service/Rights/ExclusionSearches.php'       => 'narrows a search by excluded classes; its full-text helper leaves out what the caller withholds ($fWithheld)',
 		'Service/Rights/FormHiding.php'              => 'adds the states that show a field, from the datamodel, to a search a route already checked',
@@ -141,6 +141,12 @@ class ConditionRoutesContractTest extends TestCase
 	public function testAReadLeavesOutWhatTheObjectsFormHides(): void
 	{
 		$this->assertTrue(SourceCalls::OfFile(self::src().'/'.self::relative(ObjectSerializer::class))->HasCall(FormHiding::class.'::HiddenOn', 'MayReadAttribute'));
+	}
+
+	/** The one route that serves a value without ObjectSerializer (review 2026-12-10, R32-5). */
+	public function testADocumentIsNotServedWhereTheObjectsFormHidesIt(): void
+	{
+		$this->assertTrue(SourceCalls::OfFile(self::src().'/Service/Access/DocumentFetch.php')->HasCall(FormHiding::class.'::HiddenOn', 'served'));
 	}
 
 	public function testEveryFileThatBuildsAConditionIsARouteThatAsksOrSaysWhyItNeedNot(): void

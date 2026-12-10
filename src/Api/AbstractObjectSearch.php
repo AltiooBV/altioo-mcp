@@ -18,6 +18,7 @@ use Altioo\iTop\Extension\MCP\Service\Read\OutputFields;
 use Altioo\iTop\Extension\MCP\Service\Read\ObjectSerializer;
 use DBObject;
 use DBObjectSearch;
+use DBSearch;
 use DBObjectSet;
 use Mcp\Schema\ToolAnnotations;
 use MetaModel;
@@ -104,9 +105,12 @@ abstract class AbstractObjectSearch extends AbstractMCPTool
 	 * include archived objects gets obsolete ones as well, and that is worth
 	 * knowing rather than hiding.
 	 *
+	 * A union takes it too: iTop's DBUnionSearch passes each of these on to every branch.
+	 *
+	 * @since 2.2.0 $oSearch may be a union.
 	 * @throws \Mcp\Server\Exception\ToolCallException (see ToolRefusal) When the class has no archived state and the caller asked for only those.
 	 */
-	protected static function applyArchived(DBObjectSearch $oSearch, string $sClass, string $sArchived): void
+	protected static function applyArchived(DBSearch|DBObjectSearch $oSearch, string $sClass, string $sArchived): void
 	{
 		if (!in_array($sArchived, [self::ARCHIVED_EXCLUDE, self::ARCHIVED_INCLUDE, self::ARCHIVED_ONLY], true)) {
 			throw ToolRefusal::Because(sprintf(

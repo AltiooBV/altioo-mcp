@@ -433,7 +433,7 @@ class ObjectFindByName extends AbstractMCPTool
 				if (!UserRights::IsActionAllowed($sClass, UR_ACTION_READ, $oOneRow)) {
 					continue; // hide that the object exists
 				}
-				if ($bPerObject && !ShownSet::ShowsWords($oObject, $aCodes, $aNeedles)) {
+				if ($bPerObject && !ShownSet::ShowsWords($oObject, $aCodes, array_map(self::literal(...), $aNeedles))) {
 					continue;
 				}
 

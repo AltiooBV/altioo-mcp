@@ -70,6 +70,7 @@ class OqlJoinReadTest extends ItopDataTestCaseAlias
 			'a login behind a person' => ['SELECT Person AS P JOIN UserLocal AS U ON U.contactid = P.id WHERE U.login LIKE "p%"', 'UserLocal'],
 			'a profile in a sub-query' => ['SELECT Person AS P WHERE P.id IN (SELECT URP_UserProfile AS UP WHERE UP.profile LIKE "Admin%")', 'URP_UserProfile'],
 			'a token scope in a sub-query' => ['SELECT Person AS P WHERE P.id IN (SELECT PersonalToken AS T WHERE T.scope LIKE "%MCP-delete%")', 'PersonalToken'],
+			'a login joined in a union branch' => ['SELECT Person AS A WHERE A.id = 0 UNION SELECT Person AS P JOIN UserLocal AS U ON U.contactid = P.id WHERE U.login LIKE "p%"', 'UserLocal'],
 			'a login in a sub-query' => ['SELECT Person AS P WHERE P.id IN (SELECT UserLocal AS U WHERE U.login LIKE "a%")', 'UserLocal'],
 		];
 	}
@@ -128,6 +129,7 @@ class OqlJoinReadTest extends ItopDataTestCaseAlias
 		return [
 			'a person and their organisation' => ['SELECT Person AS P JOIN Organization AS O ON P.org_id = O.id WHERE O.name LIKE "zzz%"'],
 			'a sub-query on a readable class' => ['SELECT Person AS P WHERE P.org_id IN (SELECT Organization AS O WHERE O.name LIKE "zzz%")'],
+			'a union' => ['SELECT Person AS P WHERE P.first_name LIKE "zzz%" UNION SELECT Team AS T WHERE T.name LIKE "zzz%"'],
 			'a ticket and its caller' => ['SELECT UserRequest AS R JOIN Person AS P ON R.caller_id = P.id WHERE P.first_name LIKE "zzz%"'],
 		];
 	}
