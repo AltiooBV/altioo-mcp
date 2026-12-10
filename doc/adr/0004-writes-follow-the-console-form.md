@@ -172,8 +172,8 @@ Enforced by: `TransitionMandatoryContractTest` (unit suite), `TransitionExclusio
 - Decided by: Guy Couronne, 2026-12-10, after the re-review of 2026-12-09 asked where per-object hiding applies. Asked
   whether console mode follows the details page or iTop's lists, exports and REST: "Like the details page". Asked how a
   filter treats a hidden value: "Match only where shown".
-- Status: decided, **not yet implemented**. Until it is, console reads, filters, sorts, counts and
-  `core_object_find_by_name` ask no per-object flag.
+- Asked whether a class whose PHP decides its flags is checked object by object, at a cost: "Check each, with a cap",
+  and "you don't know if someone adds a new field with hidden flag, so best to check it for each object".
 - Kept here because it extends this record's rule from what a write may change to what a read may show: the form decides both.
 
 **Context.** iTop hides a field on one object and shows it on another: the lifecycle's flags per state, or a class that
@@ -199,6 +199,29 @@ iTop's lists do:
   the flag methods, which no query can express, each object a condition on its fields matched is asked after the query,
   and one where the field is hidden is dropped as if it had not matched.
 - Filtering by agent, team or closing date keeps working: it finds the objects where the details page shows that field.
+- **A sort** on such a field puts the objects that hide it last, in id order, as if they held no value; **a group**
+  counts them under an empty value.
+- **A class whose PHP decides its flags** (its own `GetAttributeFlags()`) is found by asking where that method is
+  declared, so a datamodel's new override counts without a list. A condition, a join, a group or a find by name on it
+  asks each object matched, at most 5,000 per call; above that the call is refused and asks for a narrower filter. The
+  cap is the operator's setting `mcp_max_objects_checked`, since what a server and database can afford differs from one
+  instance to the next (Guy Couronne, 2026-12-10). A sub-query on such a class is replaced by the ids of its objects that pass. A sort on it walks
+  the objects in order only as far as the page needs. On stock iTop such overrides (`Person`, `UserLocal`, `OAuthClient`,
+  a few administration classes) make fields read only and hide none, so this costs a check per object and drops nothing
+  there; `Person`'s runs a query per person only in demo mode.
+
+- **In portal mode** `core_portal_list` leaves a hidden column out of the row and does not look for the caller's words in
+  it, and a count by group reads it as empty. Which columns are searched stays as decided for
+  [0030](0030-a-keys-label-is-served-only-where-its-target-is-readable.md), Amendment 1.
+
+Where it stops:
+
+- A condition the datamodel or an administrator wrote (a portal scope, a key's value-set filter) is not the caller's and
+  is not rewritten, as for ADR 0023, Amendment 1.
+- History entries keep their earlier rule: the activity panel shows them whatever the flags.
+- For a class whose PHP decides its flags, a word of `core_object_find_by_name` is compared in PHP, case-insensitively, so
+  a match the database found through an accent alone is dropped; and an OQL condition is held to every field it reads,
+  so an `OR` whose other branch matched does not keep an object that hides one of them.
 
 This endpoint is stricter than iTop's lists, exports and REST on purpose: the details page is the screen that decides what
 a user is meant to see of one object.
@@ -212,4 +235,6 @@ it ends "the tickets of this agent" and "closed since".
 Rejected: per object on reads only, filters left class-level. A value hidden on one object could still be read one prefix
 at a time by filtering on it, as R30-RT-2 showed for masked values.
 
-Enforced by: not yet; the change that implements it adds the tests.
+Enforced by: `ConditionRoutesContractTest` (each route that matches a caller's condition calls `FormHiding::Guard()`, and
+`ObjectSerializer::MayReadAttribute()` asks `FormHiding::HiddenOn()`; unit suite) and `FormHidingTest` (integration suite,
+on the list of tests that may not skip).

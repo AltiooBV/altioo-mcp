@@ -38,6 +38,7 @@ entry itself, not left to be inferred from it.
 
 *For clients and gateways*
 
+- **A field the object's own form hides is no longer served or matched on that object** ([entry](#u-form-hidden); [ADR 0004, Amendment 3](doc/adr/0004-writes-follow-the-console-form.md)): a request's agent while it is new, say. A filter, an OQL condition, a join, a sort, a group or a find by name reads it as empty there; a hidden value sorts last. A class whose PHP decides what it hides is asked object by object, and a call that would ask more than `mcp_max_objects_checked` objects (5,000 unless set) is refused and asks for a narrower filter.
 - **`core_my_open_tickets` lists the tickets you are the caller of; tickets assigned to you no longer appear** ([entry](#u-my-tickets)).
 - **The deletion plan lists the files that go with what it deletes** ([entry](#u-delete-attachments); [ADR 0026, Amendment 3](doc/adr/0026-whoever-may-edit-the-host-may-remove-its-attachment.md)). `core_object_delete` and `core_object_bulk_delete` answer a new list, `deletionPlan.attachments`, on a dry run and a real call: for each object they delete that takes its attachments with it, the count and, where the account may read them, each file's id and name. A deletion that would remove files while `Attachment` is excluded is refused.
 - **A refused write's audit row names its target, and `core_my_activity` shows it** ([entry](#u-refused-audit)): each row of a refused write carries `attempted` (class and ids, narrowed as `read` is) beside the `reason` it already gave.
@@ -392,6 +393,19 @@ entry itself, not left to be inferred from it.
 - <a id="u-pack-checks-doc"></a>**`doc/extending.md` omitted two checks a pack asks in its own source** (review 2026-12-09, R30-PA-1; `IsUnsearchable()` was added earlier). It now names `ExclusionPolicy::RefusalToSetKey()`/`RefusalToSetKeys()` for a tool that writes keys ([ADR 0012](doc/adr/0012-this-channel-can-exclude-classes-and-attributes.md), Amendment 6) and `ExclusionPolicy::RefusalToTransition()` with `ObjectAccess::MandatoryForStimulus()` for a tool that applies a stimulus ([ADR 0004](doc/adr/0004-writes-follow-the-console-form.md), Amendment 2). Documentation only.
 
 ### Security
+
+- <a id="u-form-hidden"></a>**A field the object's own form hides was served and matched on that object** (ADR 0004,
+  Amendment 3, decided 2026-12-10). The console's details page leaves out what an object's lifecycle state or its class's
+  `GetAttributeFlags()` hides, while this endpoint served it on a read and matched it in a filter, a join, a sort, a group
+  and a find by name: a new request's agent, a closed one's hidden fields. Each read now leaves out what the object's form
+  hides (`FormHiding::HiddenOn()`, asked in `ObjectSerializer::MayReadAttribute()`), and each route that matches a caller's
+  condition calls `FormHiding::Guard()` in its own source: a hidden value reads as empty there, inside a sub-query or a join
+  too, and sorts last. A class whose PHP decides its flags is asked object by object, at most 5,000 per call
+  unless the operator sets `mcp_max_objects_checked` (a new setting), above which the call is refused. `core_portal_list`'s search and a portal count by group follow the same
+  rule. History entries are not changed. For packs: `FormHiding`
+  and `ShownSet` are on the public surface, `ObjectSerializer::MayReadAttribute()` takes an optional `$bAsItsForm`
+  (default `true`), and `ExclusionSearches::AddFullText()` returns the attributes it matched against;
+  [doc/extending.md](doc/extending.md) says what a pack's search asks.
 
 - <a id="u-find-by-name"></a>**`core_object_find_by_name` matched what every read withholds** (review 2026-12-09, R30-RT-2, the route the fixes of
   2026-11-18 RT-3 and of R29-1 did not reach). Its full-text search left out excluded attributes and nothing else, so a word was still

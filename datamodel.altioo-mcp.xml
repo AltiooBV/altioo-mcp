@@ -871,6 +871,13 @@
       -->
       <mcp_max_writes_per_hour type="integer">0</mcp_max_writes_per_hour>
       <!--
+        The most objects one call checks one by one against their own form, on
+        a class whose PHP decides which fields it hides (doc/adr/0004,
+        Amendment 3). Above it the call is refused and asks for a narrower
+        filter. Raise it where the server and the database can take it.
+      -->
+      <mcp_max_objects_checked type="integer">5000</mcp_max_objects_checked>
+      <!--
         Toolsets this instance serves. A toolset is the functional group an
         element declares - the base extension ships "datamodel", "objects",
         "relations", "documents", "history" and "server", each with a matching

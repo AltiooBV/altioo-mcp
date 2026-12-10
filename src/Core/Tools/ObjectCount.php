@@ -39,6 +39,11 @@ use DBObjectSearch;
 use DBObjectSet;
 use DBSearch;
 use FieldExpression;
+use ScalarExpression;
+use FunctionExpression;
+use Expression;
+use Altioo\iTop\Extension\MCP\Service\Read\ShownSet;
+use Altioo\iTop\Extension\MCP\Service\Rights\FormHiding;
 use Mcp\Server\Exception\ToolCallException;
 use MetaModel;
 use Throwable;
@@ -336,14 +341,54 @@ class ObjectCount extends AbstractObjectSearch implements PortalAware
 			}
 		}
 
+		$oSearch = ExclusionSearches::Narrowed($oSearch, $sClass);
+		// A condition on a field an object's form hides reads it as empty there, and so does a group (doc/adr/0004, Amendment 3).
+		$aGuarded = FormHiding::Guard($oSearch);
+		if ($aGuarded['php'] !== [] || $aGuarded['nested'] || isset($aGuarded['too_many'])
+			|| ($aGroupBy !== [] && FormHiding::DecidedInPhp($sClass))) {
+			return self::answerObjectByObject($sClass, $oSearch, $aGuarded, $aGroupBy);
+		}
+
 		return self::answer(
 			$sClass,
-			ExclusionSearches::Narrowed($oSearch, $sClass),
+			$oSearch,
 			$aGroupBy,
 			static fn (string $sTarget, int $iId): ?string => self::consoleLabel($sTarget, $iId),
 			null,
 			['class' => $sClass]
 		);
+	}
+
+	/**
+	 * The count of a class whose PHP decides what its form hides: each object matched is asked, at most
+	 * FormHiding::MostChecked(), and grouped by the values it shows (a hidden one is grouped as empty).
+	 *
+	 * @param array{php: array<string, array<int, string>>, nested: bool, too_many?: string} $aGuarded
+	 * @param array<int, string>                                                             $aGroupBy
+	 */
+	private static function answerObjectByObject(string $sClass, DBSearch|DBObjectSearch $oSearch, array $aGuarded, array $aGroupBy): mixed
+	{
+		$aAll = ShownSet::All($oSearch, $aGuarded);
+		if ($aAll['refusal'] !== null) {
+			throw ToolRefusal::Because($aAll['refusal']);
+		}
+
+		$aLabels = [];
+		$aGroups = self::groupsOfEach($sClass, $aAll['objects'], $aGroupBy, static fn (string $sTarget, int $iId): ?string => self::consoleLabel($sTarget, $iId), $aLabels);
+		$bTruncated = count($aGroups) > self::MAX_GROUPS;
+
+		$aAnswer = ['class' => $sClass,
+			'total'     => $aAll['total'],
+			'groups'    => array_slice($aGroups, 0, self::MAX_GROUPS),
+			'truncated' => $bTruncated,
+			'note'      => 'Counted object by object, as this class decides per object which fields it shows.'
+				.($bTruncated ? ' Only the '.self::MAX_GROUPS.' largest groups are listed.' : ''),
+		];
+		if ($aGroupBy !== []) {
+			$aAnswer['untrusted_text'] = ['fields' => ['groups[].label'], 'note' => UntrustedMarker::UNTRUSTED_NOTICE];
+		}
+
+		return ToolOutput::Json($aAnswer);
 	}
 
 	/**
@@ -515,10 +560,22 @@ class ObjectCount extends AbstractObjectSearch implements PortalAware
 	 */
 	private static function groupsOf(string $sClass, DBSearch|DBObjectSearch $oSearch, array $aGroupBy, callable $fLabelOfKey, array &$aLabels): array
 	{
+		if (FormHiding::DecidedInPhp($sClass)) {
+			$aAll = ShownSet::All($oSearch, ['php' => [], 'nested' => false]);
+			if ($aAll['refusal'] !== null) {
+				throw ToolRefusal::Because($aAll['refusal']);
+			}
+
+			return self::groupsOfEach($sClass, $aAll['objects'], $aGroupBy, $fLabelOfKey, $aLabels);
+		}
+
 		$sAlias = $oSearch->GetClassAlias();
 		$aExpr = [];
 		foreach ($aGroupBy as $i => $sAttCode) {
-			$aExpr['g'.$i] = new FieldExpression($sAttCode, $sAlias);
+			// Grouped as empty where the object's form hides it (doc/adr/0004, Amendment 3).
+			$sShown = FormHiding::StateCondition($sClass, $sAlias, $sAttCode);
+			$oField = new FieldExpression($sAttCode, $sAlias);
+			$aExpr['g'.$i] = $sShown === null ? $oField : new FunctionExpression('IF', [Expression::FromOQL($sShown), $oField, new ScalarExpression(null)]);
 		}
 		$sSql = $oSearch->MakeGroupByQuery([], $aExpr, false, [], ['_itop_count_' => false], self::MAX_GROUPS + 1);
 		$oResult = CMDBSource::Query($sSql);
@@ -532,6 +589,47 @@ class ObjectCount extends AbstractObjectSearch implements PortalAware
 				$aLabel[$sAttCode] = self::labelOf($sClass, $sAttCode, $mValue, $fLabelOfKey, $aLabels);
 			}
 			$aGroups[] = ['value' => $aValue, 'label' => $aLabel, 'count' => (int)$aRow['_itop_count_']];
+		}
+
+		return $aGroups;
+	}
+
+	/**
+	 * The groups of a class whose PHP decides what its form hides: by the values each object shows, largest first.
+	 *
+	 * @param array<int, \DBObject>           $aObjects
+	 * @param array<int, string>              $aGroupBy
+	 * @param callable(string, int): ?string  $fLabelOfKey
+	 * @param array<string, string|null>      $aLabels
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	private static function groupsOfEach(string $sClass, array $aObjects, array $aGroupBy, callable $fLabelOfKey, array &$aLabels): array
+	{
+		if ($aGroupBy === []) {
+			return [];
+		}
+		$aCounted = [];
+		foreach ($aObjects as $oObject) {
+			$aShown = [];
+			foreach ($aGroupBy as $sAttCode) {
+				$aShown[$sAttCode] = FormHiding::HiddenOn($oObject, $sAttCode) ? null : $oObject->Get($sAttCode);
+			}
+			$sKey = serialize($aShown);
+			$aCounted[$sKey] ??= ['value' => $aShown, 'count' => 0];
+			$aCounted[$sKey]['count']++;
+		}
+		usort($aCounted, static fn (array $a, array $b): int => $b['count'] <=> $a['count']);
+
+		$aGroups = [];
+		foreach ($aCounted as $aGroup) {
+			$aValue = [];
+			$aLabel = [];
+			foreach ($aGroup['value'] as $sAttCode => $mValue) {
+				$aValue[$sAttCode] = self::plain(MetaModel::GetAttributeDef($sClass, $sAttCode), $mValue);
+				$aLabel[$sAttCode] = self::labelOf($sClass, $sAttCode, $mValue, $fLabelOfKey, $aLabels);
+			}
+			$aGroups[] = ['value' => $aValue, 'label' => $aLabel, 'count' => $aGroup['count']];
 		}
 
 		return $aGroups;

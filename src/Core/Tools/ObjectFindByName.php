@@ -17,6 +17,8 @@ use Altioo\iTop\Extension\MCP\Service\Read\OutputFields;
 use Altioo\iTop\Extension\MCP\Service\Read\ObjectSerializer;
 use Altioo\iTop\Extension\MCP\Service\Rights\ChangeLogReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionSearches;
+use Altioo\iTop\Extension\MCP\Service\Read\ShownSet;
+use Altioo\iTop\Extension\MCP\Service\Rights\FormHiding;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use DBObjectSearch;
 use DBObjectSet;
@@ -393,10 +395,15 @@ class ObjectFindByName extends AbstractMCPTool
 			// A value every read masks, and a key's label whose target this account may not read, are not matched
 			// either: a word found only there would tell, one prefix at a time, what the read withholds (R30-RT-2).
 			$fWithheld = static fn (\AttributeDefinition $oAttDef, string $sOf): bool => ObjectSerializer::IsUnsearchable($oAttDef, $sOf);
+			$aCodes = [];
 			foreach ($aNeedles as $sNeedle) {
-				ExclusionSearches::AddFullText($oFilter, self::literal($sNeedle), $fWithheld);
+				$aCodes = ExclusionSearches::AddFullText($oFilter, self::literal($sNeedle), $fWithheld);
 			}
 			$oFilter->SetShowObsoleteData(utils::ShowObsoleteData());
+			// A word is not matched against a field the object's form hides: by its state, in the query; by its class's
+			// PHP, object by object below (doc/adr/0004, Amendment 3).
+			FormHiding::Guard($oFilter);
+			$bPerObject = FormHiding::DecidedInPhp($sClass);
 
 			// Asking for more than there is room for would be paid in rows read
 			// and thrown away, once per class.
@@ -425,6 +432,9 @@ class ObjectFindByName extends AbstractMCPTool
 				$oOneRow = new DBObjectSet(ObjectQuery::ById($sClass, (int)$oObject->GetKey()));
 				if (!UserRights::IsActionAllowed($sClass, UR_ACTION_READ, $oOneRow)) {
 					continue; // hide that the object exists
+				}
+				if ($bPerObject && !ShownSet::ShowsWords($oObject, $aCodes, $aNeedles)) {
+					continue;
 				}
 
 				$aMatches[] = ObjectSerializer::Serialize($oObject, $sClass, $aFields);

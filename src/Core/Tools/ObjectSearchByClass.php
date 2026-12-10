@@ -20,6 +20,8 @@ use Altioo\iTop\Extension\MCP\Service\Read\UntrustedMarker;
 use Altioo\iTop\Extension\MCP\Service\Read\ObjectSerializer;
 use Altioo\iTop\Extension\MCP\Service\Rights\ChangeLogReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionSearches;
+use Altioo\iTop\Extension\MCP\Service\Rights\FormHiding;
+use Altioo\iTop\Extension\MCP\Service\Read\ShownSet;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Read\AttributeDescription;
 use Mcp\Server\Exception\ToolCallException;
@@ -177,7 +179,10 @@ class ObjectSearchByClass extends AbstractObjectSearch
 
 		$aResults = [];
 		// The rows of an excluded subclass are not in the set, so neither the rows nor the total (doc/adr/0012).
-		$oSet = new DBObjectSet(ExclusionSearches::Narrowed($oSearch, $class), $aOrderBy, [], null, $limit, $offset);
+		$oSearch = ExclusionSearches::Narrowed($oSearch, $class);
+		// A filter or a sort on a field an object's form hides reads it as empty there (doc/adr/0004, Amendment 3).
+		$aGuarded = FormHiding::Guard($oSearch);
+		$oSet = new DBObjectSet($oSearch, $aOrderBy, [], null, $limit, $offset);
 		if (!UserRights::IsActionAllowed($class, UR_ACTION_READ, $oSet)) {
 			return ToolOutput::Json([
 				'requested_class'  => $class,
@@ -222,9 +227,14 @@ class ObjectSearchByClass extends AbstractObjectSearch
 			// Measured on the page this call returns, not on the limit it
 			// allows: the cost is a question per object served, and four
 			// matches under the default limit of 50 are four questions.
-			self::refuseUnattributablePage($audit, self::pageSize($oSet->Count(), $limit, $offset), $actions);
+			$aPage = ShownSet::Page($oSearch, $aOrderBy, $limit, $offset, $aGuarded);
+			if ($aPage['refusal'] !== null) {
+				throw ToolRefusal::Because($aPage['refusal']);
+			}
+			$iTotal = $aPage['total'];
+			self::refuseUnattributablePage($audit, self::pageSize($iTotal, $limit, $offset), $actions);
 
-			while ($oObject = $oSet->Fetch()) {
+			foreach ($aPage['objects'] as $oObject) {
 				$sObjectFinalClass = self::finalClassIfReadable($oObject, $sSetClass);
 				if ($sObjectFinalClass === null) {
 					continue;
@@ -232,8 +242,6 @@ class ObjectSearchByClass extends AbstractObjectSearch
 
 				$aResults[] = self::serializeObject($oObject, $sObjectFinalClass, $aFields, $audit, $actions);
 			}
-
-			$iTotal = $oSet->Count();
 
 			return ToolOutput::Json(UntrustedMarker::MarkRows([
 				'requested_class'  => $class,

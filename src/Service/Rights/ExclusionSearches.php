@@ -80,8 +80,9 @@ final class ExclusionSearches
 	 *        attribute is left out of the search; null leaves out only what is excluded.
 	 *
 	 * @since 2.2.0 $fWithheld.
+	 * @return array<int, string> The attributes matched against, @since 2.2.0 (void before).
 	 */
-	public static function AddFullText(\DBObjectSearch $oSearch, string $sNeedle, ?\Closure $fWithheld = null): void
+	public static function AddFullText(\DBObjectSearch $oSearch, string $sNeedle, ?\Closure $fWithheld = null): array
 	{
 		$sClass = $oSearch->GetClass();
 		$aCodes = [];
@@ -97,6 +98,8 @@ final class ExclusionSearches
 		}
 
 		$oSearch->AddCondition_FullTextOnAttributes($aCodes, $sNeedle);
+
+		return $aCodes;
 	}
 
 	/**

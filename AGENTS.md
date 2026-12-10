@@ -88,7 +88,8 @@ Settings agent skills read here.
   state that makes an excluded attribute mandatory is refused for every object, and portal mode asks only for what its transition form
   lets the user set: `ExclusionPolicy::RefusalToTransition()` and `ObjectAccess::MandatoryForStimulus()` (0004, Amendment 2). A field the object's own form hides
   (its state's flags, or its class's PHP) is absent from that object, and a filter, sort, group or find by name matches it only where shown;
-  stricter than iTop's lists and REST on purpose, decided and not yet implemented (0004, Amendment 3).
+  stricter than iTop's lists and REST on purpose; a route that matches a caller's condition calls `FormHiding::Guard()` in its own
+  source, and a read asks `FormHiding::HiddenOn()` (0004, Amendment 3).
   Also: write nothing but iTop's own line into `CMDBChange.userinfo` — no `(MCP: …)` suffix, or the
   anonymizer misses the entry ([0009](doc/adr/0009-the-change-line-is-the-users-plain-name.md)).
   Also: the files iTop removes with a deleted object (outside its plan) are `deletionPlan.attachments`, never `deleted`, asked before the write

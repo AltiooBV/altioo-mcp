@@ -124,9 +124,9 @@ with what a core tool builds with. `PublicSurfaceTest::EXTRA_SURFACE` lists the 
 | Folder | On the surface |
 |---|---|
 | `Api\*` | the element base classes you extend, `iMCPServiceProvider`, `MCPRegistry` and `MCPExtensionCollector`, `MCPModule`, `ToolOutput`, `ResourceOutput`, `ChangeTracking`, and `Testing\ElementContract` |
-| Rights | `Service\Rights\ExclusionPolicy`, `Service\Rights\ExclusionSearches`, `Service\Rights\AccessGrants`, `Service\Rights\ChangeLogReservation`, `Service\Rights\AttachmentReservation`, `Service\Rights\AccessPolicy`, `Service\Rights\GateGrades`, `Service\Rights\ServedAccess`, `Service\Rights\WriteCap` |
+| Rights | `Service\Rights\ExclusionPolicy`, `Service\Rights\ExclusionSearches`, `Service\Rights\AccessGrants`, `Service\Rights\ChangeLogReservation`, `Service\Rights\AttachmentReservation`, `Service\Rights\AccessPolicy`, `Service\Rights\GateGrades`, `Service\Rights\ServedAccess`, `Service\Rights\WriteCap`, `Service\Rights\FormHiding` |
 | Access | `Service\Access\ObjectAccess`, `Service\Access\DocumentFetch`, `Service\Access\AllowedValues` |
-| Read | `Service\Read\ObjectQuery`, `Service\Read\ObjectSerializer`, `Service\Read\OutputFields`, `Service\Read\UntrustedMarker`, `Service\Read\ObjectHistory`, `Service\Read\ObjectGrades`, `Service\Read\DocumentAccess`, `Service\Read\DatamodelReader`, `Service\Read\ClassCatalog`, `Service\Read\AttributeDescription`, `Service\Read\CurrentUserReader`, `Service\Read\NameSuggestion` |
+| Read | `Service\Read\ObjectQuery`, `Service\Read\ObjectSerializer`, `Service\Read\OutputFields`, `Service\Read\UntrustedMarker`, `Service\Read\ObjectHistory`, `Service\Read\ObjectGrades`, `Service\Read\DocumentAccess`, `Service\Read\DatamodelReader`, `Service\Read\ClassCatalog`, `Service\Read\AttributeDescription`, `Service\Read\CurrentUserReader`, `Service\Read\NameSuggestion`, `Service\Read\ShownSet` |
 | Write | `Service\Write\DryRun`, `Service\Write\WritePlan`, `Service\Write\WriteValues`, `Service\Write\WriteOutcome`, `Service\Write\EditPolicy`, `Service\Write\MentionPolicy`, `Service\Write\DeletionCascade` |
 | Portal | `Service\Portal\PortalPolicy`, `Service\Portal\PortalBricks`, `Service\Portal\PortalRows`, `Service\Portal\PortalDescription`, `Service\Portal\PortalAware` |
 | Audit | `Service\Audit\ReadSummary`, `Service\Audit\WriteSummary` |
@@ -162,6 +162,11 @@ calls them. Read the tags rather than this table: the tags are what a test enfor
   this mode asks the caller to have filled; a transition into a state that makes an excluded attribute mandatory is refused for every
   object, and portal mode asks only for what the portal's transition form lets the user set
   ([ADR 0004](adr/0004-writes-follow-the-console-form.md), Amendment 2).
+- **What the object's form hides.** A field the object's own form hides, by its state or its class's PHP, is absent from
+  it and never matched there ([ADR 0004](adr/0004-writes-follow-the-console-form.md), Amendment 3). Reading through
+  `ObjectSerializer` leaves it out. A tool that runs a search it built from the caller's input calls
+  `FormHiding::Guard($oSearch)` once its conditions are in, and reads its page with
+  `ShownSet::Page($oSearch, $aOrderBy, $iLimit, $iOffset, $aGuarded)`, throwing the `refusal` it may return.
 - **Access-granting classes and the change log.** A write asks `AccessGrants::RefusalFor()` and
   `ChangeLogReservation::IsReserved()`, as every core write does.
 - **Attachments.** A write tool that takes a class from the caller refuses `AttachmentReservation::IsReserved($sClass)`,

@@ -234,6 +234,18 @@ abstract class SettingNames
 
 	const DEFAULT_MAX_WRITES_PER_HOUR = 0;
 
+	/**
+	 * The most objects one call may ask one by one whether their form hides a field, on a class whose PHP decides what
+	 * it hides (doc/adr/0004, Amendment 3). Above it the call is refused and asks for a narrower filter. Each object
+	 * asked is a fetch and a call into the class's own code, so the operator sets it to what the server and database
+	 * can afford; a value that is not a positive integer is logged and read as the default.
+	 *
+	 * @since 2.2.0
+	 */
+	const MODULE_SETTING_MAX_OBJECTS_CHECKED = 'mcp_max_objects_checked';
+
+	const DEFAULT_MAX_OBJECTS_CHECKED = 5000;
+
 	/** The window the cap above counts over, in seconds. */
 	const WRITE_CAP_WINDOW_SECONDS = 3600;
 
