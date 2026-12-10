@@ -268,7 +268,8 @@ final class ObjectSerializer
 	 *
 	 * @param DBObjectSet|null $oInstanceSet Reused across attributes of one object; created here on first need.
 	 * @param bool             $bAsItsForm   Whether a field the object's form hides is unread (doc/adr/0004, Amendment 3); false only
-	 *                                       for history entries, which that amendment leaves undecided. @since 2.2.0
+	 *                                       for history entries, which that amendment leaves undecided, and for a write's
+	 *                                       changes, which ask it of the state the write leads to. @since 2.2.0
 	 */
 	public static function MayReadAttribute(DBObject $oObject, string $sClass, string $sAttCode, ?DBObjectSet &$oInstanceSet, bool $bAsItsForm = true): bool
 	{

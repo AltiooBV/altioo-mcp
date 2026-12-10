@@ -15,6 +15,7 @@ use Altioo\iTop\Extension\MCP\Service\Read\DatamodelReader;
 use Altioo\iTop\Extension\MCP\Service\Read\UntrustedMarker;
 use Altioo\iTop\Extension\MCP\Service\Read\ObjectSerializer;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
+use Altioo\iTop\Extension\MCP\Service\Rights\FormHiding;
 
 use DBObject;
 use Altioo\iTop\Extension\MCP\Helper\PortalMode;
@@ -690,10 +691,16 @@ final class WriteOutcome
 	 * does is worse than one that says "this changes too, and you may not see
 	 * it".
 	 *
+	 * A field the object's own form hides is another matter: it is absent from the object for everyone, as on a read
+	 * (doc/adr/0004, Amendment 5), and a create listed some thirty of them as masked (R37-2).
+	 *
+	 * @param string $sStimulus The stimulus being applied, '' otherwise: what is hidden is then decided in the state it
+	 *                          leads to, since the object has not moved yet.
+	 *
 	 * @return array<string, mixed>
 	 * @since 1.0.0
 	 */
-	public static function Changes(DBObject $oObject, string $sClass): array
+	public static function Changes(DBObject $oObject, string $sClass, string $sStimulus = ''): array
 	{
 		$aChanges = [];
 
@@ -709,10 +716,13 @@ final class WriteOutcome
 			if (ExclusionPolicy::ExcludesAttribute($sClass, $sAttCode)) {
 				continue;
 			}
+			if (FormHiding::HiddenAfter($oObject, $sAttCode, $sStimulus)) {
+				continue;
+			}
 
 			try {
 				/** @psalm-suppress NoValue */
-				$aChanges[$sAttCode] = ObjectSerializer::MayReadAttribute($oObject, $sClass, $sAttCode, $oInstanceSet)
+				$aChanges[$sAttCode] = ObjectSerializer::MayReadAttribute($oObject, $sClass, $sAttCode, $oInstanceSet, false)
 					? ObjectSerializer::Value($oObject, $sClass, $sAttCode)
 					: ObjectSerializer::MASK;
 			} catch (Throwable $e) {

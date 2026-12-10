@@ -219,6 +219,11 @@ class ObjectAllowedValues extends AbstractMCPTool implements PortalAware
 		}
 
 		$oObject = self::objectInMemory($oAccess, $class, $attribute, $id, $values, $stimulus, trim($action), $from_id);
+		// Not where the object's form hides the key or a field the list follows (doc/adr/0004, Amendment 5).
+		$sHidden = AllowedValues::HiddenRefusal($oObject, $attribute, $stimulus);
+		if ($sHidden !== null) {
+			throw ToolRefusal::Because($sHidden);
+		}
 
 		$sTarget = (string)MetaModel::GetAttributeDef($class, $attribute)->GetTargetClass();
 		$bNamed = AllowedValues::IsNamed($sTarget);

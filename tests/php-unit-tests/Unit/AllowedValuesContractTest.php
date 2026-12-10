@@ -39,7 +39,7 @@ class AllowedValuesContractTest extends TestCase
 		$this->assertTrue($oSource->HasCall(AllowedValues::class.'::Refusal'), 'the class, the attribute, the filter classes and the exclusions');
 		$this->assertTrue($oSource->HasCall(ObjectAccess::class.'::Current'), 'the access of the mode');
 		$this->assertTrue($oSource->HasCallTo('Readable'), 'an existing object is read as core_object_get reads it');
-		$this->assertTrue($oSource->HasCall(AllowedValues::class.'::Choices'));
+		$this->assertTrue($oSource->CallsInOrder([AllowedValues::class.'::HiddenRefusal', AllowedValues::class.'::Choices']), 'what the object\'s form hides, before the list (doc/adr/0004, Amendment 5)');
 		$this->assertTrue($oSource->HasCallTo('RefusalToSet'), 'the portal\'s form');
 	}
 
@@ -67,6 +67,7 @@ class AllowedValuesContractTest extends TestCase
 
 		$this->assertTrue($oSource->HasCall(AllowedValues::class.'::Refusal', 'ChoicesFor') || $oSource->HasCallTo('Refusal', 'ChoicesFor'));
 		$this->assertTrue($oSource->HasCallTo('RefusalToSet', 'ChoicesFor'), 'a field outside the portal\'s form gets no list');
+		$this->assertTrue($oSource->HasCallTo('HiddenRefusal', 'ChoicesFor'), 'nor does one that follows what the object\'s form hides');
 	}
 
 	/** @return array<string, array{0: class-string}> */

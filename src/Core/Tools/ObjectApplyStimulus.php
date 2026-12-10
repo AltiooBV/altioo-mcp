@@ -444,7 +444,7 @@ class ObjectApplyStimulus extends AbstractMCPTool implements PortalAware
 		$aOverridden = WritePlan::Overridden($oObject, $class, $aRequested);
 		WritePlan::CheckRequested($oObject, $aRequested, $aOverridden, "{$class}::{$id}");
 
-		$aChanges = WriteOutcome::Changes($oObject, $class);
+		$aChanges = WriteOutcome::Changes($oObject, $class, $stimulus);
 
 		// The portal shows what its view form shows; a write that fills in
 		// more reports no more than a read would (doc/adr/0005).

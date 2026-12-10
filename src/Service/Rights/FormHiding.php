@@ -85,6 +85,67 @@ final class FormHiding
 	}
 
 	/**
+	 * Whether the object's form hides the attribute once a write is done: in the state the stimulus moves it to, or in the
+	 * one it is in when there is no stimulus. For what a write reports, read before the state has moved.
+	 */
+	public static function HiddenAfter(DBObject $oObject, string $sAttCode, string $sStimulus = ''): bool
+	{
+		if ($sStimulus === '') {
+			return self::HiddenOn($oObject, $sAttCode);
+		}
+		try {
+			$sClass = get_class($oObject);
+			$sTarget = (string)(MetaModel::EnumTransitions($sClass, $oObject->GetState())[$sStimulus]['target_state'] ?? '');
+			if ($sTarget === '') {
+				return self::HiddenOn($oObject, $sAttCode);
+			}
+			foreach (self::governing($sClass, $sAttCode) as $sCode) {
+				$aReasons = [];
+				if (((int)$oObject->GetAttributeFlags($sCode, $aReasons, $sTarget) & OPT_ATT_HIDDEN) === OPT_ATT_HIDDEN) {
+					return true;
+				}
+			}
+
+			return false;
+		} catch (Throwable $e) {
+			return true;
+		}
+	}
+
+	/**
+	 * Whether the attribute is hidden from whoever asks with this object in hand: its form hides it, and the stimulus's
+	 * form, if one is named, does not ask for it (must-change or must-prompt, which show the value held). Never decided by
+	 * the value, so the answer tells nothing of it.
+	 *
+	 * @param bool $bOffered Whether it is enough that the form may ask for a value, without showing the one held: it also
+	 *                       asks for what the transition makes mandatory, while that is empty.
+	 */
+	public static function HiddenFromForm(DBObject $oObject, string $sAttCode, string $sStimulus = '', bool $bOffered = false): bool
+	{
+		if (!self::HiddenOn($oObject, $sAttCode)) {
+			return false;
+		}
+		if ($sStimulus === '') {
+			return true;
+		}
+		try {
+			$sClass = get_class($oObject);
+			$sState = (string)$oObject->GetState();
+			if (!isset(MetaModel::EnumTransitions($sClass, $sState)[$sStimulus])) {
+				return true;
+			}
+			$aAsked = MetaModel::GetTransitionAttributes($sClass, $sStimulus, $sState);
+			$aCodes = self::governing($sClass, $sAttCode);
+			$iAsks = OPT_ATT_MUSTCHANGE | OPT_ATT_MUSTPROMPT | ($bOffered ? OPT_ATT_MANDATORY : 0);
+
+			// A field of a key is shown with the key.
+			return ((int)($aAsked[end($aCodes)] ?? 0) & $iAsks) === 0;
+		} catch (Throwable $e) {
+			return true;
+		}
+	}
+
+	/**
 	 * Whether the class, or a concrete class below it, decides its flags in PHP, which no query can express: it has a
 	 * `GetAttributeFlags()` of its own, or a listener that iTop's own one asks for more flags. Either may come from a
 	 * parent class, as `Oauth2Client`'s listener does for every client below it.

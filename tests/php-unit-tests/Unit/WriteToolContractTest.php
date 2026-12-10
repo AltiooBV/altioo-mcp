@@ -15,6 +15,7 @@ use Altioo\iTop\Extension\MCP\Api\MCPRegistry;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessPolicy;
 use Altioo\iTop\Extension\MCP\Test\Support\SourceCalls;
 use Altioo\iTop\Extension\MCP\Service\Read\ObjectSerializer;
+use Altioo\iTop\Extension\MCP\Service\Rights\FormHiding;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
 
@@ -240,6 +241,7 @@ class WriteToolContractTest extends TestCase
 		$sGate = ObjectSerializer::class.'::MayReadAttribute';
 		$sValue = ObjectSerializer::class.'::Value';
 
+		$this->assertTrue($oSource->HasCall(FormHiding::class.'::HiddenAfter', 'Changes'), 'a field the object\'s form hides is left out (doc/adr/0004, Amendment 5)');
 		$this->assertTrue($oSource->HasCall($sGate, 'Changes'), 'WriteOutcome::Changes() no longer checks the read right, so a dry run can render an attribute the caller may write but not read');
 		$this->assertTrue($oSource->HasCall($sValue, 'Changes'), 'WriteOutcome::Changes() no longer renders values');
 		$this->assertTrue($oSource->CallsInOrder([$sGate, $sValue], 'Changes'), 'the read right must be checked before the value is rendered');

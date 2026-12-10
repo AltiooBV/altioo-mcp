@@ -95,6 +95,8 @@ Settings agent skills read here.
   `ChildRows::RefusalToReplace()` (0004, Amendment 4).
   Also: a write tells nothing a read hides: a list's row that sends a column its stored object does not show is refused whatever the value, what the row
   does not show is kept (`UnservedColumns`, `ObjectAccess::ServedRowColumns()`), and a 1-n list leaves out a child whose form hides its key (0004, Amendment 5).
+  Nor does a key's list: `AllowedValues::HiddenRefusal()` is asked before `Choices()`; and a write's `changes` leaves a hidden field out, asked of the state
+  a transition leads to (`FormHiding::HiddenAfter()`), while one the account may not read stays named and masked (same amendment).
   Also: write nothing but iTop's own line into `CMDBChange.userinfo` — no `(MCP: …)` suffix, or the
   anonymizer misses the entry ([0009](doc/adr/0009-the-change-line-is-the-users-plain-name.md)).
   Also: the files iTop removes with a deleted object (outside its plan) are `deletionPlan.attachments`, never `deleted`, asked before the write

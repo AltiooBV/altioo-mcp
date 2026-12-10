@@ -11,6 +11,7 @@ namespace Altioo\iTop\Extension\MCP\Test\Integration;
 use Altioo\iTop\Extension\MCP\Api\MCPModule;
 use Altioo\iTop\Extension\MCP\Api\ToolOutput;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectCount;
+use Altioo\iTop\Extension\MCP\Core\Tools\ObjectCreate;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectFindByName;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectGet;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectGetDocument;
@@ -23,6 +24,7 @@ use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionSettings;
 use Altioo\iTop\Extension\MCP\Service\Rights\FormHiding;
 use Altioo\iTop\Extension\MCP\Service\Server\RequestScope;
+use Altioo\iTop\Extension\MCP\Service\Write\WriteOutcome;
 use Altioo\iTop\Extension\MCP\Test\Support\ItopDataTestCaseAlias;
 use Combodo\iTop\Service\Events\EventService;
 use Mcp\Server\Exception\ToolCallException;
@@ -95,6 +97,33 @@ class FormHidingTest extends ItopDataTestCaseAlias
 		$aAssigned = ToolOutput::Decode(ObjectGet::execute('UserRequest', $this->iAssigned, 'id, status, agent_id, agent_id_friendlyname'));
 		$aAssigned = $aAssigned['object'] ?? $aAssigned;
 		$this->assertEquals($this->iAgent, $aAssigned['agent_id'] ?? null, 'an assigned one does');
+	}
+
+	/** A hidden field is absent from what a write reports, as from a read: a create named each one as masked (R37-2). */
+	public function testTheChangesOfACreateLeaveOutWhatTheFormHides(): void
+	{
+		$oStored = MetaModel::GetObject('UserRequest', $this->iNew);
+		$aFields = ['title' => 'Changes '.$this->sSuffix, 'description' => 'x', 'org_id' => (int)$oStored->Get('org_id'), 'caller_id' => (int)$oStored->Get('caller_id')];
+		$aOut = ToolOutput::Decode(ObjectCreate::execute('UserRequest', $aFields, true));
+		$aChanges = (array)$aOut['changes'];
+
+		$this->assertSame('Changes '.$this->sSuffix, $aChanges['title'] ?? null);
+		foreach (['agent_id', 'team_id', 'close_date'] as $sCode) {
+			$this->assertArrayNotHasKey($sCode, $aChanges);
+			$this->assertNotContains($sCode, $aOut['defaulted']);
+		}
+		$oNew = MetaModel::NewObject('UserRequest');
+		$this->assertSame([], array_values(array_filter(array_keys($aChanges), static fn (string $sCode): bool => FormHiding::HiddenOn($oNew, $sCode))));
+	}
+
+	/** A transition's changes are those of the state it reaches: the agent it assigns is shown there. */
+	public function testTheChangesOfATransitionShowWhatItsTargetStateShows(): void
+	{
+		$oNew = MetaModel::GetObject('UserRequest', $this->iNew);
+		$oNew->Set('agent_id', (int)$oNew->Get('caller_id'));
+
+		$this->assertArrayNotHasKey('agent_id', WriteOutcome::Changes($oNew, 'UserRequest'), 'while it stays new');
+		$this->assertEquals($oNew->Get('caller_id'), WriteOutcome::Changes($oNew, 'UserRequest', 'ev_assign')['agent_id'] ?? null, 'once assigned');
 	}
 
 	/**
