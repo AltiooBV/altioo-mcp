@@ -127,6 +127,18 @@ class WriteRoutesContractTest extends TestCase
 		);
 	}
 
+	/** ADR 0026, Amendment 5: what may not be removed from a frozen object may not be added to it, and a missing question refuses. */
+	public function testTheAttachToolAsksWhetherTheObjectIsFrozen(): void
+	{
+		$sCode = SourceCalls::OfClass(ObjectAttach::class)->Code();
+		$iGuard = strpos($sCode, "!method_exists('AttachmentPlugIn','IsReadonlyState')");
+		$iQuestion = strpos($sCode, 'AttachmentPlugIn::IsReadonlyState($oTarget');
+
+		$this->assertNotFalse($iGuard, 'the freeze is skipped when the question is gone');
+		$this->assertNotFalse($iQuestion, 'a file is added to a frozen object');
+		$this->assertLessThan($iQuestion, $iGuard, 'the question is asked before it is known to exist');
+	}
+
 	public function testTheDeletingToolsAskTheObjectAnAttachmentBelongsTo(): void
 	{
 		$aTools = self::writingTools();

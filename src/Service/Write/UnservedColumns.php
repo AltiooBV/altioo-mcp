@@ -26,7 +26,9 @@ use ormLinkSet;
  * A caller sends the complete list, made from the rows they were served. A row leaves out what the link's form hides
  * (doc/adr/0004, Amendment 3), what the operator excluded (doc/adr/0012), what the account may not read and, in portal
  * mode, what the portal's table does not have; iTop builds a new link from what it is sent and copies every column of it onto the stored one, so a column the caller
- * never saw would be emptied without a word.
+ * never saw would be emptied without a word. So would one they were shown and did not repeat: `[{"contact_id": 3}]`, the
+ * form the hint gives, put "do not notify" back to its default. Where iTop finds the stored link by the object it
+ * points at, a column the row does not send is kept too (doc/adr/0004, Amendment 6).
  *
  * @internal
  * @since 2.2.0
@@ -34,7 +36,8 @@ use ormLinkSet;
 final class UnservedColumns
 {
 	/**
-	 * Gives each row of $oNewSet the stored value of every column that a read of the stored link leaves out.
+	 * Gives each row of $oNewSet the stored value of every column that a read of the stored link leaves out, and, for a
+	 * link known by its object, of every column the row does not send.
 	 *
 	 * The stored link is the one to the same object, as iTop finds it; where iTop compares whole rows (a 1-n set, or
 	 * one that allows duplicates), it is one that holds the same in every column served.
@@ -72,7 +75,7 @@ final class UnservedColumns
 				continue;
 			}
 			$aUnserved = self::unservedOn($oLink, $oAttDef, $aServedRows[(int)$oLink->GetKey()] ?? null);
-			if ($aUnserved === []) {
+			if ($aUnserved === [] && !$bByRemote) {
 				continue;
 			}
 			$sGroup = get_class($oLink).' '.implode(' ', $aUnserved);
@@ -128,7 +131,9 @@ final class UnservedColumns
 				$iUsed = $bByRemote ? 0 : ($aUsed[$sGroup][$sMark] ?? 0);
 				if ($oStored === null && isset($aLinks[$iUsed])) {
 					$oStored = $aLinks[$iUsed];
-					$aKept = $aGroup['unserved'];
+					$aKept = $bByRemote && isset($aSent[$iRow])
+						? array_diff(self::columns($oStored, $oAttDef), $aSent[$iRow]['codes'], [(string)$sToRemote])
+						: $aGroup['unserved'];
 					$aUsed[$sGroup][$sMark] = $iUsed + 1;
 				}
 			}

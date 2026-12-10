@@ -138,6 +138,10 @@ final class ObjectGrades
 		$aStimuli = MetaModel::EnumStimuli($sClass);
 		$aAvailable = [];
 		foreach (MetaModel::EnumTransitions($sClass, $sState) as $sStimulusCode => $aTransitionDef) {
+			// One iTop applies by itself is offered to nobody, as in the console (doc/adr/0004, Amendment 6).
+			if (!(($aStimuli[$sStimulusCode] ?? null) instanceof \StimulusUserAction)) {
+				continue;
+			}
 			// Not offered what the exclusions always refuse, as the portal does not (PortalPolicy::StimuliOn()): a change into a
 			// state that needs an excluded field is refused for every object (doc/adr/0004, Amendment 2). The state it leaves is
 			// passed so that the transition's own flags are read too. This also feeds the searches' rows and the delete tool's
@@ -148,12 +152,10 @@ final class ObjectGrades
 			// Both halves, not just the stricter one. Every entry here is a
 			// transition the datamodel declares out of the current state, so a
 			// 'no' is always a rights answer - but which of the two rights is
-			// the difference between "nobody may drive this transition by hand"
+			// the difference between "this account may not apply this transition"
 			// and "this account may not modify this object at all", and a
 			// caller told only 'no' reads the first as the second and reports
-			// the object as stuck. ev_timeout is the case in hand: the
-			// lifecycle offers it, no profile grants it, and the object is
-			// otherwise perfectly writable.
+			// the object as stuck.
 			$sStimulus = self::stimulusGrade($oObject, $sClass, $sStimulusCode, $oInstanceSet);
 			$aAvailable[] = [
 				'stimulus'     => $sStimulusCode,

@@ -91,6 +91,9 @@ class WriteReachContractTest extends TestCase
 		$this->assertTrue($oTool->HasCall('UserRights::IsStimulusAllowed'));
 		$this->assertTrue($oTool->HasCall('MetaModel::HasLifecycle'));
 		$this->assertTrue($oReach->HasCall('UserRights::IsStimulusAllowed'));
+		// ADR 0004, Amendment 6: a transition iTop applies by itself is applied by nobody, so it serves the tool to nobody.
+		$this->assertStringContainsString('StimulusUserAction', $oTool->Code());
+		$this->assertStringContainsString('StimulusUserAction', $oReach->Code());
 		$this->assertTrue($oReach->HasCall('MetaModel::HasLifecycle'));
 	}
 

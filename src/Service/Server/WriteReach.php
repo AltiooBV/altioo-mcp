@@ -14,7 +14,7 @@ use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use AttachmentPlugIn;
 use AttributeBlob;
 use MetaModel;
-use StimulusInternal;
+use StimulusUserAction;
 use Throwable;
 use UserRights;
 
@@ -151,10 +151,16 @@ final class WriteReach
 		return self::allowedStimuli($sClass)->valid();
 	}
 
-	/** @return \Generator<int, string> The stimuli some transition of the class uses that iTop's grants let this account apply. */
+	/**
+	 * The stimuli some transition of the class uses that iTop's grants let this account apply. Not the ones iTop applies by
+	 * itself, which the tool refuses to everyone (doc/adr/0004, Amendment 6).
+	 *
+	 * @return \Generator<int, string>
+	 */
 	private static function allowedStimuli(string $sClass): \Generator
 	{
 		$aAsked = [];
+		$aStimuli = MetaModel::EnumStimuli($sClass);
 		foreach (array_keys(MetaModel::EnumStates($sClass)) as $sState) {
 			/** @var array<string, array<string, mixed>> $aTransitions Stimulus code => transition. */
 			$aTransitions = MetaModel::EnumTransitions($sClass, (string)$sState);
@@ -163,7 +169,7 @@ final class WriteReach
 					continue;
 				}
 				$aAsked[$sStimulus] = true;
-				if (UserRights::IsStimulusAllowed($sClass, (string)$sStimulus)) {
+				if (($aStimuli[$sStimulus] ?? null) instanceof StimulusUserAction && UserRights::IsStimulusAllowed($sClass, (string)$sStimulus)) {
 					yield $sStimulus;
 				}
 			}
@@ -175,9 +181,8 @@ final class WriteReach
 	 * rights `core_object_apply_stimulus` is served by, each label once, sorted. Read from the instance's own
 	 * dictionaries, so no word of one iTop is assumed of another (ADR 0028, Amendment 1).
 	 *
-	 * Left out: a stimulus iTop declares internal (`StimulusInternal`), which the console offers to nobody and
-	 * nobody asks for by name. A class the channel does not serve, and one whose state attribute is excluded, give
-	 * none (ADR 0012).
+	 * Left out, by {@see allowedStimuli()}: a stimulus iTop applies by itself. A class the channel does not serve, and
+	 * one whose state attribute is excluded, give none (ADR 0012).
 	 *
 	 * @return array<int, string>
 	 */
@@ -195,7 +200,7 @@ final class WriteReach
 			$aStimuli = MetaModel::EnumStimuli($sClass);
 			foreach (self::allowedStimuli($sClass) as $sStimulus) {
 				$oStimulus = $aStimuli[$sStimulus] ?? null;
-				if ($oStimulus === null || $oStimulus instanceof StimulusInternal) {
+				if ($oStimulus === null) {
 					continue;
 				}
 				$sLabel = trim((string)preg_replace('/\s+/u', ' ', (string)$oStimulus->GetLabel()));

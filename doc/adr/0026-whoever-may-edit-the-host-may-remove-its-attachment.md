@@ -3,7 +3,7 @@
 - Date: 2026-11-24
 - Decided by: Guy Couronne, 2026-11-24 ("for the attachment, won't it be better to check the object associated to and check if the user has right to edit this object linked, then has the right to remove attachment ?"; "Yes, record it")
 - Status: accepted
-- Amended: 2026-11-28, the tools that write objects do not write an attachment (Amendment 1); 2026-12-03, a removal is refused when the frozen-object check is gone (Amendment 2); 2026-12-09, the files that go with a deleted object are listed beside the plan (Amendment 3); 2026-12-09, a pack's delete tool says them too (Amendment 4).
+- Amended: 2026-11-28, the tools that write objects do not write an attachment (Amendment 1); 2026-12-03, a removal is refused when the frozen-object check is gone (Amendment 2); 2026-12-09, the files that go with a deleted object are listed beside the plan (Amendment 3); 2026-12-09, a pack's delete tool says them too (Amendment 4); 2026-12-10, no file is added to a frozen object (Amendment 5).
 
 Relates to [0011](0011-portal-mode-reads-and-adds-attachments.md), which stays as it is: **portal mode never deletes an attachment**. This
 record is about the console's tools only.
@@ -175,3 +175,19 @@ removed the host's files, and never refused when `Attachment` is excluded.
 - `doc/extending.md` says it, under "Attachments".
 
 Enforced by: `ElementContractCheckerTest` and `DeletionAttachmentsTest::testAPlanSerialisedWithoutItsFilesAsksForThem` and `testAPlanSerialisedWithoutItsFilesRefusesWhenTheyAreExcluded`.
+
+## Amendment 5 (2026-12-10): no file is added to an object whose files are frozen
+
+- Decided by: Guy Couronne, 2026-12-10 ("Yes, fix all three"), on local profile test finding R38-1.
+
+**Context.** The console's form offers neither the upload nor the removal of a file on an object the attachments module freezes
+(`readonly_states`, closed tickets by default). The delete tools asked that; `core_object_attach` did not. In console mode it stored a file on a
+closed ticket, and the same account could then not remove it.
+
+**The decision.** In console mode `core_object_attach` without `att_code` asks `AttachmentPlugIn::IsReadonlyState()` of the object, for the back office, on
+a dry run and a real call, in its own source ([0014](0014-a-tool-keeps-its-security-checks-in-its-own-source.md)). An administrator is refused too, as in the
+console. Where the module is there and the method is not, adding is refused, as removing is (Amendment 2). Portal mode asked it already, for the
+portal ([0011](0011-portal-mode-reads-and-adds-attachments.md)). A document attribute (`att_code`) is a field of the form and is held to the form's flags.
+
+Enforced by: `WriteRoutesContractTest::testTheAttachToolAsksWhetherTheObjectIsFrozen` (unit) and
+`AttachmentAndDeletionPlanTest::testAFileIsNotAddedToAFrozenObject` (integration, on the list of tests that may not skip).

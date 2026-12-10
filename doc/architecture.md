@@ -573,7 +573,7 @@ flowchart TD
   obj{"update, stimulus: the object<br/>Hides, final class, modify right on it,<br/>IsReadOnly: update asks it after the portal form check,<br/>stimulus before it, with an empty state"}
   mode{"RefusalToChange, RefusalToApply,<br/>RefusalToSet<br/>portal mode only"}
   obs{"update, stimulus<br/>WritePlan::RefuseHiddenObsolete"}
-  stim{"stimulus only<br/>transition from this state,<br/>IsStimulusAllowed"}
+  stim{"stimulus only<br/>transition from this state,<br/>one a person applies,<br/>IsStimulusAllowed"}
   trx{"stimulus only<br/>ExclusionPolicy::RefusalToTransition"}
   keys{"ExclusionPolicy::RefusalToSetKeys<br/>update asks it before IsReadOnly<br/>and the obsolete check"}
   val{"WriteValues::Validated<br/>each field in turn"}
@@ -671,7 +671,7 @@ unknown one cannot be told apart.
 | W10 | *Object X::id is of class 'F'. Rerun the update with the correct final class.* (`apply stimulus`). Said only when F is readable and not excluded; otherwise W9 | object gate | `ObjectUpdate::execute`, `ObjectApplyStimulus::execute` |
 | W11 | *Object X::id is in read-only mode, cannot update object.* (`apply stimulus on object`); a stimulus on an object with no state also says *Object X::id is in an invalid state, cannot apply stimulus.* For an update the portal's W12 check is asked first | object gate | `DBObject::IsReadOnly` |
 | W12 | Portal mode: *The portal lets you read C id but not change it.* (the object is outside the write scope) · *The portal does not offer 's' on C id in state 'st'. It offers: a, b.* or *It offers none in this state.* · *'f' is not a field the portal's <create, edit or transition> form lets you set. Fields you may set: …* A key that is not an attribute code reads *A key is not a field …*. The console's answer to the same fields is W16 | portal form and lifecycle | `PortalAccess::RefusalToChange`, `RefusalToApply`, `RefusalToSet` (`PortalPolicy::WriteSet`, `PortalPolicy::StimuliOn`, `PortalAccess::Settable`) |
-| W13 | Stimulus (W8 for the right): *Invalid stimulus 's' on C::id in state 'st'. Available: a, b.* or *… No transitions available.* · *Access denied: cannot apply stimulus …* (W8) | the transition | `ObjectApplyStimulus::execute` (`MetaModel::EnumTransitions`) |
+| W13 | Stimulus (W8 for the right): *Invalid stimulus 's' on C::id in state 'st'. Available: a, b.* or *… No transitions available.* · *Stimulus 's' is one iTop applies by itself, so it cannot be applied to C::id. Available: a, b.* (only a `StimulusUserAction` is applied or listed, [ADR 0004](adr/0004-writes-follow-the-console-form.md), Amendment 6) · *Access denied: cannot apply stimulus …* (W8) | the transition | `ObjectApplyStimulus::execute` (`MetaModel::EnumTransitions`) |
 | W26 | Stimulus: *Stimulus 's' cannot be applied through this channel, because the state it leads to requires a field excluded, or following something excluded, by 'mcp_excluded_classes' or 'mcp_excluded_attributes': apply it in the iTop console.* (a portal user: without the last clause). Said for every object, whatever the field holds | after the transition's own checks ([ADR 0004](adr/0004-writes-follow-the-console-form.md), Amendment 2) | `ExclusionPolicy::RefusalToTransition` |
 | W14 | *Stimulus cannot be empty. Please specify a valid stimulus code.* · *No fields provided for update.* · *Invalid ID. Please specify a valid object ID.* | arguments, the first check after `DryRun::Simulated` | `ObjectUpdate::execute`, `ObjectApplyStimulus::execute` |
 | W15 | *This C counts as obsolete (\<condition>) and your account does not show obsolete objects, so it is absent from your own searches. Refused because acting on it is usually a stale id rather than a decision. Pass obsolete_ok=true to update it anyway …* The condition is plain OQL, and left out whole (with its brackets) when it reads an attribute the operator excluded or one that cannot be resolved; `core_set_obsolete_data` is named only where it is served. Update, delete and the state change refuse the call, after the portal's own refusals; a bulk call fails that row, in a shorter wording (`obsolete_ok` on all of them, 2.2.0) | obsolescence | `WritePlan::RefuseHiddenObsolete`, `WritePlan::HiddenObsoleteRefusal` |
@@ -699,6 +699,10 @@ the one reported for that field:
 | *Attribute 'f' is not edited from the C it belongs to. …* · *… attaches and detaches existing T objects and creates none …* · *… would remove a stored T and create another in its place …* · *… only accepts additions …* · *… row n sends 'c', which the stored T it stands for does not show …* · *… would delete a stored T and create another to the same object …* · *… this account may not \<verb> T objects.* | a link set follows the console's rules, and a 1-n one never replaces a child by a copy ([ADR 0004](adr/0004-writes-follow-the-console-form.md), Amendment 4); a row neither tells nor empties what a read leaves out (Amendment 5); its values are checked later, in W18 | `EditPolicy::RefusalForLinkSet`, `ChildRows::RefusalToReplace`, `UnservedColumns::Keep`, `UnservedColumns::RefusalToRecreate`, `WriteValues::RefusalForDroppedSetValues` |
 | *Invalid value for attribute 'f'* followed by a hint | the value does not convert | `ErrorReport::RejectedValue`, `AttributeDescription::ValueHint`, `ChildRows::HintForRefusedRows` |
 
+**What a link's row leaves alone.** In an n-n list that allows one link per object, a column the row
+does not send keeps its stored value, in both modes (`UnservedColumns::Keep`,
+[ADR 0004](adr/0004-writes-follow-the-console-form.md), Amendment 6).
+
 **What a portal write leaves alone.** In portal mode a write to a link set is completed with the rows the
 portal hides from the user before it is compared, so it changes what the user can see and keeps the rest,
 as the portal's own form does; the answer says so with `links_kept`, generically, never whether any such
@@ -720,7 +724,10 @@ there is no tool that deletes one in portal mode, as `core_object_delete` is not
 `IsReadOnly`) and then, in portal mode, `PortalAccess::RefusalToAttach` → `attachRefusal`: *The
 portal lets you read C id but not change it.* · *The portal does not take attachments on C.* ·
 *The portal takes no attachments on C id in its current state.* · *The portal's edit form for C id
-has nothing the user can change now, so it takes no attachment either.* Reading them is in diagram
+has nothing the user can change now, so it takes no attachment either.* In console mode
+`ObjectAttach::asAttachment` asks the attachments module instead: *The attachments of C::id are
+read-only in its current state, so no file can be added to it.* (a closed ticket,
+[ADR 0026](adr/0026-whoever-may-edit-the-host-may-remove-its-attachment.md), Amendment 5). Reading them is in diagram
 2 (`attachments` in the answer) and `core_object_get_document`.
 
 ### 4. `core_portal_list`: why is a row missing?
