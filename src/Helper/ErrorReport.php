@@ -134,19 +134,23 @@ class ErrorReport
 			.'Report that reference rather than retrying%s',
 			$sWhat,
 			$sReference,
-			self::auditLookup()
+			self::auditLookup($sReference)
 		);
 	}
 
 	/**
 	 * Where the audit row is found, for the account that may read it. A portal
 	 * user may not, and the tools that would find it are not served to them.
+	 *
+	 * A LIKE, because one call can mint several references (the log line of the refusal has its own) and the row
+	 * keeps them all in one column: an equality on it finds nothing.
 	 */
-	private static function auditLookup(): string
+	private static function auditLookup(string $sReference): string
 	{
 		return PortalMode::Current() !== null
 			? '.'
-			: ': an account that may read AltiooEventMCPService can find the row with core_object_search_by_class on error_ref.';
+			: ": an account that may read AltiooEventMCPService can find the row with core_object_search_by_oql, "
+				."on the condition error_ref LIKE '%{$sReference}%'.";
 	}
 
 	/**
@@ -201,7 +205,7 @@ class ErrorReport
 			.'this call\'s own audit row%s',
 			$sWhat,
 			$sReference,
-			self::auditLookup()
+			self::auditLookup($sReference)
 		);
 	}
 }

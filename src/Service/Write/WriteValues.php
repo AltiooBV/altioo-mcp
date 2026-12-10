@@ -157,7 +157,8 @@ final class WriteValues
 				}
 			} catch (Throwable $e) {
 				$aIssues[$sAttCode] = ErrorReport::RejectedValue("Invalid value for attribute '{$sAttCode}'", $e)
-					.AttributeDescription::ValueHint($sClass, $sAttCode, $value);
+					.AttributeDescription::ValueHint($sClass, $sAttCode, $value)
+					.ChildRows::HintForRefusedRows($sClass, $sAttCode, $value);
 			}
 		}
 

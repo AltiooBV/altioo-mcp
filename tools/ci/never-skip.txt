@@ -82,3 +82,10 @@ default * FormHidingTest::testAFileTheFormHidesIsNotServed
 default * FormHidingTest::testARowOfALinkSetLeavesOutWhatTheLinkedObjectsFormHides
 default * FormHidingTest::testASetWrittenBackKeepsTheColumnsTheReadLeftOut
 default * FormHidingTest::testASetWrittenBackKeepsAnExcludedColumn
+default * ChildRowsTest::testAChildRequestSentBackIsNotDetachedNorCopied
+default * ChildRowsTest::testAChildRequestIsAttachedAndDetachedByItsOwnKey
+default * ChildRowsTest::testAWorkOrderWithALogIsNotReplaced
+default * ChildRowsTest::testAListWhoseRowsMatchIsStillWritten
+default * ChildRowsTest::testTheColumnsITopRefusesAreNamedTogether
+default * ChildRowsTest::testTheConditionGivenWithAReferenceFindsTheAuditRow
+default * ChildRowsTest::testTheSchemaSaysHowEachListIsWritten

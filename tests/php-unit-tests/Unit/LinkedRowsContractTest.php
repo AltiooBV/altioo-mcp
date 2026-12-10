@@ -20,6 +20,7 @@ use Altioo\iTop\Extension\MCP\Service\Read\StoredValue;
 use Altioo\iTop\Extension\MCP\Service\Read\ValueCeilings;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Server\RequestScope;
+use Altioo\iTop\Extension\MCP\Service\Write\ChildRows;
 use Altioo\iTop\Extension\MCP\Service\Write\EditPolicy;
 use Altioo\iTop\Extension\MCP\Service\Write\UnservedColumns;
 use Altioo\iTop\Extension\MCP\Service\Write\WriteOutcome;
@@ -125,6 +126,14 @@ class LinkedRowsContractTest extends TestCase
 		$sCode = $oSource->Code('OfLinkSet');
 		$this->assertStringContainsString("if(\$sCode!=='finalclass'&&!ObjectSerializer::MayReadAttribute(\$oLink,\$sLinkClass,\$sCode,\$oInstanceSet)){continue;}", $sCode);
 		$this->assertLessThan(strpos($sCode, '$oLink->Get('), strpos($sCode, 'MayReadAttribute'), 'asked before the value is read');
+	}
+
+	/** A 1-n list that would replace a child by a copy is refused before the rights on what it adds and removes are asked (doc/adr/0004, Amendment 4). */
+	public function testAListIsAskedWhetherItReplacesAChild(): void
+	{
+		$oPolicy = SourceCalls::OfClass(EditPolicy::class);
+		$this->assertTrue($oPolicy->CallsInOrder(['->GetDifferences', ChildRows::class.'::RefusalToReplace', 'UserRights::IsActionAllowed'], 'RefusalForLinkSet'));
+		$this->assertTrue(SourceCalls::OfClass(WriteValues::class)->HasCall(ChildRows::class.'::HintForRefusedRows', 'Validated'));
 	}
 
 	/** What a read left out of a row is kept when the set is written back, before what the write changes is judged. */

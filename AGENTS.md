@@ -91,6 +91,8 @@ Settings agent skills read here.
   (elsewhere it reads as iTop's own "none", `0` for a key, so `agent_id = 0` finds a new request);
   stricter than iTop's lists and REST on purpose; a route that matches a caller's condition calls `FormHiding::Guard()` in its own
   source, and a read asks `FormHiding::HiddenOn()`, for each row of a link set too, whose unserved columns a write keeps (`UnservedColumns`) (0004, Amendment 3).
+  A 1-n list never replaces a stored child by a copy: a row has no id, so one that does not match in every column is a new object, refused by
+  `ChildRows::RefusalToReplace()` (0004, Amendment 4).
   Also: write nothing but iTop's own line into `CMDBChange.userinfo` — no `(MCP: …)` suffix, or the
   anonymizer misses the entry ([0009](doc/adr/0009-the-change-line-is-the-users-plain-name.md)).
   Also: the files iTop removes with a deleted object (outside its plan) are `deletionPlan.attachments`, never `deleted`, asked before the write
