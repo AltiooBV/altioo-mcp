@@ -15,6 +15,7 @@ use Altioo\iTop\Extension\MCP\Helper\CoreElement;
 use Altioo\iTop\Extension\MCP\Service\Access\ObjectAccess;
 use Altioo\iTop\Extension\MCP\Service\Audit\WriteSummary;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessPolicy;
+use Altioo\iTop\Extension\MCP\Service\Write\DeletionCascade;
 use Altioo\iTop\Extension\MCP\Service\Write\DryRun;
 use PhpToken;
 use ReflectionClass;
@@ -211,6 +212,19 @@ final class ElementContract
 		if ($oAnnotations !== null && $oAnnotations->readOnlyHint !== true && !CoreElement::IsOwn($oTool) && !self::saysWhatItWrote($oTool)) {
 			$aWarnings[] = self::WARNING.sprintf(
 				'"%s" writes (it is not read-only) but its own source - nor that of its parent classes outside this module - never calls WriteSummary::Note(), NoteUpdate() or NoteDeletion() (or NoteNothing(), for a tool that writes no iTop object). iTop keeps no history of some writes (Attachment, KeyValueStore, InlineImage, a user\'s preferences, an attribute it is told not to track), so the audit row, core_my_activity and the mcp_max_writes_per_hour cap count them only when the tool says what it committed, once it has (never for a dry run). For a class iTop does track it counts nothing twice. See doc/extending.md, "What iTop keeps no history of".',
+				$oTool->getQualifiedName()
+			);
+		}
+
+		// iTop's attachments module removes the files of a host object that goes, outside the deletion plan. A tool that deletes
+		// says so beside the plan and refuses when this channel cannot serve them, which both come from DeletionCascade::PlanAttachments()
+		// asked before the write (ADR 0026, Amendment 3; review 2026-12-09, R31-PA-1). A tool graded as a delete that never asks reports
+		// fewer files than iTop removes. One that deletes nothing hosted passes the plan it has, or null, to the same method.
+		if ($oAnnotations !== null
+			&& AccessPolicy::CapabilityOf($oAnnotations->readOnlyHint, $oAnnotations->destructiveHint) === AccessPolicy::CAPABILITY_DELETE
+			&& !CoreElement::IsOwn($oTool) && !self::asksStatic($oTool, DeletionCascade::class, 'PlanAttachments')) {
+			$aWarnings[] = self::WARNING.sprintf(
+				'"%s" is graded as a delete but its own source - nor that of its parent classes outside this module - never calls DeletionCascade::PlanAttachments(). iTop removes the files of an object it deletes, outside the deletion plan, so a tool that never asks reports fewer files than are removed and does not refuse when Attachment is excluded on this channel. Call DeletionCascade::PlanAttachments($oPlan, "Class::id") after CheckDeletionRights() and before the write, pass its answer to SerializeDeletionPlan() and to NoteAttachmentsRemoved() after it (a tool that deletes nothing that can host a file passes its plan, or null). See doc/extending.md, "Attachments".',
 				$oTool->getQualifiedName()
 			);
 		}

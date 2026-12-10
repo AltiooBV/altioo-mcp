@@ -153,12 +153,35 @@ calls them. Read the tags rather than this table: the tags are what a test enfor
   account may not read) as it refuses a name the class does not have: a condition on a value the read withholds reads it
   one prefix at a time. A search by name through `ExclusionSearches::AddFullText()` passes it as the third argument;
   the two-argument call leaves out only what is excluded. Extending `AbstractObjectSearch` does the filter and sort half.
+- **Keys a write sets.** A tool that writes an external key asks `ExclusionPolicy::RefusalToSetKeys($sClass, array_keys($aValues))`
+  (or `RefusalToSetKey()` for one) before it looks at any value or object, and throws what it returns: a key whose accepted values
+  follow what the operator excluded is refused whatever the value, so that accepting or refusing one tells nothing about data this
+  channel never serves ([ADR 0012](adr/0012-this-channel-can-exclude-classes-and-attributes.md), Amendment 6).
+- **A transition.** A tool that applies a stimulus asks `ExclusionPolicy::RefusalToTransition($sClass, $sStimulus, $sTargetState, $sOriginState)`
+  before it reads the object, and then `ObjectAccess::Current()->MandatoryForStimulus($oObject, $sStimulus, $aAmong)` for the fields
+  this mode asks the caller to have filled; a transition into a state that makes an excluded attribute mandatory is refused for every
+  object, and portal mode asks only for what the portal's transition form lets the user set
+  ([ADR 0004](adr/0004-writes-follow-the-console-form.md), Amendment 2).
 - **Access-granting classes and the change log.** A write asks `AccessGrants::RefusalFor()` and
   `ChangeLogReservation::IsReserved()`, as every core write does.
 - **Attachments.** A write tool that takes a class from the caller refuses `AttachmentReservation::IsReserved($sClass)`,
   as every core write of an object does ([ADR 0026](adr/0026-whoever-may-edit-the-host-may-remove-its-attachment.md),
   Amendment 1): nothing on the `Attachment` itself asks whether its caller may change the object it belongs to. A tool
   that adds or removes a file asks that of the object, as `core_object_attach` and the delete tools do.
+- **The files that go with a deleted object.** iTop's attachments module removes the files of a host object that is deleted, outside
+  the deletion plan, so a plan that leaves them out says less than what happens. A tool that deletes asks
+  `DeletionCascade::PlanAttachments($oPlan, 'Class::id')` after `CheckDeletionRights()` and **before** the write (what it removes cannot
+  be read afterwards), exactly as it asks `PlanNames()`: it throws a `ToolRefusal` when files would go and `Attachment` is excluded on
+  this channel, and answers the entries to hand to `SerializeDeletionPlan()` (`attachments`) and, once the write is done, to
+  `NoteAttachmentsRemoved()` (the audit row). `SerializeDeletionPlan()` called without the entries asks the same question itself rather
+  than answering "none", which is right for a dry run and finds nothing once the object is gone, so ask before. A tool graded as a delete
+  that never calls `PlanAttachments()` is warned about by `ElementContract::Violations()`, as the write summary is
+  ([ADR 0026](adr/0026-whoever-may-edit-the-host-may-remove-its-attachment.md), Amendment 4); one that deletes nothing that can host a
+  file passes its plan, or null, to the same method.
+- **A bulk tool's refused rows.** A bulk tool built on `AbstractBulkTool` answers through `report()`, which also tells the audit row
+  which rows were refused: their class and ids go to `attempted_objects`, and a call that refused every row is an `error` row
+  ([ADR 0012](adr/0012-this-channel-can-exclude-classes-and-attributes.md), Amendment 8). A pack that builds its own per-row answer
+  without `report()` does not get that.
 - **The write cap.** When the operator sets `mcp_max_writes_per_hour` ([ADR 0019](adr/0019-an-operator-can-cap-committed-writes-per-credential.md)),
   a write tool asks `WriteCap::RefusalFor($iObjects)` once it knows the call will commit (never for a
   dry run), with the number of objects it is about to create, change, delete or attach to, and

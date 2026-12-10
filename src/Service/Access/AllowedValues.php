@@ -12,6 +12,7 @@ use Altioo\iTop\Extension\MCP\Helper\ClassRefusal;
 use Altioo\iTop\Extension\MCP\Helper\PortalMode;
 use Altioo\iTop\Extension\MCP\Service\Read\AttributeDescription;
 use Altioo\iTop\Extension\MCP\Service\Read\NameSuggestion;
+use Altioo\iTop\Extension\MCP\Service\Read\UntrustedMarker;
 use Altioo\iTop\Extension\MCP\Service\Rights\ChangeLogReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionSearches;
@@ -284,6 +285,7 @@ final class AllowedValues
 	{
 		$sClass = get_class($oObject);
 		$aSentences = [];
+		$bNamed = false;
 		$bListing = self::$iListed < self::REFUSALS_LISTED;
 		foreach (array_slice(array_values(array_unique($aAttCodes)), 0, 3) as $sAttCode) {
 			try {
@@ -305,6 +307,7 @@ final class AllowedValues
 				$aSentences[] = "'{$sAttCode}' accepts no object for this one: ".self::whyNone($oAccess, $oObject, $sAttCode, $sStimulus).'.';
 				continue;
 			}
+			$bNamed = $bNamed || array_filter($aRows, static fn (array $aRow): bool => isset($aRow['friendlyname'])) !== [];
 			$aSentences[] = "'{$sAttCode}' accepts".($bMore ? ', among others' : '').': '
 				.implode(', ', array_map(static fn (array $aRow): string => isset($aRow['friendlyname']) ? $aRow['id'].' ('.self::oneLine($aRow['friendlyname']).')' : (string)$aRow['id'], $aRows)).'.';
 		}
@@ -315,7 +318,8 @@ final class AllowedValues
 			self::$iListed++;
 		}
 
-		return ' '.implode(' ', $aSentences).' core_object_allowed_values lists them all and narrows by name.';
+		// Names are text people wrote, and a refusal has no field to mark them in: said in the text, and only when some are listed (R30-HA-1).
+		return ' '.implode(' ', $aSentences).' core_object_allowed_values lists them all and narrows by name.'.($bNamed ? ' '.UntrustedMarker::UNTRUSTED_NAMES_NOTICE : '');
 	}
 
 	/**

@@ -13,10 +13,12 @@ use Altioo\iTop\Extension\MCP\Api\ToolOutput;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectBulkDelete;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectDelete;
 use Altioo\iTop\Extension\MCP\Service\Audit\WriteSummary;
+use Altioo\iTop\Extension\MCP\Service\Write\DeletionCascade;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionSettings;
 use Altioo\iTop\Extension\MCP\Test\Support\ItopDataTestCaseAlias;
 use DBObjectSearch;
+use DeletionPlan;
 use DBObjectSet;
 use Mcp\Server\Exception\ToolCallException;
 use MetaModel;
@@ -207,6 +209,47 @@ class DeletionAttachmentsTest extends ItopDataTestCaseAlias
 		$this->assertSame(2, $aEntry['count']);
 		$this->assertSame([], array_filter(array_column($aEntry['files'], 'filename')), 'an excluded attribute was named');
 		$this->assertStringNotContainsString('plan-1.txt', json_encode($aEntry));
+	}
+
+	/**
+	 * R31-PA-1: a pack's delete tool serialises the plan with the method this module documents. Without the files it was told
+	 * "none", though iTop removes them, and an excluded `Attachment` was never refused. Now the method asks for them itself, and
+	 * remembers what `PlanAttachments()` answered for the plan once the files are gone.
+	 */
+	public function testAPlanSerialisedWithoutItsFilesAsksForThem(): void
+	{
+		$iTicket = $this->aTicket(2, 'pack');
+		$oPlan = new DeletionPlan();
+		$this->assertTrue(MetaModel::GetObject('UserRequest', $iTicket)->CheckToDelete($oPlan));
+
+		$aPlan = DeletionCascade::SerializeDeletionPlan($oPlan, 'UserRequest', $iTicket);
+
+		$this->assertCount(1, $aPlan['attachments'], 'the files that go with the ticket are said, not reported as none');
+		$this->assertSame(2, $aPlan['attachments'][0]['count']);
+		$this->assertArrayNotHasKey('ids', $aPlan['attachments'][0]);
+
+		// Asked before the write, as a tool does, then serialised after the files are gone.
+		$aAsked = DeletionCascade::PlanAttachments($oPlan, "UserRequest::{$iTicket}");
+		MetaModel::GetObject('UserRequest', $iTicket)->DBDelete();
+		$aAfter = DeletionCascade::SerializeDeletionPlan($oPlan, 'UserRequest', $iTicket);
+		$this->assertSame(2, $aAfter['attachments'][0]['count'], 'what was asked before the write is said after it');
+		$this->assertCount(1, $aAsked);
+	}
+
+	public function testAPlanSerialisedWithoutItsFilesRefusesWhenTheyAreExcluded(): void
+	{
+		$iTicket = $this->aTicket(1, 'pack-excluded');
+		$oPlan = new DeletionPlan();
+		MetaModel::GetObject('UserRequest', $iTicket)->CheckToDelete($oPlan);
+		$this->exclude(['Attachment'], []);
+
+		try {
+			DeletionCascade::SerializeDeletionPlan($oPlan, 'UserRequest', $iTicket);
+			$this->fail('the plan was described without the files it hides');
+		} catch (ToolCallException $e) {
+			$this->assertStringContainsString('related objects this channel does not serve', $e->getMessage());
+			$this->assertStringNotContainsString('Attachment', $e->getMessage());
+		}
 	}
 
 	/**

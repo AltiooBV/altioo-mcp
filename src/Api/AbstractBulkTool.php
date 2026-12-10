@@ -14,6 +14,7 @@ use Altioo\iTop\Extension\MCP\Api\ChangeTracking;
 use Altioo\iTop\Extension\MCP\Helper\ClassRefusal;
 use Altioo\iTop\Extension\MCP\Helper\ObjectId;
 use Altioo\iTop\Extension\MCP\Service\Read\ObjectQuery;
+use Altioo\iTop\Extension\MCP\Service\Audit\AttemptSummary;
 use Altioo\iTop\Extension\MCP\Service\Rights\AccessGrants;
 use Altioo\iTop\Extension\MCP\Service\Rights\ChangeLogReservation;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
@@ -474,6 +475,9 @@ abstract class AbstractBulkTool extends AbstractMCPTool
 		if (!empty($aDefaults)) {
 			$aOutcomes = array_map(static fn (array $a): array => $a + $aDefaults, $aOutcomes);
 		}
+
+		// What the audit row says of the rows turned away, since the call itself is served (R31-1).
+		AttemptSummary::NoteRows($sClass, $aOutcomes);
 
 		$iOk = count(array_filter($aOutcomes, static fn (array $a): bool => $a['status'] === 'ok'));
 

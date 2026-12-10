@@ -27,6 +27,7 @@ use Altioo\iTop\Extension\MCP\Test\Support\PortalAwarePackToolAsking;
 use Altioo\iTop\Extension\MCP\Test\Support\PortalAwarePackToolMentioning;
 use Altioo\iTop\Extension\MCP\Test\Support\UndescribedTool;
 use Altioo\iTop\Extension\MCP\Test\Support\WritePackToolDeleting;
+use Altioo\iTop\Extension\MCP\Test\Support\WritePackToolDeletingBlind;
 use Altioo\iTop\Extension\MCP\Test\Support\WritePackToolInheriting;
 use Altioo\iTop\Extension\MCP\Test\Support\WritePackToolNoDryRun;
 use Altioo\iTop\Extension\MCP\Test\Support\WritePackToolNoSummary;
@@ -271,6 +272,25 @@ class ElementContractCheckerTest extends TestCase
 			ElementContract::Violations($oTool),
 			static fn (string $s): bool => str_contains($s, 'WriteSummary')
 		));
+	}
+
+	/**
+	 * R31-PA-1: iTop removes the files of a deleted host outside the plan, so a pack's delete tool that never asks for them
+	 * reports fewer than it removes and does not refuse when Attachment is excluded. Warned like the others, and a failure of
+	 * the pack's own suite.
+	 */
+	public function testADeleteToolThatNeverAsksForTheFilesThatGoWithItsObjectIsWarnedAbout(): void
+	{
+		$aViolations = ElementContract::Violations(new WritePackToolDeletingBlind());
+
+		$this->assertCount(1, $aViolations, json_encode($aViolations));
+		$this->assertStringStartsWith(ElementContract::WARNING, $aViolations[0]);
+		$this->assertStringContainsString('DeletionCascade::PlanAttachments()', $aViolations[0]);
+		$this->assertSame([], ElementContract::Violations(new WritePackToolDeleting()), 'the one that asks passes');
+		$this->assertSame([], array_filter(
+			ElementContract::Violations(new WritePackToolSimulating()),
+			static fn (string $s): bool => str_contains($s, 'PlanAttachments')
+		), 'a write that is not a delete is not asked for it');
 	}
 
 	/** A tool that writes no iTop object says so, and passes; the one that says nothing is still warned (the decision of 2026-12-03). */

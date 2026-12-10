@@ -35,6 +35,9 @@ use Altioo\iTop\Extension\MCP\Api\ToolRefusal;
  */
 final class DeletionCascade
 {
+	/** @var array<int, array{plan: DeletionPlan, files: array<int, array<string, mixed>>}> What PlanAttachments() answered for each plan, by the plan's object id, for the request (the plan is kept, so its id is not reused). */
+	private static array $aAnsweredFiles = [];
+
 	/** Files named per object before the rest are counted instead. */
 	private const MAX_FILES_LISTED = 20;
 
@@ -556,12 +559,17 @@ final class DeletionCascade
 	 * @param int|null    $iId    Its id.
 	 * @param array<string, array<int, string>>|null $aNames What {@see PlanNames()} answered before the deletion; null reads them
 	 *                    now, which is right for a dry run and finds nothing of what a real deletion has removed.
-	 * @param array<int, array<string, mixed>>|null $aAttachments What {@see PlanAttachments()} answered before the deletion; null says none.
+	 * @param array<int, array<string, mixed>>|null $aAttachments What {@see PlanAttachments()} answered before the deletion. Null is
+	 *                    what that method answered for this plan, if it was asked, and otherwise asked now: right for a dry run, which
+	 *                    refuses when the files cannot be served, and finding nothing of what a real deletion has already removed. So
+	 *                    a tool that deletes asks {@see PlanAttachments()} before the write, as it asks {@see PlanNames()}, and a pack's
+	 *                    contract check warns when it never does (R31-PA-1).
 	 *
 	 * @return array<string, mixed>
 	 * @since 1.0.0
 	 * @since 2.2.0 Entries carry their class and, where the account may read the object, its friendlyname; the object itself is left out when named, and so are the change log's silent updates.
 	 * @since 2.2.0 The plan lists the files that go with the objects it deletes, under `attachments`.
+	 * @since 2.2.0 Without `$aAttachments` the files are asked here, not reported as none.
 	 */
 	public static function SerializeDeletionPlan(?DeletionPlan $oPlan, ?string $sClass = null, ?int $iId = null, ?array $aNames = null, ?array $aAttachments = null): array
 	{
@@ -570,6 +578,9 @@ final class DeletionCascade
 		}
 
 		$aNames ??= self::PlanNames($oPlan);
+		// Never "none" for what was not asked: iTop's attachments module removes a host's files whatever the caller of this
+		// method did, so a plan that left them out would say less than what happens (R31-PA-1).
+		$aAttachments ??= self::$aAnsweredFiles[spl_object_id($oPlan)]['files'] ?? self::PlanAttachments($oPlan, $sClass !== null && $iId !== null ? "{$sClass}::{$iId}" : 'This object');
 		$fEntry = static function (string $sReached, int|string $mReachedId) use ($aNames): array {
 			$sName = $aNames[$sReached][(int)$mReachedId] ?? null;
 
@@ -696,6 +707,28 @@ final class DeletionCascade
 	 * @since 2.2.0
 	 */
 	public static function PlanAttachments(?DeletionPlan $oPlan, string $sWhat): array
+	{
+		$aEntries = self::planAttachmentsOf($oPlan, $sWhat);
+		if ($oPlan !== null) {
+			// Remembered for {@see SerializeDeletionPlan()}, which is asked after a real deletion, when they can no longer be found.
+			self::$aAnsweredFiles[spl_object_id($oPlan)] = ['plan' => $oPlan, 'files' => $aEntries];
+		}
+
+		return $aEntries;
+	}
+
+	/**
+	 * For tests, and for a runner that serves more than one request.
+	 *
+	 * @internal Request state, cleared by Service\Server\RequestScope; a pack never calls it.
+	 */
+	public static function Forget(): void
+	{
+		self::$aAnsweredFiles = [];
+	}
+
+	/** @return array<int, array<string, mixed>> */
+	private static function planAttachmentsOf(?DeletionPlan $oPlan, string $sWhat): array
 	{
 		if ($oPlan === null || !MetaModel::IsValidClass('Attachment')) {
 			return [];

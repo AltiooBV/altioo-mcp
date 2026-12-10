@@ -75,7 +75,7 @@ final class CallLog
 			return;
 		}
 		// If the response is successful and the log level is set to error, skip logging to avoid filling the logs with successful calls
-		if ($oResult->isSuccess()
+		if (self::servedAsSuccess($oResult)
 			&& !self::isConnection($sMethod)
 			&& MetaModel::GetModuleSetting(MCPModule::MODULE_NAME, Settings::MODULE_SETTING_LOG_LEVEL) === Settings::LOG_LEVEL_ERROR) {
 			return;
@@ -129,7 +129,7 @@ final class CallLog
 		// user allowed into two is served one per connection, and the row
 		// is where an administrator learns which (doc/adr/0007).
 		$oLog->Set('portal', PortalMode::Current() ?? '');
-		$oLog->Set('status', $oResult->isSuccess() ? 'success' : 'error');
+		$oLog->Set('status', self::servedAsSuccess($oResult) ? 'success' : 'error');
 		// Whether this was a rehearsal. The parameters themselves are kept
 		// only at debug level, so without this a later review of this log -
 		// which is the log such a review reads first - cannot tell a dry
@@ -282,13 +282,19 @@ final class CallLog
 	 */
 	private static function describeAttempt(AltiooEventMCPService $oLog, MCPResult $oResult, bool $bReduced): void
 	{
-		if ($oResult->isSuccess() || $oResult->mcpMethod !== MCPMethod::TOOLS_CALL || !self::isWriteTool((string)$oResult->mcpName)) {
+		if ($oResult->mcpMethod !== MCPMethod::TOOLS_CALL || !self::isWriteTool((string)$oResult->mcpName)) {
+			return;
+		}
+
+		// A refused call names what it was aimed at in its own arguments. A served bulk call that turned rows away says
+		// them itself, once, from its report (R31-1): the refused rows, not the ones that went through.
+		$aNamed = $oResult->isSuccess() ? AttemptSummary::RefusedRows() : AttemptSummary::Named($oResult->requestParams);
+		if ($aNamed === null) {
 			return;
 		}
 
 		// A class of the datamodel that this account is served, and nothing else: an excluded class is not named
 		// (doc/adr/0012) and a string that is no class is the caller's text, which is not what this column holds.
-		$aNamed = AttemptSummary::Named($oResult->requestParams);
 		if ($aNamed['class'] !== null && ExclusionPolicy::Serves($aNamed['class'])) {
 			$oLog->Set('attempted_objects', self::truncate(AttemptSummary::Line($aNamed['class'], $aNamed['ids']), self::TEXT_BYTES));
 		}
@@ -298,6 +304,17 @@ final class CallLog
 				$oLog->Set('change_comment', self::text('change_comment', $sComment) ?? '');
 			}
 		}
+	}
+
+	/**
+	 * Whether the row says `success`: the call was served, and it did not turn away every row it was given. A bulk call
+	 * whose rows were all refused is served (its result is not an error, each row says why) and did nothing, so the
+	 * trail calls it an error, as the single-object tool's refusal is (R31-1). One that went through for some rows stays a
+	 * success.
+	 */
+	private static function servedAsSuccess(MCPResult $oResult): bool
+	{
+		return $oResult->isSuccess() && !($oResult->mcpMethod === MCPMethod::TOOLS_CALL && AttemptSummary::EveryRowRefused());
 	}
 
 	/** Whether the tool is registered and graded as one that writes or deletes. */

@@ -11,6 +11,7 @@ namespace Altioo\iTop\Extension\MCP\Test\Integration;
 use Altioo\iTop\Extension\MCP\Api\MCPModule;
 use Altioo\iTop\Extension\MCP\Service\Access\AllowedValues;
 use Altioo\iTop\Extension\MCP\Service\Access\ObjectAccess;
+use Altioo\iTop\Extension\MCP\Service\Read\UntrustedMarker;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionSettings;
 use Altioo\iTop\Extension\MCP\Test\Support\ItopDataTestCaseAlias;
@@ -156,5 +157,26 @@ class AllowedValuesWordsTest extends ItopDataTestCaseAlias
 		$this->assertStringContainsString("'caller_id' accepts, among others: ", $sSaid);
 		$this->assertStringNotContainsString(',:', $sSaid);
 		$this->assertStringContainsString('core_object_allowed_values lists them all', $sSaid);
+	}
+
+	/** R30-HA-1: a refusal that lists names says they are text other people wrote, and one that lists none does not. */
+	public function testARefusalThatListsNamesEndsWithTheUntrustedNoticeAndOnlyThen(): void
+	{
+		$iMember = $this->person('Notice');
+		$this->createObject('lnkPersonToTeam', ['team_id' => $this->iTeam, 'person_id' => $iMember]);
+		$oNamed = MetaModel::NewObject('UserRequest');
+		$oNamed->Set('org_id', $this->iOrg);
+		$oNamed->Set('team_id', $this->iTeam);
+		$oNone = MetaModel::NewObject('UserRequest');
+		$oNone->Set('org_id', $this->iOrg);
+
+		$sNamed = $this->sayAbout($oNamed, ['agent_id']);
+		$sNone = $this->sayAbout($oNone, ['agent_id']);
+
+		$this->assertStringContainsString($iMember.' (Notice Words'.$this->sSuffix.')', $sNamed);
+		$this->assertStringEndsWith(UntrustedMarker::UNTRUSTED_NAMES_NOTICE, $sNamed);
+		$this->assertSame(1, substr_count($sNamed, UntrustedMarker::UNTRUSTED_NAMES_NOTICE), 'once, however many keys are listed');
+		$this->assertStringContainsString('accepts no object', $sNone);
+		$this->assertStringNotContainsString(UntrustedMarker::UNTRUSTED_NAMES_NOTICE, $sNone, 'no name listed, nothing to mark');
 	}
 }

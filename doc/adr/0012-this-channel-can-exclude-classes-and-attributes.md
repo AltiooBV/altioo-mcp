@@ -231,6 +231,22 @@ listed by id, without names.
 Enforced by: `RefusedWriteAuditTest::testAnExcludedClassIsNotNamedButTheReasonStillIs` and
 `DeletionAttachmentsTest::testADeletionThatWouldRemoveFilesTheChannelDoesNotServeIsRefusedWithoutNamingThem`.
 
+## Amendment 8 — a bulk call's refused rows are written into the audit by class and id, and a call that refused every row is an error row
+
+- Decided by: Guy Couronne, 2026-12-09 ("Partial / refused"; scope "All three"), on live review finding R31-1.
+
+Amendment 7 recorded what a refused write was aimed at only when the whole call failed. A bulk write whose rows are refused is a served call: its
+result is not an error and each row says why, so its row said `success`, `written 0` and named nothing (audit row 1941, `core_object_bulk_update` on
+a closed ticket and a missing id). Now `AbstractBulkTool::report()`, which every bulk tool answers through, tells the audit row which rows it refused
+(`AttemptSummary::NoteRows()`), and the controller writes **the refused rows' class and ids** to `attempted_objects`, with the call's comment. **Every
+row refused**: the row's status is `error`, as a single refusal's is. **Some rows went through**: the status stays `success`, and the refused ids are still
+listed. The rules of Amendment 7 hold unchanged: a class this account is not served is left out, no value, name, attribute code or refusal text is
+written, only class and id, and nothing reaches `CMDBChange.userinfo`. The row is written for a dry run too (its `simulate` says so). A call that
+succeeds is not logged at log level `error`, but one that refused every row is, being an error. `core_my_activity` already shows the column whatever the status
+(`attempted`, narrowed as `read` is), so such a row now lists the refused objects it could not before.
+
+Enforced by: `BulkRefusedRowsAuditTest` (integration, the live case: all refused, and partly successful) and `AttemptSummaryTest`.
+
 ## Consequences
 
 An operator who excludes `Person.phone` loses it from every read, filter, sort and write on this channel, including the
@@ -242,7 +258,7 @@ value as `***` as sensitive attributes are (it confirms the attribute exists and
 unknown entry (a security setting that does nothing is worse than one that stops the service).
 
 Amendment 1 (the "Not covered" section) and Amendment 2 are the maintainer's, 2026-11-09; Amendment 3 is the maintainer's, 2026-11-19;
-Amendment 4 is the maintainer's, 2026-11-25; Amendment 5 is the maintainer's, 2026-11-30; Amendment 6 is the maintainer's, 2026-12-02; Amendment 7 is the maintainer's, 2026-12-09.
+Amendment 4 is the maintainer's, 2026-11-25; Amendment 5 is the maintainer's, 2026-11-30; Amendment 6 is the maintainer's, 2026-12-02; Amendments 7 and 8 are the maintainer's, 2026-12-09.
 
 Enforced by: `ExclusionPolicyTest`, `ExclusionRoutesTest` (every tool × route, hidden equals absent), `ExclusionParentTypedTest` (Amendment 3,
 with `Person` and with `Server`), `ExclusionPortalTest`, `ObsolescenceExclusionTest`

@@ -33,6 +33,13 @@ final class AttemptSummary
 	/** Ids read from one call: a bulk call is capped at 100, and what the row says is cut to {@see ReadSummary::MAX_PER_CLASS} anyway. */
 	private const MAX_IDS = 200;
 
+	/** @var array<string, array<int, true>> The rows a bulk call reported as refused, by class, for the request. */
+	private static array $aRefusedRows = [];
+
+	/** Rows a bulk call reported, and how many of them were refused (R31-1). */
+	private static int $iRowsReported = 0;
+	private static int $iRowsRefused = 0;
+
 	/**
 	 * The class and ids a call's arguments named, as sent: nothing is checked here, so the caller (the controller, which
 	 * may ask what this account is served, doc/adr/0012) decides whether to record them.
@@ -67,6 +74,67 @@ final class AttemptSummary
 	public static function Line(string $sClass, array $aIds): string
 	{
 		return $aIds === [] ? $sClass : ReadSummary::ComposeFrom([$sClass => $aIds]);
+	}
+
+	/**
+	 * Records what a bulk call reported: the class, and the id of each row it refused (null for a row that had none, a
+	 * create). The call itself was served, so nothing else would say that rows were turned away (review 2026-12-09,
+	 * R31-1). Called from `AbstractBulkTool::report()`, so a pack's bulk tool is covered; the controller reads it back.
+	 *
+	 * Ids only, never a message: a refusal's text can quote a value or a name.
+	 *
+	 * @param array<int, array<string, mixed>> $aOutcomes The entries of the report, as `AbstractBulkTool::outcome()` builds them.
+	 */
+	public static function NoteRows(string $sClass, array $aOutcomes): void
+	{
+		foreach ($aOutcomes as $aOutcome) {
+			self::$iRowsReported++;
+			if (($aOutcome['status'] ?? null) === 'ok') {
+				continue;
+			}
+			self::$iRowsRefused++;
+			self::$aRefusedRows[$sClass] ??= [];
+			$mId = $aOutcome['id'] ?? null;
+			$iId = is_int($mId) || is_string($mId) ? ObjectId::Normalise($mId) : null;
+			if ($iId !== null && count(self::$aRefusedRows[$sClass]) < self::MAX_IDS) {
+				self::$aRefusedRows[$sClass][$iId] = true;
+			}
+		}
+	}
+
+	/**
+	 * The class and refused ids of a bulk call that reported rows, or null when none was refused.
+	 *
+	 * @return array{class: string, ids: array<int, true>}|null
+	 *
+	 * @internal Read by the controller for the audit row.
+	 */
+	public static function RefusedRows(): ?array
+	{
+		$sClass = array_key_first(self::$aRefusedRows);
+
+		return $sClass === null ? null : ['class' => (string)$sClass, 'ids' => self::$aRefusedRows[$sClass]];
+	}
+
+	/**
+	 * Whether a bulk call reported rows and refused every one: the call was served and did nothing, which its row
+	 * must not call a success.
+	 *
+	 * @internal Read by the controller for the audit row.
+	 */
+	public static function EveryRowRefused(): bool
+	{
+		return self::$iRowsReported > 0 && self::$iRowsRefused === self::$iRowsReported;
+	}
+
+	/**
+	 * @internal Request state, cleared by Service\Server\RequestScope with the other summaries.
+	 */
+	public static function Forget(): void
+	{
+		self::$aRefusedRows = [];
+		self::$iRowsReported = 0;
+		self::$iRowsRefused = 0;
 	}
 
 	/**
