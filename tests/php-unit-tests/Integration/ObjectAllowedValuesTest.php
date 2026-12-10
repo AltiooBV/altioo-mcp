@@ -147,6 +147,22 @@ class ObjectAllowedValuesTest extends ItopDataTestCaseAlias
 		$this->assertSame(2, $this->ask(['class' => 'UserRequest', 'attribute' => 'agent_id', 'id' => $this->iTicket])['total'], 'its form shows both fields');
 	}
 
+	/** The filter of a parent leaves out the object itself by its `id`, which is no attribute and was answered as unknown (R37-3). */
+	public function testAKeyWhoseFilterReadsTheObjectsOwnIdIsListed(): void
+	{
+		$sFilter = (string)MetaModel::GetAttributeDef('UserRequest', 'parent_request_id')->GetValuesDef()->GetFilterExpression();
+		$this->assertStringContainsString(':this->id', $sFilter, 'the stock filter');
+		$oOther = $this->CreateUserRequest(4, ['org_id' => $this->iOrg]);
+		$iOther = (int)$oOther->GetKey();
+		$sRef = (string)$oOther->GetRawName();
+		$sOwnRef = (string)MetaModel::GetObject('UserRequest', $this->iTicket)->GetRawName();
+
+		$fIds = fn (array $aArgs): array => array_column($this->ask(['class' => 'UserRequest', 'attribute' => 'parent_request_id'] + $aArgs)['values'], 'id');
+		$this->assertSame([$iOther], $fIds(['id' => $this->iTicket, 'contains' => $sRef]), 'another request');
+		$this->assertSame([], $fIds(['id' => $this->iTicket, 'contains' => $sOwnRef]), 'not the request itself');
+		$this->assertSame([$iOther], $fIds(['values' => ['org_id' => $this->iOrg], 'contains' => $sRef]), 'for a request being created too');
+	}
+
 	public function testANewTicketIsAskedByTheFieldsGiven(): void
 	{
 		$iForeign = (int)$this->CreateOrganization('Elsewhere '.$this->sSuffix)->GetKey();

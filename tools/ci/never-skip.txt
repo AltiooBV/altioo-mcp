@@ -109,3 +109,4 @@ default * PortalLinkRowsTest::testAListSentBackKeepsTheColumnsThePortalDoesNotSh
 default * ObjectAllowedValuesTest::testAKeyTheFormHidesIsNotListedWhateverTheHiddenTeam
 default * FormHidingTest::testTheChangesOfACreateLeaveOutWhatTheFormHides
 default * FormHidingTest::testTheChangesOfATransitionShowWhatItsTargetStateShows
+default * ObjectAllowedValuesTest::testAKeyWhoseFilterReadsTheObjectsOwnIdIsListed

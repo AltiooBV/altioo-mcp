@@ -134,6 +134,9 @@ final class AllowedValues
 		// A field of the object that the filter binds (`:this->team_id`) and the operator excluded leaves nothing to compute from.
 		if (preg_match_all('/:this->([A-Za-z0-9_]+)/', $sFilterOql, $aBound) > 0) {
 			foreach ($aBound[1] as $sBound) {
+				if ($sBound === 'id') {
+					continue; // the object's own key, no attribute: a parent's filter leaves out the object itself (R37-3)
+				}
 				if (!MetaModel::IsValidAttCode($sClass, $sBound) || ExclusionPolicy::ExcludesAttribute($sClass, $sBound)) {
 					return $sUnknown;
 				}
