@@ -9,10 +9,13 @@ declare(strict_types=1);
 namespace Altioo\iTop\Extension\MCP\Test\Integration;
 
 use Altioo\iTop\Extension\MCP\Api\ToolOutput;
+use Altioo\iTop\Extension\MCP\Core\Tools\ObjectAllowedValues;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectApplyStimulus;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectCreate;
+use Altioo\iTop\Extension\MCP\Core\Tools\ObjectGet;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectUpdate;
 use Altioo\iTop\Extension\MCP\Test\Support\ItopDataTestCaseAlias;
+use Mcp\Server\Exception\ToolCallException;
 use MetaModel;
 
 // iTop's own runner bootstraps with unittestautoload.php, which cannot
@@ -56,14 +59,58 @@ class AfterWriteReadBackTest extends ItopDataTestCaseAlias
 	{
 		$iOrg = $this->org();
 		$iId = (int)$this->CreateUserRequest(1, ['org_id' => $iOrg, 'caller_id' => $this->CreatePerson(1, $iOrg)->GetKey()])->GetKey();
-		$sStimulus = isset(MetaModel::EnumTransitions('UserRequest', 'new')['ev_timeout']) ? 'ev_timeout' : null;
-		if ($sStimulus === null) {
-			$this->markTestSkipped('Needs a transition from new that asks for nothing.');
-		}
-
-		$aReal = self::plain(ToolOutput::Decode(ObjectApplyStimulus::execute('UserRequest', $iId, $sStimulus, [], false)));
+		$aReal = self::plain(ToolOutput::Decode(ObjectApplyStimulus::execute('UserRequest', $iId, 'ev_wait_for_approval', $this->approver($iOrg), false)));
 
 		$this->assertSame($aReal['state'], $aReal['after']['applied']['status'] ?? null, 'the state the transition moved to is not read back');
+	}
+
+	/** @return array<string, int> What the form of ev_wait_for_approval asks for. */
+	private function approver(int $iOrg): array
+	{
+		if (!isset(MetaModel::EnumTransitions('UserRequest', 'new')['ev_wait_for_approval'])) {
+			$this->markTestSkipped('Needs the approval of a new UserRequest.');
+		}
+
+		return ['approver_id' => (int)$this->CreatePerson(2, $iOrg)->GetKey()];
+	}
+
+	/**
+	 * R38-2 (local profile test, 2026-12-10): an administrator was offered, and could apply, the transitions iTop applies by
+	 * itself, which the console offers to nobody (doc/adr/0004, Amendment 6).
+	 */
+	public function testATransitionITopAppliesByItselfIsNeitherOfferedNorApplied(): void
+	{
+		$iOrg = $this->org();
+		$iId = (int)$this->CreateUserRequest(1, ['org_id' => $iOrg, 'caller_id' => $this->CreatePerson(1, $iOrg)->GetKey()])->GetKey();
+		$aStimuli = MetaModel::EnumStimuli('UserRequest');
+		$aUser = $aInternal = [];
+		foreach (array_keys(MetaModel::EnumTransitions('UserRequest', 'new')) as $sCode) {
+			if ($aStimuli[$sCode] instanceof \StimulusUserAction) {
+				$aUser[] = $sCode;
+			} else {
+				$aInternal[] = $sCode;
+			}
+		}
+		if ($aInternal === []) {
+			$this->markTestSkipped('Needs a transition iTop applies by itself.');
+		}
+
+		$aObject = self::plain(ToolOutput::Decode(ObjectGet::execute('UserRequest', $iId, 'status')))['object'];
+		$this->assertSame($aUser, array_column($aObject['stimuli']['available'], 'stimulus'));
+		foreach ($aInternal as $sCode) {
+			foreach ([
+				'apply'          => static fn () => ObjectApplyStimulus::execute('UserRequest', $iId, $sCode, [], false),
+				'allowed values' => static fn () => ObjectAllowedValues::execute('UserRequest', 'agent_id', $iId, [], $sCode),
+			] as $sRoute => $fCall) {
+				try {
+					$fCall();
+					$this->fail("{$sRoute} took {$sCode}");
+				} catch (ToolCallException $e) {
+					$this->assertStringContainsString('iTop applies by itself', $e->getMessage(), $sRoute);
+				}
+			}
+		}
+		$this->assertSame('new', MetaModel::GetObject('UserRequest', $iId)->GetState());
 	}
 
 	/** Retest of 2026-11-27: the dry run listed {approver_id, status}, the real run only {approver_id}, and still said would_move_to. */
@@ -71,13 +118,10 @@ class AfterWriteReadBackTest extends ItopDataTestCaseAlias
 	{
 		$iOrg = $this->org();
 		$iId = (int)$this->CreateUserRequest(1, ['org_id' => $iOrg, 'caller_id' => $this->CreatePerson(1, $iOrg)->GetKey()])->GetKey();
-		if (!isset(MetaModel::EnumTransitions('UserRequest', 'new')['ev_timeout'])) {
-			$this->markTestSkipped('Needs a transition from new that asks for nothing.');
-		}
-		$aFields = ['title' => 'Moved with a field'];
+		$aFields = ['title' => 'Moved with a field'] + $this->approver($iOrg);
 
-		$aDry = self::plain(ToolOutput::Decode(ObjectApplyStimulus::execute('UserRequest', $iId, 'ev_timeout', $aFields, true)));
-		$aReal = self::plain(ToolOutput::Decode(ObjectApplyStimulus::execute('UserRequest', $iId, 'ev_timeout', $aFields, false)));
+		$aDry = self::plain(ToolOutput::Decode(ObjectApplyStimulus::execute('UserRequest', $iId, 'ev_wait_for_approval', $aFields, true)));
+		$aReal = self::plain(ToolOutput::Decode(ObjectApplyStimulus::execute('UserRequest', $iId, 'ev_wait_for_approval', $aFields, false)));
 
 		$this->assertSame($aDry['would_move_to'], $aReal['state'], 'the object is where the dry run said');
 		$this->assertSame($aReal['state'], $aReal['changes']['status'] ?? null, 'the state is not among the real run\'s changes');

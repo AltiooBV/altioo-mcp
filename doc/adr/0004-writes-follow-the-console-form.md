@@ -6,7 +6,8 @@
 - Amended: 2026-11-28, a write also gives and keeps what the form makes mandatory (Amendment 1); 2026-11-30, what a
   transition asks for and may say (Amendment 2); 2026-12-10, a field is served and matched only where the object's form shows
   it (Amendment 3); 2026-12-10, a list of child objects never replaces one by a copy (Amendment 4); 2026-12-10, a write
-  does not tell what a read hides (Amendment 5).
+  does not tell what a read hides (Amendment 5); 2026-12-10, only a person's transitions are applied, and a link's row keeps
+  the columns it does not send (Amendment 6).
 
 The write tools used to accept any attribute iTop calls writable (`IsWritable()`), as REST
 `core/update` does. Writable means only that the ORM will store a value. It does not mean that
@@ -323,3 +324,26 @@ The decision, in both modes, on a dry run and a real write:
 Enforced by: `ConditionRoutesContractTest`, `AllowedValuesContractTest` and `WriteToolContractTest` (unit suite),
 `LinkRowGuardTest`, `RolledBackCreateTest`, `PortalLinkRowsTest`, `ObjectAllowedValuesTest` and `FormHidingTest`
 (integration suite, on the list of tests that may not skip).
+
+## Amendment 6 (2026-12-10): only a person's transitions, and a link's row keeps what it does not send
+
+- Decided by: Guy Couronne, 2026-12-10 ("Yes, fix all three"), on local profile test findings R38-2 and R38-3.
+
+**Context.** iTop declares two kinds of stimulus: those a person applies (`StimulusUserAction`) and those it applies by itself, when a
+deadline passes or a parent is resolved (`ev_timeout`, `ev_autoresolve`). The console offers only the first kind. An administrator
+passes `IsStimulusAllowed()` for both, so this channel offered and applied the second. And a contact sent as
+`[{"contact_id": 3}]`, the form `writeHint` shows, had its other columns put back to their defaults: "do not notify" was turned off by adding
+another contact.
+
+The decision:
+
+- **A transition iTop applies by itself is neither offered nor applied**, whoever asks. `core_object_apply_stimulus` refuses it and lists the
+  others, `core_object_allowed_values` refuses it as `stimulus`, an object's `stimuli` leaves it out, and it does not make the transition tool
+  served ([0028](0028-a-write-tool-is-served-only-where-some-class-lets-the-account-use-it.md)). Portal mode did this already.
+  `core_class_schema` still has it: there it says how an object reaches a state, not what the caller may do.
+- **In an n-n list, a column a row does not send keeps its stored value**, where iTop finds the stored link by the object it points at.
+  To reset a column, send its value. A link left out is still removed, and a new link still gets the defaults. A list that allows
+  several links to one object, and a 1-n list, are matched by whole rows, and Amendments 4 and 5 hold for them unchanged.
+
+Enforced by: `WriteReachContractTest` (unit suite), `AfterWriteReadBackTest` and `LinkRowGuardTest` (integration suite, on the list of
+tests that may not skip).

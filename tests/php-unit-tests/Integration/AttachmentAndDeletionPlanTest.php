@@ -172,6 +172,33 @@ class AttachmentAndDeletionPlanTest extends ItopDataTestCaseAlias
 	}
 
 	/**
+	 * R38-1 (local profile test, 2026-12-10): a file could be added to a closed ticket, where the console's form offers no
+	 * upload, and could then not be removed (doc/adr/0026, Amendment 5).
+	 */
+	public function testAFileIsNotAddedToAFrozenObject(): void
+	{
+		$iTicket = $this->aTicket();
+		$oTicket = MetaModel::GetObject('UserRequest', $iTicket);
+		$this->loginAs('Support Agent');
+		$this->assertGreaterThan(0, $this->attachTo($iTicket, 'open.txt'), 'an open ticket takes a file');
+
+		UserRights::Deimpersonate();
+		$oTicket->Set('status', 'closed');
+		$oTicket->DBUpdate();
+		$fCount = static fn (): int => (new DBObjectSet(DBObjectSearch::FromOQL_AllData('SELECT Attachment WHERE item_class = "UserRequest" AND item_id = :k'), [], ['k' => $iTicket]))->Count();
+		$this->assertSame(1, $fCount());
+		foreach ([true, false] as $bSimulate) {
+			try {
+				ObjectAttach::execute('UserRequest', $iTicket, 'closed.txt', base64_encode("notes\n"), 'text/plain', null, $bSimulate);
+				$this->fail('a closed ticket took a file'.($bSimulate ? ' on a dry run' : ''));
+			} catch (ToolCallException $e) {
+				$this->assertStringContainsString('read-only in its current state', $e->getMessage());
+			}
+		}
+		$this->assertSame(1, $fCount(), 'a file was stored');
+	}
+
+	/**
 	 * The bulk tool asks the same of the host. A Support Agent holds no bulk delete on Attachment, so the class gate
 	 * stops it first; an administrator holds every right, and only the host's own conditions are left to refuse.
 	 */

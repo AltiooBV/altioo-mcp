@@ -846,7 +846,9 @@ is added and removed in that object's edit form ([ADR 0026](doc/adr/0026-whoever
   administrator included. Withholding that delete right therefore does not stop it; take away the
   edit right on the object, or withdraw the tool. `core_object_bulk_delete` asks the same of each
   file's object, and also still asks the delete and bulk delete rights on `Attachment`.
-- **Adding** one with `core_object_attach` asks to change the object *and* to create an `Attachment`.
+- **Adding** one with `core_object_attach` asks to change the object *and* to create an `Attachment`,
+  and is refused where the object's files are read-only in its state (a closed ticket), an
+  administrator included.
 - **A stored one is never edited.** `core_object_create`, `core_object_update`, both bulk tools that
   create or update, and `core_object_attach` given an attachment as its object refuse the class.
   To replace a file, remove it and add one.

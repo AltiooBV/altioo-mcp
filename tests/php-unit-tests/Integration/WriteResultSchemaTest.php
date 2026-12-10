@@ -137,14 +137,14 @@ class WriteResultSchemaTest extends ItopDataTestCaseAlias
 
 	public function testApplyStimulus(): void
 	{
-		if (!MetaModel::IsValidClass('UserRequest') || !isset(MetaModel::EnumTransitions('UserRequest', 'new')['ev_timeout'])) {
-			$this->markTestSkipped('Needs the ITIL request management module, whose UserRequest has ev_timeout from new.');
+		if (!MetaModel::IsValidClass('UserRequest') || !isset(MetaModel::EnumTransitions('UserRequest', 'new')['ev_wait_for_approval'])) {
+			$this->markTestSkipped('Needs the ITIL request management module, whose UserRequest has ev_wait_for_approval from new.');
 		}
 
 		$oCaller = $this->CreatePerson(1, $this->iOrg);
 		$oTicket = $this->CreateUserRequest(1, ['org_id' => $this->iOrg, 'caller_id' => $oCaller->GetKey()]);
 
-		$this->assertConforms('core_object_apply_stimulus', ['class' => 'UserRequest', 'id' => (int)$oTicket->GetKey(), 'stimulus' => 'ev_timeout', 'simulate' => true]);
+		$this->assertConforms('core_object_apply_stimulus', ['class' => 'UserRequest', 'id' => (int)$oTicket->GetKey(), 'stimulus' => 'ev_wait_for_approval', 'fields' => ['approver_id' => (int)$this->CreatePerson(2, $this->iOrg)->GetKey()], 'simulate' => true]);
 	}
 
 	public function testSetObsoleteData(): void

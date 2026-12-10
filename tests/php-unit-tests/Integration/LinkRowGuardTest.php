@@ -10,6 +10,7 @@ namespace Altioo\iTop\Extension\MCP\Test\Integration;
 
 use Altioo\iTop\Extension\MCP\Api\MCPModule;
 use Altioo\iTop\Extension\MCP\Api\ToolOutput;
+use Altioo\iTop\Extension\MCP\Core\Tools\ClassSchema;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectAllowedValues;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectCreate;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectGet;
@@ -113,6 +114,23 @@ class LinkRowGuardTest extends ItopDataTestCaseAlias
 	private function served(string $sClass, int $iId, string $sAttCode): array
 	{
 		return ToolOutput::Decode(ObjectGet::execute($sClass, $iId, 'id, '.$sAttCode))['object'][$sAttCode];
+	}
+
+	/** R38-3: a contact sent as its id alone, the form the hint shows, lost its "do not notify" (doc/adr/0004, Amendment 6). */
+	public function testAColumnLeftOutOfALinksRowKeepsItsValue(): void
+	{
+		$this->createObject('lnkContactToTicket', ['ticket_id' => $this->iRequest, 'contact_id' => $this->iOther, 'role_code' => 'do_not_notify']);
+		$fRoles = fn (): array => array_column($this->served('UserRequest', $this->iRequest, 'contacts_list'), 'role_code', 'contact_id');
+
+		ObjectUpdate::execute('UserRequest', $this->iRequest, ['contacts_list' => [['contact_id' => $this->iOther], ['contact_id' => $this->iAgent]]], false);
+		$this->assertEquals([$this->iOther => 'do_not_notify', $this->iAgent => 'manual'], $fRoles(), 'a contact was added, and the other kept as it was');
+
+		ObjectUpdate::execute('UserRequest', $this->iRequest, ['contacts_list' => [['contact_id' => $this->iOther, 'role_code' => 'manual'], ['contact_id' => $this->iAgent]]], false);
+		$this->assertEquals([$this->iOther => 'manual', $this->iAgent => 'manual'], $fRoles(), 'a column that is sent is written');
+
+		ObjectUpdate::execute('UserRequest', $this->iRequest, ['contacts_list' => [['contact_id' => $this->iAgent]]], false);
+		$this->assertEquals([$this->iAgent => 'manual'], $fRoles(), 'a link left out is still removed');
+		$this->assertStringContainsString('column left out', (string)json_encode(ToolOutput::Decode(ClassSchema::execute('UserRequest', 'attributes', 'contacts_list'))));
 	}
 
 	/** R35-11: a right guess and a wrong one are the same refusal, whatever the key in the row is given as. */

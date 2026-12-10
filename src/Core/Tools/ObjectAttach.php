@@ -416,6 +416,16 @@ class ObjectAttach extends AbstractMCPTool implements PortalAware
 		if (class_exists('AttachmentPlugIn') && method_exists('AttachmentPlugIn', 'IsAttachmentAllowedForObject') && !\AttachmentPlugIn::IsAttachmentAllowedForObject($oTarget)) {
 			throw ToolRefusal::Because("Attachments are not enabled on class '{$sClass}' in this iTop, so a file attached to {$sClass}::{$iId} would not be shown to anyone. Attach it to an object of a class that has attachments (a ticket, by default).");
 		}
+		// The console's form takes no file on an object the attachments module freezes (closed tickets by default), and
+		// core_object_delete would not remove it again (doc/adr/0026, Amendment 5). The portal asks its own in target().
+		if (ObjectAccess::Current()->AttachmentsAreObjects() && class_exists('AttachmentPlugIn')) {
+			if (!method_exists('AttachmentPlugIn', 'IsReadonlyState')) {
+				throw ToolRefusal::Because('Attachments cannot be added here: this iTop\'s attachments module no longer offers the check that freezes the files of a closed object, which this endpoint asks before adding one. Add it in the console, or update this extension.');
+			}
+			if (\AttachmentPlugIn::IsReadonlyState($oTarget, $oTarget->GetState(), \AttachmentPlugIn::ENUM_GUI_BACKOFFICE)) {
+				throw ToolRefusal::Because("The attachments of {$sClass}::{$iId} are read-only in its current state, so no file can be added to it.");
+			}
+		}
 		// The portal inserts the row itself and asks no right on the class,
 		// which the stock profile does not hold (doc/adr/0011): what gates it
 		// is the host object and the form, checked in target().

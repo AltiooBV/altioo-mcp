@@ -284,6 +284,9 @@ class ObjectAllowedValues extends AbstractMCPTool implements PortalAware
 				if (!isset(MetaModel::EnumTransitions($sFinal, $oObject->GetState())[$sStimulus])) {
 					throw ToolRefusal::Because("Invalid stimulus '{$sStimulus}' on {$sClass}::{$iId} in state '{$oObject->GetState()}'.");
 				}
+				if (!((MetaModel::EnumStimuli($sFinal)[$sStimulus] ?? null) instanceof \StimulusUserAction)) {
+					throw ToolRefusal::Because("Stimulus '{$sStimulus}' is one iTop applies by itself, so it has no form.");
+				}
 				if (!UserRights::IsStimulusAllowed($sFinal, $sStimulus, $oInstanceSet)) {
 					throw ToolRefusal::Because("Access denied: cannot apply stimulus '{$sStimulus}' to this object of class '{$sClass}'.");
 				}

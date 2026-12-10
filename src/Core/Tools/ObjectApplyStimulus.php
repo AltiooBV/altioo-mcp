@@ -303,11 +303,16 @@ class ObjectApplyStimulus extends AbstractMCPTool implements PortalAware
 
 		// Validate the stimulus is available on this class
 		$aTransitions = MetaModel::EnumTransitions($class, $sCurrentState);
-		if (!isset($aTransitions[$stimulus])) {
-			$aAvailable = array_keys($aTransitions);
+		// The console offers only the transitions a person applies, to an administrator too: the others are iTop's own, for a
+		// deadline that passed or a parent that was resolved (doc/adr/0004, Amendment 6).
+		$aStimuli = MetaModel::EnumStimuli($class);
+		if (!isset($aTransitions[$stimulus]) || !(($aStimuli[$stimulus] ?? null) instanceof \StimulusUserAction)) {
+			$aAvailable = array_filter(array_keys($aTransitions), static fn ($sCode): bool => ($aStimuli[$sCode] ?? null) instanceof \StimulusUserAction);
 			throw ToolRefusal::Because(
-				"Invalid stimulus '{$stimulus}' on {$class}::{$id} in state '{$sCurrentState}'."
-				.(empty($aAvailable) ? ' No transitions available.' : ' Available: '.implode(', ', $aAvailable).'.')
+				(isset($aTransitions[$stimulus])
+					? "Stimulus '{$stimulus}' is one iTop applies by itself, so it cannot be applied to {$class}::{$id}."
+					: "Invalid stimulus '{$stimulus}' on {$class}::{$id} in state '{$sCurrentState}'.")
+				.($aAvailable === [] ? ' No transitions available.' : ' Available: '.implode(', ', $aAvailable).'.')
 			);
 		}
 

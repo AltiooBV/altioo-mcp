@@ -110,3 +110,8 @@ default * ObjectAllowedValuesTest::testAKeyTheFormHidesIsNotListedWhateverTheHid
 default * FormHidingTest::testTheChangesOfACreateLeaveOutWhatTheFormHides
 default * FormHidingTest::testTheChangesOfATransitionShowWhatItsTargetStateShows
 default * ObjectAllowedValuesTest::testAKeyWhoseFilterReadsTheObjectsOwnIdIsListed
+
+# What the console's forms do not offer, and what a list's row leaves out (ADR 0026, Amendment 5; ADR 0004, Amendment 6).
+default * AttachmentAndDeletionPlanTest::testAFileIsNotAddedToAFrozenObject
+default * AfterWriteReadBackTest::testATransitionITopAppliesByItselfIsNeitherOfferedNorApplied
+default * LinkRowGuardTest::testAColumnLeftOutOfALinksRowKeepsItsValue
