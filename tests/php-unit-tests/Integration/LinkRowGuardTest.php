@@ -226,6 +226,46 @@ class LinkRowGuardTest extends ItopDataTestCaseAlias
 		$this->refusal('UserRequest', $this->iRequest, ['contacts_list' => [...$aRows, ['contact_id' => $iUnlinked]]]);
 	}
 
+	/** R40-1: only the stored link to an object the account may not read is taken back; no other link to it is made. */
+	public function testNoNewLinkToAnObjectNotReadableIsMade(): void
+	{
+		$iElsewhere = (int)$this->CreateOrganization($this->sTag.' elsewhere')->GetKey();
+		$iPc = (int)$this->createObject('PC', ['name' => $this->sTag, 'org_id' => $this->iOrg])->GetKey();
+		$iType = (int)$this->createObject('NetworkDeviceType', ['name' => $this->sTag])->GetKey();
+		$iSwitch = (int)$this->createObject('NetworkDevice', ['name' => $this->sTag.' foreign', 'org_id' => $iElsewhere, 'networkdevicetype_id' => $iType])->GetKey();
+		$this->createObject('lnkConnectableCIToNetworkDevice', ['connectableci_id' => $iPc, 'networkdevice_id' => $iSwitch, 'network_port' => 'P7', 'device_port' => 'D7', 'connection_type' => 'uplink']);
+		$iForeign = (int)$this->CreatePerson(4, $iElsewhere)->GetKey();
+		$this->createObject('lnkContactToTicket', ['ticket_id' => $this->iRequest, 'contact_id' => $iForeign, 'role' => 'kept']);
+		$fProfile = static fn (string $sName): int => (int)(new DBObjectSet(DBObjectSearch::FromOQL_AllData('SELECT URP_Profiles WHERE name = :name'), [], ['name' => $sName]))->Fetch()->GetKey();
+		$oUser = $this->CreateUser('login'.$this->sTag, $fProfile('Configuration Manager'), 'Row-Guard-'.$this->sTag.'-1!', $this->iOther);
+		$this->createObject('URP_UserProfile', ['userid' => $oUser->GetKey(), 'profileid' => $fProfile('Service Desk Agent'), 'reason' => 'test']);
+		$this->createObject('URP_UserOrg', ['userid' => $oUser->GetKey(), 'allowed_org_id' => $this->iOrg]);
+		UserRights::Login('login'.$this->sTag);
+		$this->forgetQueries();
+		$this->assertNull(MetaModel::GetObject('NetworkDevice', $iSwitch, false), 'the premise');
+
+		$aRows = $this->served('PC', $iPc, 'networkdevice_list');
+		$fTwin = static fn (array $aChange): array => $aChange + $aRows[0];
+		$aRefused = [
+			'a second link, beside the stored one' => [...$aRows, $fTwin(['network_port' => 'X1', 'device_port' => 'Y1'])],
+			'the stored link, edited'              => [$fTwin(['network_port' => 'Q'])],
+			'the stored link, twice'               => [...$aRows, ...$aRows],
+		];
+		foreach ($aRefused as $sCase => $aList) {
+			foreach ([true, false] as $bSimulate) {
+				$this->refusal('PC', $iPc, ['networkdevice_list' => $aList], $bSimulate);
+			}
+			$this->assertEquals($aRows, $this->served('PC', $iPc, 'networkdevice_list'), $sCase);
+		}
+		ObjectUpdate::execute('PC', $iPc, ['networkdevice_list' => $aRows], false);
+		$this->assertEquals($aRows, $this->served('PC', $iPc, 'networkdevice_list'), 'sent back as read');
+
+		$aContacts = $this->served('UserRequest', $this->iRequest, 'contacts_list');
+		$this->refusal('UserRequest', $this->iRequest, ['contacts_list' => [['role' => 'changed'] + $aContacts[0]]]);
+		ObjectUpdate::execute('UserRequest', $this->iRequest, ['contacts_list' => [['contact_id' => $iForeign]]], false);
+		$this->assertSame(['kept'], array_column($this->served('UserRequest', $this->iRequest, 'contacts_list'), 'role'), 'its id alone keeps the link');
+	}
+
 	/** R39-3: a device sent as its id alone emptied the ports of the connection already there (doc/adr/0004, Amendment 7). */
 	public function testAConnectionIsNotReplacedByAnEmptierOne(): void
 	{
@@ -246,6 +286,9 @@ class LinkRowGuardTest extends ItopDataTestCaseAlias
 		$this->assertEqualsCanonicalizing(['P7', '', 'P8'], array_column($this->served('PC', $iPc, 'networkdevice_list'), 'network_port'), 'connections are added');
 		ObjectUpdate::execute('PC', $iPc, ['networkdevice_list' => [['network_port' => 'P9'] + $aRows[0]]], false);
 		$this->assertEquals([['network_port' => 'P9'] + $aRows[0]], array_map(static fn (array $aRow): array => ['network_port' => $aRow['network_port']] + $aRow, $this->served('PC', $iPc, 'networkdevice_list')), 'a whole row is still edited');
+		// R40-2: a whole row is edited back to a column's default; that column is not emptied.
+		ObjectUpdate::execute('PC', $iPc, ['networkdevice_list' => [['connection_type' => 'downlink', 'network_port' => 'P9'] + $aRows[0]]], false);
+		$this->assertSame(['downlink'], array_column($this->served('PC', $iPc, 'networkdevice_list'), 'connection_type'), 'edited to the default');
 		$this->assertStringContainsString('as it was read', (string)json_encode(ToolOutput::Decode(ClassSchema::execute('PC', 'attributes', 'networkdevice_list'))));
 	}
 

@@ -704,7 +704,7 @@ a stopwatch, a case log, a mention, a formula, a secret) are asked of the values
 and the refusal starts with *In 'f' (T): …* (`RowValues::RefusalForSent` for what was sent,
 `RowValues::RefusalForChanged` for what a row adds or changes). *Attribute 'f' names the object n more than
 once …* refuses a repeated link. `RowValues::WithLinksTakenBack` takes back a stored link to an object the account
-may not read ([ADR 0004](adr/0004-writes-follow-the-console-form.md), Amendment 7).
+may not read, only where a row stands for it unchanged ([ADR 0004](adr/0004-writes-follow-the-console-form.md), Amendment 7).
 
 **What a link's row leaves alone.** In an n-n list that allows one link per object, a column the row
 does not send keeps its stored value, in both modes (`UnservedColumns::Keep`,

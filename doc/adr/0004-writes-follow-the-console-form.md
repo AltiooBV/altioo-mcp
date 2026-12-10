@@ -364,11 +364,14 @@ The decision, in both modes, on a dry run and a real write, at any depth (`RowVa
 - **The state, a field the form locks, a stopwatch and a formula** are refused where the row adds or changes the value. A list sent back with
   one more row is not refused for what its other rows already hold, and a new row may name a value that is the default.
 - **A stored link to an object the account may not read can be sent back** (n-n lists, console): its id is served
-  ([0030](0030-a-keys-label-is-served-only-where-its-target-is-readable.md)), and refusing it left only its removal. A new link to such an object is still refused, and
-  one left out is still removed. One limit is iTop's: its ticket class loads each contact marked `do_not_notify`, and each CI marked `manual` or
+  ([0030](0030-a-keys-label-is-served-only-where-its-target-is-readable.md)), and refusing it left only its removal. Only a row iTop takes for that stored link, unchanged, is taken
+  back, one row per stored link: in a list known by its object, a row holding what the link holds in each column it sends; in a list that allows
+  several links to one object, one holding it in every column. A new link to such an object, a second one, or an edited one is refused as before,
+  in the words of an object that does not exist, and one left out is still removed. One limit is iTop's: its ticket class loads each contact marked `do_not_notify`, and each CI marked `manual` or
   `not_impacted`, as the user, so saving a list that keeps one the user may not read fails, in the console too, and nothing is written.
 - **In a list that allows several links to one object**, a link is not deleted for another to the same object that is empty where the stored
-  one holds something. Such a row is sent whole, as `writeHint` now says. A whole row with an edited value is still accepted.
+  one holds something: a column left with no value, or a row that holds a new link's default everywhere (an object sent as its id alone).
+  Such a row is sent whole, as `writeHint` now says. A whole row with an edited value is still accepted, also one edited to a column's default.
 - **An object named twice** in a list that holds one link per object is refused.
 
 Not covered: the values a key's filter allows are still not asked of a row's keys

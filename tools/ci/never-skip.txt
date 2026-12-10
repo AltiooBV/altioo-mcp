@@ -123,3 +123,4 @@ default * LinkRowGuardTest::testALinkToAnObjectNotReadableIsSentBack
 default * LinkRowGuardTest::testAConnectionIsNotReplacedByAnEmptierOne
 default * LinkRowGuardTest::testAnObjectNamedTwiceInAListIsRefusedOnTheDryRun
 default * LinkRowGuardTest::testARowThatPointsAtNothingDoesNotShiftTheOthers
+default * LinkRowGuardTest::testNoNewLinkToAnObjectNotReadableIsMade

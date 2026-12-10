@@ -130,6 +130,11 @@ final class RowValues
 	 * RestUtils::MakeValue() makes the set. iTop looks every key up under the account's rights, so a contact of another
 	 * organisation, whose id a read serves (doc/adr/0030), could only be left out, which removes it (R39-2).
 	 *
+	 * Only a row that iTop will take for that stored link, unchanged, is taken back: in a set known by its object, one that
+	 * sends what the link holds in each column it sends; in a set that allows duplicates, one that holds what the link holds
+	 * in every column. Each stored link stands for one row. Where any other row names such an object, null: MakeValue()
+	 * refuses it as it refuses an object that does not exist, so no new link to it is made and none is told apart (R40-1).
+	 *
 	 * Asked by {@see WriteValues::Validated()} once the rules of a write have passed. The rows keep their order, and one that points at
 	 * nothing is left out, as in MakeValue().
 	 *
@@ -145,38 +150,53 @@ final class RowValues
 
 		$sLinkClass = $oAttDef->GetLinkedClass();
 		$sToRemote = $oAttDef->GetExtKeyToRemote();
+		$aColumns = self::linkColumns($sLinkClass, $oAttDef);
 		$aLinks = [];
 		foreach ($mRows as $mRow) {
-			$aRow = (array)$mRow;
+			$aRow = $mRow instanceof \stdClass ? get_object_vars($mRow) : (array)$mRow;
 			$iRemote = (int)($aRow[$sToRemote] ?? 0);
-			if (isset($aUnreadable[$iRemote])) {
-				unset($aRow[$sToRemote]);
+			if (!isset($aUnreadable[$iRemote])) {
+				$oLink = RestUtils::MakeObjectFromFields($sLinkClass, $aRow);
+				if ((int)$oLink->Get($sToRemote) !== 0) {
+					$aLinks[] = $oLink;
+				}
+				continue;
 			}
+
+			unset($aRow[$sToRemote]);
 			$oLink = RestUtils::MakeObjectFromFields($sLinkClass, $aRow);
-			if (isset($aUnreadable[$iRemote])) {
-				$oLink->Set($sToRemote, $iRemote);
+			$oLink->Set($sToRemote, $iRemote);
+			$aCompared = $oAttDef->DuplicatesAllowed() ? $aColumns : array_values(array_intersect($aColumns, array_map('strval', array_keys($aRow))));
+			$iMatch = null;
+			foreach ($aUnreadable[$iRemote] as $iAt => $oStored) {
+				if (self::sameIn($oLink, $oStored, $aCompared)) {
+					$iMatch = $iAt;
+					break;
+				}
 			}
-			if ((int)$oLink->Get($sToRemote) !== 0) {
-				$aLinks[] = $oLink;
+			if ($iMatch === null) {
+				return null;
 			}
+			unset($aUnreadable[$iRemote][$iMatch]);
+			$aLinks[] = $oLink;
 		}
 
 		return DBObjectSet::FromArray($sLinkClass, $aLinks);
 	}
 
 	/**
-	 * The objects these rows name that the account may not read, though a link of the set that it is served points at them.
+	 * The stored links of the set, by the object they point at, for each object these rows name that the account may not read.
 	 *
 	 * @param array<mixed> $aRows
 	 *
-	 * @return array<int, true>
+	 * @return array<int, array<int, DBObject>>
 	 */
 	private static function unreadableTargets(DBObject $oObject, AttributeLinkedSetIndirect $oAttDef, array $aRows): array
 	{
 		$sToRemote = $oAttDef->GetExtKeyToRemote();
 		$aNamed = [];
 		foreach ($aRows as $mRow) {
-			$mRemote = ((array)$mRow)[$sToRemote] ?? null;
+			$mRemote = ($mRow instanceof \stdClass ? get_object_vars($mRow) : (array)$mRow)[$sToRemote] ?? null;
 			if (is_numeric($mRemote)) {
 				$aNamed[(int)$mRemote] = true;
 			}
@@ -195,12 +215,47 @@ final class RowValues
 			if (isset($aNamed[$iRemote]) && !$oLink->IsNew()
 				&& MetaModel::GetObject($sTarget, $iRemote, false) === null
 				&& ObjectSerializer::MayReadAttribute($oLink, get_class($oLink), $sToRemote, $oInstanceSet)) {
-				$aUnreadable[$iRemote] = true;
+				$aUnreadable[$iRemote][] = $oLink;
 			}
 			$oInstanceSet = null;
 		}
 		$oStored->Rewind();
 
 		return $aUnreadable;
+	}
+
+	/**
+	 * The columns iTop compares when it matches a row with a stored link: every one but the key to the host.
+	 *
+	 * @return array<int, string>
+	 */
+	private static function linkColumns(string $sLinkClass, AttributeLinkedSetIndirect $oAttDef): array
+	{
+		$aCodes = [];
+		foreach (MetaModel::ListAttributeDefs($sLinkClass) as $sCode => $oLinkAttDef) {
+			if ($sCode !== $oAttDef->GetExtKeyToMe() && $sCode !== $oAttDef->GetExtKeyToRemote() && $sCode !== 'finalclass'
+				&& $oLinkAttDef->IsWritable() && $oLinkAttDef->IsBasedOnDBColumns() && $oLinkAttDef->IsScalar()) {
+				$aCodes[] = (string)$sCode;
+			}
+		}
+
+		return $aCodes;
+	}
+
+	/**
+	 * Whether two links hold the same in these columns, as iTop's comparison of two sets tells them apart (DBObject::Fingerprint()).
+	 *
+	 * @param array<int, string> $aCodes
+	 */
+	private static function sameIn(DBObject $oSent, DBObject $oStored, array $aCodes): bool
+	{
+		foreach ($aCodes as $sCode) {
+			$oCodeDef = MetaModel::GetAttributeDef(get_class($oStored), $sCode);
+			if ($oCodeDef->Fingerprint($oSent->Get($sCode)) !== $oCodeDef->Fingerprint($oStored->Get($sCode))) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 }

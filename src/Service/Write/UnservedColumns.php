@@ -192,18 +192,35 @@ final class UnservedColumns
 		return null;
 	}
 
-	/** Whether $oNew holds only a new link's default in a column where $oStored holds something else. */
+	/**
+	 * Whether $oNew is empty where $oStored holds something: a column with no value in it, or, for a row that holds a new
+	 * link's default in every column (an object sent as its id alone), any column the stored one fills otherwise. A column
+	 * edited to its default in a whole row is an edit, not an emptied column (R40-2).
+	 */
 	private static function isEmptier(DBObject $oNew, DBObject $oStored, AttributeLinkedSet $oAttDef): bool
 	{
 		$oBlank = MetaModel::NewObject(get_class($oNew));
+		$bAllBlank = true;
+		$bFilledElse = false;
 		foreach (self::columns($oNew, $oAttDef) as $sCode) {
-			$sBlank = self::mark($oBlank, [$sCode]);
-			if (self::mark($oNew, [$sCode]) === $sBlank && self::mark($oStored, [$sCode]) !== $sBlank) {
+			$oCodeDef = MetaModel::GetAttributeDef(get_class($oNew), $sCode);
+			$mNew = $oNew->Get($sCode);
+			$mStored = $oStored->Get($sCode);
+			if (self::isEmpty($oCodeDef, $mNew) && !self::isEmpty($oCodeDef, $mStored)) {
 				return true;
 			}
+			$sBlank = self::mark($oBlank, [$sCode]);
+			$bAllBlank = $bAllBlank && self::mark($oNew, [$sCode]) === $sBlank;
+			$bFilledElse = $bFilledElse || self::mark($oStored, [$sCode]) !== $sBlank;
 		}
 
-		return false;
+		return $bAllBlank && $bFilledElse;
+	}
+
+	/** @param mixed $mValue */
+	private static function isEmpty(\AttributeDefinition $oCodeDef, mixed $mValue): bool
+	{
+		return $mValue === null || $mValue === '' || $oCodeDef->IsNull($mValue);
 	}
 
 	/**
