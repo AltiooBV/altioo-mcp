@@ -7,7 +7,13 @@ a verification date.
 ```
 VERIFIED    iTop 3.2.2 source, paths cited inline
 AS OF       August 2026
-RE-VERIFIED 2026-12-02, for 2.2.0, §13 only: the `itop-attachments` internals the attachment tools
+RE-VERIFIED 2026-12-11, for 2.2.0, against Combodo/iTop's tag list and the raw source of tags
+            3.2.3-3 and 3.3.0-1: no newer tag exists on any branch (3.3.0-1 is still the newest 3.3,
+            3.2.3-3 the newest 3.2, 3.1.3, 3.0.4 and 2.7.13 the last of their lines, nothing above
+            3.3), so branch status (§1) holds as written; `PHP_MIN_VERSION` (8.1.0 on 3.2.3-3,
+            8.2.0 on 3.3.0-1) and `PHP_NOT_VALIDATED_VERSION` (8.5.0 on both) (§2) read again and
+            unchanged. The paths cited elsewhere are not re-read.
+            2026-12-02, for 2.2.0, §13 only: the `itop-attachments` internals the attachment tools
             replay, read in the source of 3.2.2-1 and in the installed 3.2.3-3 (module 3.2.3) and
             3.3.0-1 (module 3.3.0). Nothing else in this file was read again on that date.
             2026-11-20, for 2.1.0, against Combodo/iTop's tag list and the raw source of tags
