@@ -97,7 +97,7 @@ if (!class_exists('AltiooMCPInstaller')) {
 // three ever drift apart. MCPModule::VERSION documents the semver policy.
 SetupWebPage::AddModule(
 	__FILE__, // Path to the current file, all other file names are relative to the directory containing this file
-	'altioo-mcp/2.1.0',
+	'altioo-mcp/2.2.0',
 	array(
 		// Identification
 		//
