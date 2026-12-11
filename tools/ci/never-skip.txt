@@ -115,3 +115,12 @@ default * ObjectAllowedValuesTest::testAKeyWhoseFilterReadsTheObjectsOwnIdIsList
 default * AttachmentAndDeletionPlanTest::testAFileIsNotAddedToAFrozenObject
 default * AfterWriteReadBackTest::testATransitionITopAppliesByItselfIsNeitherOfferedNorApplied
 default * LinkRowGuardTest::testAColumnLeftOutOfALinksRowKeepsItsValue
+
+# The values inside a list's rows, and what a correct list may not lose (ADR 0004, Amendment 7).
+default * LinkRowGuardTest::testARowIsHeldToTheRulesOfTheObjectItStandsFor
+default * LinkRowGuardTest::testARowSentBackIsNotHeldToWhatItAlreadyHolds
+default * LinkRowGuardTest::testALinkToAnObjectNotReadableIsSentBack
+default * LinkRowGuardTest::testAConnectionIsNotReplacedByAnEmptierOne
+default * LinkRowGuardTest::testAnObjectNamedTwiceInAListIsRefusedOnTheDryRun
+default * LinkRowGuardTest::testARowThatPointsAtNothingDoesNotShiftTheOthers
+default * LinkRowGuardTest::testNoNewLinkToAnObjectNotReadableIsMade

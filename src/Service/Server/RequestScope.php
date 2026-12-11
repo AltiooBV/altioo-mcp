@@ -33,6 +33,7 @@ use Altioo\iTop\Extension\MCP\Service\Rights\WriteCap;
 use Altioo\iTop\Extension\MCP\Service\Write\DeletionCascade;
 use Altioo\iTop\Extension\MCP\Service\Write\DryRun;
 use Altioo\iTop\Extension\MCP\Service\Write\MentionPolicy;
+use Altioo\iTop\Extension\MCP\Service\Write\UnservedColumns;
 use DBObject;
 
 /**
@@ -132,6 +133,7 @@ final class RequestScope
 		ChangeTracking::Forget();
 		ReadSummary::Forget();
 		WriteSummary::Forget();
+		UnservedColumns::Forget();
 		AttemptSummary::Forget();
 		DeletionCascade::Forget();
 		AllowedValues::Forget();

@@ -668,7 +668,7 @@ final class AttributeDescription
 			}
 
 			return "Send the complete list, as {$sLinkClass} objects keyed by attribute code: [{\"{$sRemoteKey}\": 1}] links {$sRemote} 1. A link left out is removed."
-				.($oAttDef->DuplicatesAllowed() ? '' : ' A column left out of a stored link keeps its value.');
+				.($oAttDef->DuplicatesAllowed() ? ' Send a stored link back as it was read, with every column.' : ' A column left out of a stored link keeps its value.');
 		} catch (\Throwable $e) {
 			return $sGeneral;
 		}

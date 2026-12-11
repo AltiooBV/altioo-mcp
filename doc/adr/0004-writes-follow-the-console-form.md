@@ -7,7 +7,8 @@
   transition asks for and may say (Amendment 2); 2026-12-10, a field is served and matched only where the object's form shows
   it (Amendment 3); 2026-12-10, a list of child objects never replaces one by a copy (Amendment 4); 2026-12-10, a write
   does not tell what a read hides (Amendment 5); 2026-12-10, only a person's transitions are applied, and a link's row keeps
-  the columns it does not send (Amendment 6).
+  the columns it does not send (Amendment 6); 2026-12-10, a list's row is held to the rules of the object it stands for
+  (Amendment 7).
 
 The write tools used to accept any attribute iTop calls writable (`IsWritable()`), as REST
 `core/update` does. Writable means only that the ORM will store a value. It does not mean that
@@ -347,3 +348,35 @@ The decision:
 
 Enforced by: `WriteReachContractTest` (unit suite), `AfterWriteReadBackTest` and `LinkRowGuardTest` (integration suite, on the list of
 tests that may not skip).
+
+## Amendment 7 (2026-12-10): a list's row is held to the rules of the object it stands for
+
+- Decided by: Guy Couronne, 2026-12-10 ("Yes, fix them"), on the independent review of that day (R39-1, R39-2, R39-3, R39-4, R39-6).
+
+**Context.** The rules above were asked of the attributes a call names, and a list is one attribute: what its rows hold went to iTop
+unasked. A work order sent in a ticket's `workorders_list` took a log entry dated 2001, mentions past `mcp_max_mentions`, a formula and
+the state `closed`, each refused when the work order is created by itself. And a correct list could lose what was stored.
+
+The decision, in both modes, on a dry run and a real write, at any depth (`RowValues`, asked by `WriteValues::Validated()` and
+`EditPolicy::RefusalForLinkSet()`, so the bulk tools and packs have it too):
+
+- **A log entry, a mention and a secret** in a row are refused as on the object, from what was sent.
+- **The state, a field the form locks, a stopwatch and a formula** are refused where the row adds or changes the value. A list sent back with
+  one more row is not refused for what its other rows already hold, and a new row may name a value that is the default.
+- **A stored link to an object the account may not read can be sent back** (n-n lists, console): its id is served
+  ([0030](0030-a-keys-label-is-served-only-where-its-target-is-readable.md)), and refusing it left only its removal. Only a row iTop takes for that stored link, unchanged, is taken
+  back, one row per stored link: in a list known by its object, a row holding what the link holds in each column it sends; in a list that allows
+  several links to one object, one holding it in every column. Only the columns the caller is shown are compared: one it is not shown is kept or
+  refused as in any other row, whatever it holds, so the answer says nothing of it. A new link to such an object, a second one, or an edited one is refused as before,
+  in the words of an object that does not exist, and one left out is still removed. One limit is iTop's: its ticket class loads each contact marked `do_not_notify`, and each CI marked `manual` or
+  `not_impacted`, as the user, so saving a list that keeps one the user may not read fails, in the console too, and nothing is written.
+- **In a list that allows several links to one object**, a link is not deleted for another to the same object that loses what the stored
+  one holds: a column the row leaves out where the stored link holds something other than a new link's default (an object sent as its id
+  alone, or a row without its `connection_type`), or one the row sends with no value where the stored link holds one.
+  Such a row is sent whole, as `writeHint` now says. A whole row with an edited value is still accepted, also one edited to a column's default.
+- **An object named twice** in a list that holds one link per object is refused.
+
+Not covered: the values a key's filter allows are still not asked of a row's keys
+([0012](0012-this-channel-can-exclude-classes-and-attributes.md), Amendment 6). Left for later: R39-5, a 1-n list whose child hides its key, which no stock list allows to be written.
+
+Enforced by: `LinkedRowsContractTest` (unit suite) and `LinkRowGuardTest` (integration suite, on the list of tests that may not skip).
