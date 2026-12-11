@@ -36,6 +36,36 @@ use ormLinkSet;
 final class UnservedColumns
 {
 	/**
+	 * The columns each row sent, by the id of the link MakeValue() made of it, so a later rule can tell a column the row left
+	 * out from one it gave a default (R41-2). The link is held with them, so its id is not given to another object. Request
+	 * state: RequestScope::Close() calls Forget().
+	 *
+	 * @var array<int, array{0: DBObject, 1: array<int, string>}>
+	 */
+	private static array $aSentCodes = [];
+
+	/** Drops what the rows of this request sent. */
+	public static function Forget(): void
+	{
+		self::$aSentCodes = [];
+	}
+
+	/**
+	 * The columns of a stored link of this list that its caller is shown, the key to the host left out.
+	 *
+	 * @return array<int, string>
+	 */
+	public static function Served(DBObject $oObject, AttributeLinkedSet $oAttDef, DBObject $oStored): array
+	{
+		$aServedRows = ObjectAccess::Current()->ServedRowColumns($oObject, $oAttDef->GetCode());
+
+		return array_values(array_diff(
+			self::columns($oStored, $oAttDef),
+			self::unservedOn($oStored, $oAttDef, $aServedRows[(int)$oStored->GetKey()] ?? null)
+		));
+	}
+
+	/**
 	 * Gives each row of $oNewSet the stored value of every column that a read of the stored link leaves out, and, for a
 	 * link known by its object, of every column the row does not send.
 	 *
@@ -62,6 +92,7 @@ final class UnservedColumns
 		}
 
 		$sToRemote = $oAttDef instanceof AttributeLinkedSetIndirect ? $oAttDef->GetExtKeyToRemote() : null;
+		self::noteSent($oNewSet, $mSent, $sToRemote === null ? null : (string)$sToRemote);
 		$bByRemote = $sToRemote !== null && !$oAttDef->DuplicatesAllowed();
 
 		// The stored links by what finds them, in one group per class and list of columns left out: each row is
@@ -193,34 +224,58 @@ final class UnservedColumns
 	}
 
 	/**
-	 * Whether $oNew is empty where $oStored holds something: a column with no value in it, or, for a row that holds a new
-	 * link's default in every column (an object sent as its id alone), any column the stored one fills otherwise. A column
-	 * edited to its default in a whole row is an edit, not an emptied column (R40-2).
+	 * Whether $oNew is empty where $oStored holds something: a column its row left out, which the new link holds at its default,
+	 * where the stored one holds something else; or a column the row sent with no value in it. A column sent with a value is an
+	 * edit, also when that value is the default (R40-2). Where the row is not known, a column is read as left out where it holds
+	 * the default (R41-2).
+
+	 *
+	 * @psalm-suppress TypeDoesNotContainType Psalm runs without iTop and cannot see its attribute hierarchy.
 	 */
 	private static function isEmptier(DBObject $oNew, DBObject $oStored, AttributeLinkedSet $oAttDef): bool
 	{
+		$aSent = self::$aSentCodes[spl_object_id($oNew)][1] ?? null;
 		$oBlank = MetaModel::NewObject(get_class($oNew));
-		$bAllBlank = true;
-		$bFilledElse = false;
+		$sToRemote = $oAttDef instanceof AttributeLinkedSetIndirect ? $oAttDef->GetExtKeyToRemote() : null;
 		foreach (self::columns($oNew, $oAttDef) as $sCode) {
+			if ($sCode === $sToRemote) {
+				continue;
+			}
 			$oCodeDef = MetaModel::GetAttributeDef(get_class($oNew), $sCode);
-			$mNew = $oNew->Get($sCode);
-			$mStored = $oStored->Get($sCode);
-			if (self::isEmpty($oCodeDef, $mNew) && !self::isEmpty($oCodeDef, $mStored)) {
+			$sNew = self::mark($oNew, [$sCode]);
+			$sStored = self::mark($oStored, [$sCode]);
+			$bLeftOut = $aSent !== null ? !in_array($sCode, $aSent, true) : $sNew === self::mark($oBlank, [$sCode]);
+			if ($sNew !== $sStored && ($bLeftOut || (self::isEmpty($oCodeDef, $oNew->Get($sCode)) && !self::isEmpty($oCodeDef, $oStored->Get($sCode))))) {
 				return true;
 			}
-			$sBlank = self::mark($oBlank, [$sCode]);
-			$bAllBlank = $bAllBlank && self::mark($oNew, [$sCode]) === $sBlank;
-			$bFilledElse = $bFilledElse || self::mark($oStored, [$sCode]) !== $sBlank;
 		}
 
-		return $bAllBlank && $bFilledElse;
+		return false;
 	}
 
 	/** @param mixed $mValue */
 	private static function isEmpty(\AttributeDefinition $oCodeDef, mixed $mValue): bool
 	{
 		return $mValue === null || $mValue === '' || $oCodeDef->IsNull($mValue);
+	}
+
+	/** Notes the columns each row sent against the link made of it, in the order MakeValue() made them. */
+	private static function noteSent(DBObjectSet $oNewSet, mixed $mSent, mixed $sToRemote): void
+	{
+		$aRows = [];
+		foreach (is_array($mSent) ? array_values($mSent) : [] as $mRow) {
+			$aRow = $mRow instanceof \stdClass ? get_object_vars($mRow) : (array)$mRow;
+			if ($sToRemote === null || (int)($aRow[$sToRemote] ?? 0) !== 0) {
+				$aRows[] = array_map('strval', array_keys($aRow));
+			}
+		}
+		$oNewSet->Rewind();
+		for ($iRow = 0; $oNew = $oNewSet->Fetch(); $iRow++) {
+			if (isset($aRows[$iRow])) {
+				self::$aSentCodes[spl_object_id($oNew)] = [$oNew, $aRows[$iRow]];
+			}
+		}
+		$oNewSet->Rewind();
 	}
 
 	/**

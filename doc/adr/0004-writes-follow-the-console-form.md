@@ -366,11 +366,12 @@ The decision, in both modes, on a dry run and a real write, at any depth (`RowVa
 - **A stored link to an object the account may not read can be sent back** (n-n lists, console): its id is served
   ([0030](0030-a-keys-label-is-served-only-where-its-target-is-readable.md)), and refusing it left only its removal. Only a row iTop takes for that stored link, unchanged, is taken
   back, one row per stored link: in a list known by its object, a row holding what the link holds in each column it sends; in a list that allows
-  several links to one object, one holding it in every column. A new link to such an object, a second one, or an edited one is refused as before,
+  several links to one object, one holding it in every column. Only the columns the caller is shown are compared: one it is not shown is kept or
+  refused as in any other row, whatever it holds, so the answer says nothing of it. A new link to such an object, a second one, or an edited one is refused as before,
   in the words of an object that does not exist, and one left out is still removed. One limit is iTop's: its ticket class loads each contact marked `do_not_notify`, and each CI marked `manual` or
   `not_impacted`, as the user, so saving a list that keeps one the user may not read fails, in the console too, and nothing is written.
 - **In a list that allows several links to one object**, a link is not deleted for another to the same object that is empty where the stored
-  one holds something: a column left with no value, or a row that holds a new link's default everywhere (an object sent as its id alone).
+  one holds something: a column the row leaves out (an object sent as its id alone, or a row without its `connection_type`), or one it sends with no value.
   Such a row is sent whole, as `writeHint` now says. A whole row with an edited value is still accepted, also one edited to a column's default.
 - **An object named twice** in a list that holds one link per object is refused.
 

@@ -131,8 +131,8 @@ final class RowValues
 	 * organisation, whose id a read serves (doc/adr/0030), could only be left out, which removes it (R39-2).
 	 *
 	 * Only a row that iTop will take for that stored link, unchanged, is taken back: in a set known by its object, one that
-	 * sends what the link holds in each column it sends; in a set that allows duplicates, one that holds what the link holds
-	 * in every column. Each stored link stands for one row. Where any other row names such an object, null: MakeValue()
+	 * sends what the link holds in each column it sends and is shown; in a set that allows duplicates, one that holds what the link holds
+	 * in every column its caller is shown (one it is not, UnservedColumns::Keep() fills in or refuses: R41-1). Each stored link stands for one row. Where any other row names such an object, null: MakeValue()
 	 * refuses it as it refuses an object that does not exist, so no new link to it is made and none is told apart (R40-1).
 	 *
 	 * Asked by {@see WriteValues::Validated()} once the rules of a write have passed. The rows keep their order, and one that points at
@@ -150,7 +150,6 @@ final class RowValues
 
 		$sLinkClass = $oAttDef->GetLinkedClass();
 		$sToRemote = $oAttDef->GetExtKeyToRemote();
-		$aColumns = self::linkColumns($sLinkClass, $oAttDef);
 		$aLinks = [];
 		foreach ($mRows as $mRow) {
 			$aRow = $mRow instanceof \stdClass ? get_object_vars($mRow) : (array)$mRow;
@@ -166,9 +165,12 @@ final class RowValues
 			unset($aRow[$sToRemote]);
 			$oLink = RestUtils::MakeObjectFromFields($sLinkClass, $aRow);
 			$oLink->Set($sToRemote, $iRemote);
-			$aCompared = $oAttDef->DuplicatesAllowed() ? $aColumns : array_values(array_intersect($aColumns, array_map('strval', array_keys($aRow))));
+			$aSentCodes = array_map('strval', array_keys($aRow));
 			$iMatch = null;
 			foreach ($aUnreadable[$iRemote] as $iAt => $oStored) {
+				// Only what the caller is shown: a column it is not, UnservedColumns::Keep() fills in or refuses whatever it holds (R41-1).
+				$aServed = UnservedColumns::Served($oObject, $oAttDef, $oStored);
+				$aCompared = $oAttDef->DuplicatesAllowed() ? $aServed : array_values(array_intersect($aServed, $aSentCodes));
 				if (self::sameIn($oLink, $oStored, $aCompared)) {
 					$iMatch = $iAt;
 					break;
@@ -222,24 +224,6 @@ final class RowValues
 		$oStored->Rewind();
 
 		return $aUnreadable;
-	}
-
-	/**
-	 * The columns iTop compares when it matches a row with a stored link: every one but the key to the host.
-	 *
-	 * @return array<int, string>
-	 */
-	private static function linkColumns(string $sLinkClass, AttributeLinkedSetIndirect $oAttDef): array
-	{
-		$aCodes = [];
-		foreach (MetaModel::ListAttributeDefs($sLinkClass) as $sCode => $oLinkAttDef) {
-			if ($sCode !== $oAttDef->GetExtKeyToMe() && $sCode !== $oAttDef->GetExtKeyToRemote() && $sCode !== 'finalclass'
-				&& $oLinkAttDef->IsWritable() && $oLinkAttDef->IsBasedOnDBColumns() && $oLinkAttDef->IsScalar()) {
-				$aCodes[] = (string)$sCode;
-			}
-		}
-
-		return $aCodes;
 	}
 
 	/**

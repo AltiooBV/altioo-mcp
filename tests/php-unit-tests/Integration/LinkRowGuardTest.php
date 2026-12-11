@@ -260,6 +260,18 @@ class LinkRowGuardTest extends ItopDataTestCaseAlias
 		ObjectUpdate::execute('PC', $iPc, ['networkdevice_list' => $aRows], false);
 		$this->assertEquals($aRows, $this->served('PC', $iPc, 'networkdevice_list'), 'sent back as read');
 
+		// R41-1: a column the caller is not shown does not decide whether the row is the stored link, whatever it holds.
+		$fPort = fn (): array => array_map('strval', (new DBObjectSet(DBObjectSearch::FromOQL_AllData("SELECT lnkConnectableCIToNetworkDevice WHERE connectableci_id = {$iPc}")))->GetColumnAsArray('device_port', false));
+		$this->exclude(['lnkConnectableCIToNetworkDevice' => ['device_port']]);
+		$aShown = $this->served('PC', $iPc, 'networkdevice_list');
+		$this->assertArrayNotHasKey('device_port', $aShown[0], 'the premise');
+		ObjectUpdate::execute('PC', $iPc, ['networkdevice_list' => $aShown], false);
+		$this->assertSame(['D7'], $fPort(), 'a hidden column holding a value');
+		CMDBSource::Query("UPDATE `".MetaModel::DBGetTable('lnkConnectableCIToNetworkDevice')."` SET `device_port` = '' WHERE `connectableci_id` = {$iPc}");
+		ObjectUpdate::execute('PC', $iPc, ['networkdevice_list' => $aShown], false);
+		$this->assertSame([''], $fPort(), 'an empty one, answered alike');
+		$this->exclude([]);
+
 		$aContacts = $this->served('UserRequest', $this->iRequest, 'contacts_list');
 		$this->refusal('UserRequest', $this->iRequest, ['contacts_list' => [['role' => 'changed'] + $aContacts[0]]]);
 		ObjectUpdate::execute('UserRequest', $this->iRequest, ['contacts_list' => [['contact_id' => $iForeign]]], false);
@@ -280,6 +292,15 @@ class LinkRowGuardTest extends ItopDataTestCaseAlias
 		foreach ([true, false] as $bSimulate) {
 			$this->assertStringContainsString('as it was read', $this->refusal('PC', $iPc, ['networkdevice_list' => [['networkdevice_id' => $iSwitch], ['networkdevice_id' => $iOther]]], $bSimulate));
 		}
+		$this->assertEquals($aRows, $this->served('PC', $iPc, 'networkdevice_list'));
+		// R41-2: a row that leaves out a column the stored link fills, even one that is not empty at its default.
+		$this->assertStringContainsString('as it was read', $this->refusal('PC', $iPc, ['networkdevice_list' => [array_diff_key($aRows[0], ['connection_type' => true])]]));
+		$iBare = $fSwitch('three');
+		$this->createObject('lnkConnectableCIToNetworkDevice', ['connectableci_id' => $iPc, 'networkdevice_id' => $iBare, 'connection_type' => 'uplink']);
+		$aWithBare = $this->served('PC', $iPc, 'networkdevice_list');
+		$aOthers = array_values(array_filter($aWithBare, static fn (array $aRow): bool => (int)$aRow['networkdevice_id'] !== $iBare));
+		$this->assertStringContainsString('as it was read', $this->refusal('PC', $iPc, ['networkdevice_list' => [...$aOthers, ['networkdevice_id' => $iBare]]]), 'its id alone');
+		ObjectUpdate::execute('PC', $iPc, ['networkdevice_list' => $aRows], false);
 		$this->assertEquals($aRows, $this->served('PC', $iPc, 'networkdevice_list'));
 
 		ObjectUpdate::execute('PC', $iPc, ['networkdevice_list' => [...$aRows, ['networkdevice_id' => $iOther], ['networkdevice_id' => $iSwitch, 'network_port' => 'P8']]], false);
