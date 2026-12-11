@@ -370,8 +370,9 @@ The decision, in both modes, on a dry run and a real write, at any depth (`RowVa
   refused as in any other row, whatever it holds, so the answer says nothing of it. A new link to such an object, a second one, or an edited one is refused as before,
   in the words of an object that does not exist, and one left out is still removed. One limit is iTop's: its ticket class loads each contact marked `do_not_notify`, and each CI marked `manual` or
   `not_impacted`, as the user, so saving a list that keeps one the user may not read fails, in the console too, and nothing is written.
-- **In a list that allows several links to one object**, a link is not deleted for another to the same object that is empty where the stored
-  one holds something: a column the row leaves out (an object sent as its id alone, or a row without its `connection_type`), or one it sends with no value.
+- **In a list that allows several links to one object**, a link is not deleted for another to the same object that loses what the stored
+  one holds: a column the row leaves out where the stored link holds something other than a new link's default (an object sent as its id
+  alone, or a row without its `connection_type`), or one the row sends with no value where the stored link holds one.
   Such a row is sent whole, as `writeHint` now says. A whole row with an edited value is still accepted, also one edited to a column's default.
 - **An object named twice** in a list that holds one link per object is refused.
 

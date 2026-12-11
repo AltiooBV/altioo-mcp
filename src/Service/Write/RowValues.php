@@ -151,6 +151,7 @@ final class RowValues
 		$sLinkClass = $oAttDef->GetLinkedClass();
 		$sToRemote = $oAttDef->GetExtKeyToRemote();
 		$aLinks = [];
+		$aServedOf = [];
 		foreach ($mRows as $mRow) {
 			$aRow = $mRow instanceof \stdClass ? get_object_vars($mRow) : (array)$mRow;
 			$iRemote = (int)($aRow[$sToRemote] ?? 0);
@@ -169,7 +170,7 @@ final class RowValues
 			$iMatch = null;
 			foreach ($aUnreadable[$iRemote] as $iAt => $oStored) {
 				// Only what the caller is shown: a column it is not, UnservedColumns::Keep() fills in or refuses whatever it holds (R41-1).
-				$aServed = UnservedColumns::Served($oObject, $oAttDef, $oStored);
+				$aServed = $aServedOf[spl_object_id($oStored)] ??= UnservedColumns::Served($oObject, $oAttDef, $oStored);
 				$aCompared = $oAttDef->DuplicatesAllowed() ? $aServed : array_values(array_intersect($aServed, $aSentCodes));
 				if (self::sameIn($oLink, $oStored, $aCompared)) {
 					$iMatch = $iAt;

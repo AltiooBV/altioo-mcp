@@ -227,8 +227,7 @@ final class UnservedColumns
 	 * Whether $oNew is empty where $oStored holds something: a column its row left out, which the new link holds at its default,
 	 * where the stored one holds something else; or a column the row sent with no value in it. A column sent with a value is an
 	 * edit, also when that value is the default (R40-2). Where the row is not known, a column is read as left out where it holds
-	 * the default (R41-2).
-
+	 * the default (R41-2): only a pack that asks EditPolicy::RefusalForLinkSet() itself, without Keep(), reaches that.
 	 *
 	 * @psalm-suppress TypeDoesNotContainType Psalm runs without iTop and cannot see its attribute hierarchy.
 	 */
@@ -260,7 +259,7 @@ final class UnservedColumns
 	}
 
 	/** Notes the columns each row sent against the link made of it, in the order MakeValue() made them. */
-	private static function noteSent(DBObjectSet $oNewSet, mixed $mSent, mixed $sToRemote): void
+	private static function noteSent(DBObjectSet $oNewSet, mixed $mSent, ?string $sToRemote): void
 	{
 		$aRows = [];
 		foreach (is_array($mSent) ? array_values($mSent) : [] as $mRow) {

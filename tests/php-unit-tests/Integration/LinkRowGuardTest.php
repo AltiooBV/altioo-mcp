@@ -20,6 +20,8 @@ use Altioo\iTop\Extension\MCP\Service\Read\AttributeDescription;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionSettings;
 use Altioo\iTop\Extension\MCP\Service\Server\RequestScope;
+use Altioo\iTop\Extension\MCP\Service\Write\EditPolicy;
+use Altioo\iTop\Extension\MCP\Service\Write\RestValue;
 use Altioo\iTop\Extension\MCP\Test\Support\ItopDataTestCaseAlias;
 use CMDBSource;
 use DBObjectSearch;
@@ -300,6 +302,10 @@ class LinkRowGuardTest extends ItopDataTestCaseAlias
 		$aWithBare = $this->served('PC', $iPc, 'networkdevice_list');
 		$aOthers = array_values(array_filter($aWithBare, static fn (array $aRow): bool => (int)$aRow['networkdevice_id'] !== $iBare));
 		$this->assertStringContainsString('as it was read', $this->refusal('PC', $iPc, ['networkdevice_list' => [...$aOthers, ['networkdevice_id' => $iBare]]]), 'its id alone');
+		// A set that did not come through Keep(), as a pack may hand one over: a column at its default reads as left out.
+		$oPc = MetaModel::GetObject('PC', $iPc);
+		RequestScope::Close();
+		$this->assertNotNull(EditPolicy::RefusalForLinkSet($oPc, 'networkdevice_list', \RestUtils::MakeValue('PC', 'networkdevice_list', RestValue::FromDecodedJson([...$aOthers, ['networkdevice_id' => $iBare]]))), 'a set not known by its rows');
 		ObjectUpdate::execute('PC', $iPc, ['networkdevice_list' => $aRows], false);
 		$this->assertEquals($aRows, $this->served('PC', $iPc, 'networkdevice_list'));
 
