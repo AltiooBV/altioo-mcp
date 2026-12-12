@@ -324,12 +324,14 @@ jobs:
       # SBOM file, so verification is against the zip too, distinguished from
       # the provenance attestation above by its predicate type -
       # `gh attestation verify <archive>.zip --repo <owner>/<repo>
-      # --predicate-type https://cyclonedx.org/bom` (that URI is
-      # actions/attest-sbom's, confirmed in its source rather than assumed;
-      # the provenance step above needs no such flag because
-      # https://slsa.dev/provenance/v1 is `gh attestation verify`'s default).
+      # --predicate-type https://cyclonedx.org/bom` (that URI is what
+      # actions/attest sets for a CycloneDX SBOM, in src/sbom.ts, confirmed in
+      # its source rather than assumed; the provenance step above needs no such
+      # flag because https://slsa.dev/provenance/v1 is `gh attestation verify`'s
+      # default). actions/attest-sbom, used up to 2.2.0, is deprecated and was
+      # only a wrapper around this action with the same two inputs.
       - name: Attest the bill of materials
-        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: ${{ needs.build.outputs.name }}.zip
           sbom-path: sbom.cyclonedx.json
