@@ -109,6 +109,8 @@ default * PortalLinkRowsTest::testAListSentBackKeepsTheColumnsThePortalDoesNotSh
 default * ObjectAllowedValuesTest::testAKeyTheFormHidesIsNotListedWhateverTheHiddenTeam
 default * FormHidingTest::testTheChangesOfACreateLeaveOutWhatTheFormHides
 default * FormHidingTest::testTheChangesOfATransitionShowWhatItsTargetStateShows
+default * FormHidingTest::testTheHistoryKeepsTheChangesOfAHiddenField
+default * FormHidingTest::testTheHistoryLeavesOutACaseLogTheFormHides
 default * ObjectAllowedValuesTest::testAKeyWhoseFilterReadsTheObjectsOwnIdIsListed
 
 # What the console's forms do not offer, and what a list's row leaves out (ADR 0026, Amendment 5; ADR 0004, Amendment 6).

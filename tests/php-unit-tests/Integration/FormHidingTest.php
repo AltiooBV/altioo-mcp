@@ -15,6 +15,7 @@ use Altioo\iTop\Extension\MCP\Core\Tools\ObjectCreate;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectFindByName;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectGet;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectGetDocument;
+use Altioo\iTop\Extension\MCP\Core\Tools\ObjectHistory;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectSearchByClass;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectSearchByOQL;
 use Altioo\iTop\Extension\MCP\Core\Tools\ObjectUpdate;
@@ -97,6 +98,65 @@ class FormHidingTest extends ItopDataTestCaseAlias
 		$aAssigned = ToolOutput::Decode(ObjectGet::execute('UserRequest', $this->iAssigned, 'id, status, agent_id, agent_id_friendlyname'));
 		$aAssigned = $aAssigned['object'] ?? $aAssigned;
 		$this->assertEquals($this->iAgent, $aAssigned['agent_id'] ?? null, 'an assigned one does');
+	}
+
+	/**
+	 * The history keeps the changes of a field the form hides now, as the details page's activity panel does: a new
+	 * request does not show its solution, and its history still says what the solution was (Amendment 8).
+	 */
+	public function testTheHistoryKeepsTheChangesOfAHiddenField(): void
+	{
+		$oNew = MetaModel::GetObject('UserRequest', $this->iNew);
+		foreach (['<p>First '.$this->sSuffix.'</p>', '<p>Second</p>'] as $sSolution) {
+			$oNew->Set('solution', $sSolution);
+			$oNew->DBUpdate();
+		}
+		$this->assertTrue(FormHiding::HiddenOn($oNew, 'solution'));
+
+		$aOut = ToolOutput::Decode(ObjectHistory::execute('UserRequest', $this->iNew, 'solution'));
+
+		$this->assertSame(2, $aOut['total']);
+		$this->assertSame('<p>First '.$this->sSuffix.'</p>', $aOut['entries'][0]['from']);
+	}
+
+	/**
+	 * A case log the form hides is not in the history: the activity panel leaves its entries out too, and their text is
+	 * read from the object, where a read does not serve it (Amendment 8).
+	 */
+	public function testTheHistoryLeavesOutACaseLogTheFormHides(): void
+	{
+		$oRequest = MetaModel::GetObject('UserRequest', $this->iAssigned);
+		$oRequest->Set('private_log', 'Secret '.$this->sSuffix);
+		$oRequest->Set('public_log', 'Open '.$this->sSuffix);
+		$oRequest->DBUpdate();
+		$fHistory = fn (string $sAttCode = ''): array => ToolOutput::Decode(ObjectHistory::execute('UserRequest', $this->iAssigned, $sAttCode));
+
+		$aShown = $fHistory();
+		$this->assertStringContainsString('Secret '.$this->sSuffix, (string)json_encode($aShown), 'shown, the entry is in the history');
+
+		$sListener = EventService::RegisterListener('EVENT_DB_SET_ATTRIBUTES_FLAGS', static function ($oEvent): void {
+			$oEvent->Get('object')->AddAttributeFlags('private_log', OPT_ATT_HIDDEN);
+		}, 'UserRequest');
+		FormHiding::Forget();
+		try {
+			$aHidden = $fHistory();
+			$this->assertNotContains('private_log', array_column($aHidden['entries'], 'attribute'));
+			$this->assertStringNotContainsString('Secret '.$this->sSuffix, (string)json_encode($aHidden));
+			$this->assertStringContainsString('Open '.$this->sSuffix, (string)json_encode($aHidden), 'the other log stays');
+			$this->assertSame($aShown['total'] - 1, $aHidden['total'], 'the total does not tell of it');
+			$this->assertCount($aHidden['total'], $aHidden['entries']);
+
+			try {
+				$fHistory('private_log');
+				$this->fail('a hidden log asked for by name is answered');
+			} catch (ToolCallException $e) {
+				$this->assertStringStartsWith("Unknown attribute 'private_log' on class 'UserRequest'.", $e->getMessage());
+				$this->assertStringNotContainsString("mean 'private_log'", $e->getMessage());
+			}
+		} finally {
+			EventService::UnRegisterListener($sListener);
+			FormHiding::Forget();
+		}
 	}
 
 	/** A hidden field is absent from what a write reports, as from a read: a create named each one as masked (R37-2). */
