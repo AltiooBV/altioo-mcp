@@ -19,7 +19,9 @@ use Altioo\iTop\Extension\MCP\Service\Read\ObjectHistory as HistoryReader;
 use Altioo\iTop\Extension\MCP\Service\Read\UntrustedMarker;
 use Altioo\iTop\Extension\MCP\Service\Read\OutputFields;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
+use Altioo\iTop\Extension\MCP\Service\Rights\FormHiding;
 use Mcp\Schema\ToolAnnotations;
+use AttributeCaseLog;
 use CMDBChange;
 use DBObjectSearch;
 use DBObjectSet;
@@ -184,6 +186,10 @@ class ObjectHistory extends AbstractMCPTool implements PortalAware
 		// this cannot map out what the portal withholds.
 		$sAttCode = trim($att_code);
 		if ($sAttCode !== '' && (!MetaModel::IsValidAttCode($sFinalClass, $sAttCode) || !$fShows($sAttCode))) {
+			throw ToolRefusal::Because(OutputFields::UnknownAttributes([$sAttCode], $sFinalClass));
+		}
+		// So is a case log the object's form hides: its text is the object's own (doc/adr/0004, Amendment 8).
+		if ($sAttCode !== '' && MetaModel::GetAttributeDef($sFinalClass, $sAttCode) instanceof AttributeCaseLog && FormHiding::HiddenOn($oObject, $sAttCode)) {
 			throw ToolRefusal::Because(OutputFields::UnknownAttributes([$sAttCode], $sFinalClass));
 		}
 

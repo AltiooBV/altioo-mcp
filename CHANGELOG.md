@@ -19,6 +19,17 @@ naming its replacement, except in a major release, which may remove what the min
 deprecated (2.0.0 did, and its entry says what). Migration steps an administrator has to take are called out in the
 entry itself, not left to be inferred from it.
 
+## [Unreleased]
+
+### Fixed
+
+- <a id="u-history-hidden-log"></a>**`core_object_history` served the entries of a case log the object's form hides**
+  ([ADR 0004, Amendment 8](doc/adr/0004-writes-follow-the-console-form.md), decided by Guy Couronne, 2026-12-20). The text of a log entry is
+  read from the object, so the history gave what neither the console's details page nor `core_object_get` shows. Such a log is now absent
+  from the history: no entry, not counted in `total`, and `att_code` naming it is answered as an unknown attribute. No state of a
+  stock ticket hides a case log, so this changes an instance whose datamodel, or an extension, hides one. The changes of any other hidden field stay in the
+  history, with their values, as the details page's activity panel shows them. For packs: `Service\Read\ObjectHistory` follows the same rule.
+
 ## [2.2.0] - 2026-12-11
 
 **A field is served where the object's own form shows it, a list's row is held to the rules of a write, and the profile and menus take the Altioo prefix.** Eleven entries under *Security*; three tools are new (`core_object_allowed_values`, `core_my_open_tickets`, `core_version`), and the definition of every other core tool changed, so every pinned hash moves. Nothing in it is a breaking change by the definition above: no `@api` class or tool name changed, and the one default that moved, `mcp_allowed_profiles`, names the renamed profile while the old name is still read as the new one until 3.0, so an instance that never set it behaves as before.
