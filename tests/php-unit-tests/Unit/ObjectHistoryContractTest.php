@@ -19,6 +19,7 @@ use Altioo\iTop\Extension\MCP\Service\Rights\ChangeLogReservation;
 use Altioo\iTop\Extension\MCP\Api\MCPRegistry;
 use Altioo\iTop\Extension\MCP\Service\Access\ObjectAccess;
 use Altioo\iTop\Extension\MCP\Service\Read\ObjectSerializer;
+use Altioo\iTop\Extension\MCP\Service\Rights\FormHiding;
 use Altioo\iTop\Extension\MCP\Test\Support\SourceCalls;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
@@ -108,6 +109,21 @@ class ObjectHistoryContractTest extends TestCase
 			'the text is read before the attribute rights have allowed it'
 		);
 		$this->assertStringContainsString('catch(\\Throwable', $oSource->Code(), 'one unreadable entry costs the whole history');
+	}
+
+	/**
+	 * A case log the object's form hides is out of the query, so out of the total too, and unknown when asked for by name
+	 * (doc/adr/0004, Amendment 8). Its text is the object's, which a read does not serve.
+	 */
+	public function testACaseLogTheFormHidesIsAskedOfInBothPlaces(): void
+	{
+		foreach ([[ObjectHistory::class, 'read'], [HistoryTool::class, 'execute']] as [$sClass, $sMethod]) {
+			$oSource = SourceCalls::OfClass($sClass);
+			$this->assertTrue($oSource->HasCall(FormHiding::class.'::HiddenOn', $sMethod), "{$sClass}::{$sMethod}() serves a hidden case log");
+			$this->assertStringContainsString('instanceofAttributeCaseLog&&FormHiding::HiddenOn(', $oSource->Code($sMethod));
+		}
+		$sCode = SourceCalls::OfClass(ObjectHistory::class)->Code('read');
+		$this->assertLessThan(strpos($sCode, 'DBObjectSearch::FromOQL'), strpos($sCode, 'FormHiding::HiddenOn('), 'asked before the query is built');
 	}
 
 	/**

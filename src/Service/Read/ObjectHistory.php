@@ -12,6 +12,8 @@ use Altioo\iTop\Extension\MCP\Helper\ErrorReport;
 use Altioo\iTop\Extension\MCP\Helper\PortalMode;
 use Altioo\iTop\Extension\MCP\Service\Audit\ReadSummary;
 use Altioo\iTop\Extension\MCP\Service\Rights\ExclusionPolicy;
+use Altioo\iTop\Extension\MCP\Service\Rights\FormHiding;
+use AttributeCaseLog;
 use DBObject;
 use DBObjectSearch;
 use DBObjectSet;
@@ -49,6 +51,11 @@ use UserRights;
  * naming an attribute this caller may not read is dropped. That last part is
  * stricter than the UI on purpose: the console renders a page to a person who
  * is already looking at the object, while this hands values to a model.
+ *
+ * A field the object's form hides now keeps its past changes here, as the
+ * activity panel shows them. A case log it hides does not: the panel leaves
+ * its entries out, and their text is the object's own, which a read does not
+ * serve (doc/adr/0004, Amendment 8).
  *
  * Today's rights, never the rights in force when the row was written. A
  * revocation that left the old value readable would be a revocation in name
@@ -262,8 +269,14 @@ final class ObjectHistory
 					$aExcluded[] = (string)$sCode;
 				}
 			}
-			$aExcluded = array_values(array_unique($aExcluded));
 		}
+		// A case log the object's form hides, in both modes (doc/adr/0004, Amendment 8).
+		foreach (MetaModel::ListAttributeDefs($sClass) as $sCode => $oAttDef) {
+			if ($oAttDef instanceof AttributeCaseLog && FormHiding::HiddenOn($oObject, (string)$sCode)) {
+				$aExcluded[] = (string)$sCode;
+			}
+		}
+		$aExcluded = array_values(array_unique($aExcluded));
 		if ($aExcluded !== []) {
 			$oSearch = \DBObjectSearch::FromOQL(sprintf(
 				'SELECT %1$s AS o WHERE o.objclass = :class AND o.objkey = :key%2$s AND o.id NOT IN (SELECT %3$s AS a WHERE a.objclass = :class AND a.objkey = :key AND a.attcode IN (%4$s))',

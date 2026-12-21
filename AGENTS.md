@@ -91,6 +91,7 @@ Settings agent skills read here.
   (elsewhere it reads as iTop's own "none", `0` for a key, so `agent_id = 0` finds a new request);
   stricter than iTop's lists and REST on purpose; a route that matches a caller's condition calls `FormHiding::Guard()` in its own
   source, and a read asks `FormHiding::HiddenOn()`, for each row of a link set too, whose unserved columns a write keeps (`UnservedColumns`) (0004, Amendment 3).
+  The history keeps a hidden field's changes, as the details page's activity panel does, and leaves out a hidden case log, whose text is the object's own (0004, Amendment 8).
   A 1-n list never replaces a stored child by a copy: a row has no id, so one that does not match in every column is a new object, refused by
   `ChildRows::RefusalToReplace()` (0004, Amendment 4).
   Also: a write tells nothing a read hides: a list's row that sends a column its stored object does not show is refused whatever the value, what the row

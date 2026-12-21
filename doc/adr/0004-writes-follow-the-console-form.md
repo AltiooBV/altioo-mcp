@@ -8,7 +8,7 @@
   it (Amendment 3); 2026-12-10, a list of child objects never replaces one by a copy (Amendment 4); 2026-12-10, a write
   does not tell what a read hides (Amendment 5); 2026-12-10, only a person's transitions are applied, and a link's row keeps
   the columns it does not send (Amendment 6); 2026-12-10, a list's row is held to the rules of the object it stands for
-  (Amendment 7).
+  (Amendment 7); 2026-12-20, the history keeps a hidden field's changes and leaves out a hidden case log (Amendment 8).
 
 The write tools used to accept any attribute iTop calls writable (`IsWritable()`), as REST
 `core/update` does. Writable means only that the ORM will store a value. It does not mean that
@@ -193,9 +193,8 @@ iTop's lists do:
 
 - **A read** serves an attribute of an object only where that object's flags (`GetAttributeFlags()`, in its current
   state, with whatever its class's PHP decides) do not hide it. A hidden one is absent from that object, as an excluded one
-  is (ADR 0012), on every route that serves an object's values: the reads, the searches, a write's `after`. Not decided:
-  history entries, which the details page's activity panel shows for a field however its flags stand (it asks them only to
-  choose its case-log tabs).
+  is (ADR 0012), on every route that serves an object's values: the reads, the searches, a write's `after`. History
+  entries follow the page's activity panel: Amendment 8.
 - **A filter, a sort, a count's group and `core_object_find_by_name` match a value only where it is shown.** For a field
   the lifecycle hides in some states, the condition also requires one of the states where it is shown, added to the query
   itself, so a hidden value never matches, never orders a row and never makes a group. For a class whose PHP overrides
@@ -233,7 +232,7 @@ Where it stops:
 
 - A condition the datamodel or an administrator wrote (a portal scope, a key's value-set filter) is not the caller's and
   is not rewritten, as for ADR 0023, Amendment 1.
-- History entries keep their earlier rule: the activity panel shows them whatever the flags.
+- History entries keep the changes of a hidden field, and leave out a hidden case log (Amendment 8).
 - For a class whose PHP decides its flags, an OQL condition is held to every field it reads, so an `OR` whose other
   branch matched does not keep an object that hides one of them, and a condition for "none" does not find it either.
 
@@ -380,3 +379,32 @@ Not covered: the values a key's filter allows are still not asked of a row's key
 ([0012](0012-this-channel-can-exclude-classes-and-attributes.md), Amendment 6). Left for later: R39-5, a 1-n list whose child hides its key, which no stock list allows to be written.
 
 Enforced by: `LinkedRowsContractTest` (unit suite) and `LinkRowGuardTest` (integration suite, on the list of tests that may not skip).
+
+## Amendment 8 (2026-12-20): the history keeps a hidden field's changes, and leaves out a hidden case log
+
+- Decided by: Guy Couronne, 2026-12-20. Asked whether to keep the history of hidden fields but leave out the entries of a hidden
+  case log: "Yes, do that".
+
+**Context.** Amendment 3 left history entries open. The details page has two rules for them, read in iTop 3.2.2-1. Its activity panel lists
+the changes of a field without asking its flags (`ActivityPanelHelper::GetCMDBChangeOpEditsEntriesForObject()`). A case log it
+handles apart: it skips the log's change rows, and shows the log's own entries only where the form does not hide the log
+(`ActivityPanel::AddCaseLogTab()`). `core_object_history` served both alike, and it takes the text of a log entry from the object,
+since iTop keeps none in the change log. So it served the text of a log that neither the page nor a read of the object shows.
+
+The decision, for `core_object_history`:
+
+- **The changes of a hidden field stay**, with their values. A stock request hides its `solution` once it is reopened, and that is when
+  the earlier one is needed.
+- **A case log the object's form hides now is absent**: its entries are not served, `total` does not count them, and `att_code` naming it
+  is answered as an attribute the class does not have.
+- Portal mode keeps its own narrower rule, the fields the portal's view form shows; the case-log rule holds there too.
+
+Its limit: the last change of a hidden field can say the value it holds now. The details page says it to the same user. A value that nobody
+may see here is the operator's to exclude ([0012](0012-this-channel-can-exclude-classes-and-attributes.md)), and the history honours that.
+
+Rejected: leaving out every hidden field's changes. One rule for reads and history, but stricter than the page, and the record of who
+changed what would come and go with the object's state.
+
+Rejected: saying that a hidden field changed, without its values. It names a field that a read treats as absent, and the page shows the values.
+
+Enforced by: `ObjectHistoryContractTest` (unit suite) and `FormHidingTest` (integration suite, on the list of tests that may not skip).
